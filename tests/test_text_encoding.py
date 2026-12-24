@@ -2,7 +2,8 @@
 
 The BOM detector decides whether a text asset is read as 8-bit or UTF-16. The Vim map ships as UTF-8 with a BOM
 and the WASD map as UTF-16 LE. The test compiles the verbatim production function against an in-memory stream
-fixture in two variants: PIRATES_BUGFIX (the modern build) and the original behaviour. UTF-32 LE shares the
+fixture in three variants: PIRATES_BUGFIX, PIRATES_BUGFIX plus PIRATES_MODERN, and the original behaviour.
+The Modern variant also verifies UTF-8-BOM metadata. UTF-32 LE shares the
 UTF-16 LE prefix and is therefore intentionally characterized as UTF-16 with a two-byte offset.
 Skipped without a C++ compiler.
 """
