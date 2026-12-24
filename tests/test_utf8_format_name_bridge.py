@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # The platform/container shims below are intentionally narrow: production
 # GameTypes.h is included, but the test does not link the full Windows-era
-# String implementation or Win32 SDK. The String shim only models the public
-# m_chars/Length surface used by NameRecord and the extracted formatter.
+# String implementation or Win32 SDK. The String shim models the public
+# m_chars/Length surface and traps Length() on a null m_chars pointer, matching
+# the production method's requirement that its character pointer be valid.
 STUBS = {
     "windows.h": r"""
 #pragma once
@@ -51,6 +52,7 @@ private:
     "core/String.h": r"""
 #pragma once
 
+#include <cstdlib>
 #include <string>
 #include <utility>
 
@@ -87,6 +89,12 @@ public:
     }
 
     int Length() const {
+        // Production BasicString::Length() dereferences the header preceding
+        // m_chars. Trap here so a null pointer passed to Length() fails the test
+        // deterministically instead of being hidden by the shim's own storage.
+        if (m_chars == nullptr) {
+            std::abort();
+        }
         return static_cast<int>(m_storage.size());
     }
 
