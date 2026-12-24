@@ -62,10 +62,8 @@ bool ResetUtf8NamesFromLegacy() {
             length > 0 ? static_cast<std::size_t>(length) : 0);
     }
 
-    const int playerLength = g_playerName.text.Length();
-    const std::string_view player(
-        g_playerName.text.m_chars,
-        playerLength > 0 ? static_cast<std::size_t>(playerLength) : 0);
+    const std::string player = Utf8PlayerNameRules::NormalizeForLegacyDescription(LegacyBytes(g_playerName.text));
+    g_playerName.text = player.c_str();
     if (!s_utf8Names.ResetFromLegacy(player, cities, ships)) {
         s_playerLegacySnapshot.clear();
         s_cityLegacySnapshots = {};
@@ -73,6 +71,9 @@ bool ResetUtf8NamesFromLegacy() {
         return false;
     }
 
+    std::string legacyPlayerName;
+    if (!s_utf8Names.EncodePlayerNameToLegacy(&legacyPlayerName)) return false;
+    g_playerName.text = legacyPlayerName.c_str();
     CaptureLegacySnapshots();
     return true;
 }
@@ -87,26 +88,39 @@ const Utf8NamesCodec::Names& GetUtf8Names() {
 
 bool SetUtf8Names(const Utf8NamesCodec::Names& names) {
     if (!s_utf8Names.Replace(names)) return false;
-    // The valid UTF-8 set is authoritative while these matching CP1251 snapshots remain unchanged.
+    // Rebuild the legacy fallback from the authoritative names, including the safe
+    // '-' spelling for saves created before the delimiter was rejected.
+    std::string legacyPlayerName;
+    if (!s_utf8Names.EncodePlayerNameToLegacy(&legacyPlayerName)) return false;
+    g_playerName.text = legacyPlayerName.c_str();
     CaptureLegacySnapshots();
     return true;
 }
 
 bool SetUtf8PlayerName(const std::string& name, const std::string& legacyName) {
-    if (!EnsureUtf8NamesInitialized()) return false;
-    Utf8NamesCodec::Names updated = s_utf8Names.Get();
-    updated.playerName = name;
-    if (!s_utf8Names.Replace(updated)) return false;
-    g_playerName.text = legacyName.c_str();
+    if (!Utf8PlayerNameRules::IsValidForStorage(name) ||
+        !Utf8PlayerNameRules::IsValidForStorage(legacyName) ||
+        !EnsureUtf8NamesInitialized() ||
+        !s_utf8Names.SetPlayerName(name)) {
+        return false;
+    }
+    std::string safeLegacyName;
+    if (!s_utf8Names.EncodePlayerNameToLegacy(&safeLegacyName)) return false;
+    if (safeLegacyName != legacyName) return false;
+    g_playerName.text = safeLegacyName.c_str();
     s_playerLegacySnapshot = LegacyBytes(g_playerName.text);
     return true;
 }
 
 bool SyncUtf8PlayerNameFromLegacy() {
-    if (!EnsureUtf8NamesInitialized() ||
-        !s_utf8Names.SyncPlayerName(LegacyBytes(g_playerName.text))) {
+    const std::string safeLegacyName =
+        Utf8PlayerNameRules::NormalizeForLegacyDescription(LegacyBytes(g_playerName.text));
+    if (!EnsureUtf8NamesInitialized() || !s_utf8Names.SyncPlayerName(safeLegacyName)) {
         return false;
     }
+    std::string legacyProjection;
+    if (!s_utf8Names.EncodePlayerNameToLegacy(&legacyProjection)) return false;
+    g_playerName.text = legacyProjection.c_str();
     s_playerLegacySnapshot = LegacyBytes(g_playerName.text);
     return true;
 }
@@ -178,7 +192,14 @@ bool ReconcileUtf8NamesWithLegacy() {
     for (std::size_t i = 0; i < ships.size(); ++i) {
         ships[i] = LegacyBytes(g_playerShipNames[i].text);
     }
-    const std::string player = LegacyBytes(g_playerName.text);
-    return s_utf8Names.ReconcileFromLegacy(
-        player, cities, ships, s_playerLegacySnapshot, s_cityLegacySnapshots, s_shipLegacySnapshots);
+    const std::string player = Utf8PlayerNameRules::NormalizeForLegacyDescription(LegacyBytes(g_playerName.text));
+    if (!s_utf8Names.ReconcileFromLegacy(
+            player, cities, ships, s_playerLegacySnapshot, s_cityLegacySnapshots, s_shipLegacySnapshots)) {
+        return false;
+    }
+    std::string legacyProjection;
+    if (!s_utf8Names.EncodePlayerNameToLegacy(&legacyProjection)) return false;
+    g_playerName.text = legacyProjection.c_str();
+    s_playerLegacySnapshot = LegacyBytes(g_playerName.text);
+    return true;
 }

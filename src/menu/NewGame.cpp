@@ -643,13 +643,8 @@ static bool NameFits(const Utf8TextEditor& name, FFont* font, int maximumWidth)
     return fits;
 }
 
-static bool InsertNameCodePoint(Utf8TextEditor& name, char32_t codePoint, FFont* font, int maximumWidth,
-                                bool playerName)
+static bool InsertNameCodePoint(Utf8TextEditor& name, char32_t codePoint, FFont* font, int maximumWidth)
 {
-    if (playerName && !Utf8PlayerNameRules::IsAllowedInputCodePoint(codePoint)) {
-        return false;
-    }
-
     unsigned char legacyByte = 0;
     if (!TryEncodeLegacyNameCodePoint(codePoint, legacyByte)) {
         return false;
@@ -665,38 +660,24 @@ static bool InsertNameCodePoint(Utf8TextEditor& name, char32_t codePoint, FFont*
 static bool InsertNameText(Utf8TextEditor& name, std::string_view text, FFont* font, int maximumWidth,
                             bool playerName)
 {
-    // Preserve the editor's strict UTF-8/user-text validation. The player-name
-    // clipboard path removes only the legacy description delimiter.
-    if (!Utf8Text::IsValid(text)) {
+    Utf8Text pasted;
+    if (!Utf8Text::TryCreate(text, pasted)) {
         return false;
     }
-    std::string filteredText;
-    if (playerName) {
-        if (!Utf8PlayerNameRules::FilterPasteText(text, filteredText)) {
-            return false;
-        }
-        text = filteredText;
-    }
 
-    // The core editor's InsertText enforces only a code-point limit. The UI must
-    // additionally reject characters outside the active legacy code page and check
-    // the actual loaded font width before committing each code point.
+    // Iterate the already-validated clipboard text once. Only the player-name field
+    // has to skip the legacy save-description delimiter; ship names retain old behavior.
     bool inserted = false;
-    std::size_t offset = 0;
-    while (offset < text.size()) {
-        char32_t codePoint = 0;
-        std::size_t nextOffset = offset;
-        if (Utf8::DecodeNext(text, offset, codePoint, nextOffset) != Utf8::DecodeStatus::Success) {
-            return false;
+    for (char32_t codePoint : pasted) {
+        if (playerName && !Utf8PlayerNameRules::IsAllowedInputCodePoint(codePoint)) {
+            continue;
         }
-        offset = nextOffset;
-
         unsigned char legacyByte = 0;
         if (Utf8::IsTextControl(codePoint) ||
             !TryEncodeLegacyNameCodePoint(codePoint, legacyByte)) {
             continue;
         }
-        if (!InsertNameCodePoint(name, codePoint, font, maximumWidth, playerName)) {
+        if (!InsertNameCodePoint(name, codePoint, font, maximumWidth)) {
             break;
         }
         inserted = true;
@@ -745,7 +726,10 @@ static bool HandleNameEditorKey(Utf8TextEditor& name, int key, FFont* font, int 
         name.MoveEnd(shift);
         return true;
     }
-    return IsTextInputKey(key) && InsertNameCodePoint(name, TextInputCodePoint(key), font, maximumWidth, playerName);
+    if (!IsTextInputKey(key)) return false;
+    const char32_t codePoint = TextInputCodePoint(key);
+    return (!playerName || Utf8PlayerNameRules::IsAllowedInputCodePoint(codePoint)) &&
+        InsertNameCodePoint(name, codePoint, font, maximumWidth);
 }
 
 static void DrawNameEditor(FFont* font, const Utf8TextEditor& name, int x, int y, int textSize,
@@ -830,7 +814,8 @@ void EnterPlayerName()
         OutputDebugStringA("Unable to initialize UTF-8 names; player name entry was skipped.\n");
         return;
     }
-    const std::string saved = GetUtf8Names().playerName;
+    const std::string saved =
+        Utf8PlayerNameRules::NormalizeForLegacyDescription(GetUtf8Names().playerName);
     Utf8TextEditor name(saved, s_nameMaxLength);
     FlushInput();
     NamePicker picker;
