@@ -148,7 +148,6 @@ class PlayerNamePipeTests(unittest.TestCase):
 
         sources = [
             ROOT / "src/core/Utf8.cpp",
-            ROOT / "src/core/Cp1251.cpp",
             ROOT / "src/core/Utf8NamesCodec.cpp",
             ROOT / "src/game/Utf8NamesStore.cpp",
             ROOT / "src/game/P64XSaveExtension.cpp",
