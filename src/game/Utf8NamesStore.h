@@ -28,12 +28,10 @@ public:
         const CityLegacyNames& cityNames,
         const ShipLegacyNames& shipNames);
 
-    // Imports a complete name set. Old player-name delimiters are normalized to '-' on import.
+    // Replaces the complete store only when all 137 names satisfy the codec contract.
     [[nodiscard]] bool Replace(const Utf8NamesCodec::Names& names);
-    // New player-name edits reject the legacy description delimiter.
+    // Applies the player-name delimiter rule only to a newly edited player name.
     [[nodiscard]] bool SetPlayerName(std::string_view utf8Name);
-    // Produces the byte-oriented fallback projection for the current player name.
-    [[nodiscard]] bool EncodePlayerNameToLegacy(std::string* output) const;
 
     // Existing editors continue to produce bytes in the selected legacy code page.
     [[nodiscard]] bool SyncPlayerName(std::string_view legacyName);
@@ -61,22 +59,29 @@ private:
     bool m_initialized = false;
 };
 
-
 namespace Utf8PlayerNameRules {
 
-// The legacy save description uses U+007C as a field separator.
-bool IsAllowedInputCodePoint(char32_t codePoint) noexcept;
+// Player-name input rejects the save-description delimiter; ship-name input is unchanged.
+bool IsAllowedInputCodePoint(char32_t codePoint, bool playerName) noexcept;
 
-// Normalizes the legacy save-description delimiter in imported player names only.
-std::string NormalizeForLegacyDescription(std::string_view playerName);
-
-// Store-boundary validation for newly edited player names. Other Unicode scalars remain allowed.
+// Store-boundary validation for newly edited player names.
 bool IsValidForStorage(std::string_view playerName) noexcept;
 
 // Keep the validation immediately in front of the actual store operation.
 template <typename Store>
 bool StoreIfValid(std::string_view playerName, Store&& store) {
     return IsValidForStorage(playerName) && store();
+}
+
+// Share the actual clipboard iteration and field-specific filter between the UI and tests.
+// Returning false from the callback stops insertion when the editor reaches its width limit.
+template <typename CodePointRange, typename Insert>
+void ForEachAllowedClipboardCodePoint(
+    const CodePointRange& codePoints, bool playerName, Insert&& insert) {
+    for (char32_t codePoint : codePoints) {
+        if (!IsAllowedInputCodePoint(codePoint, playerName)) continue;
+        if (!insert(codePoint)) break;
+    }
 }
 
 } // namespace Utf8PlayerNameRules

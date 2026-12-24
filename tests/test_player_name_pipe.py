@@ -17,6 +17,7 @@ DRIVER = r"""
 #include "core/Utf8NamesCodec.h"
 #include "core/Utf8Text.h"
 #include "game/P64XSaveExtension.h"
+#include "game/Utf8NameLegacyProjection.h"
 #include "game/Utf8NamesStore.h"
 
 #include <algorithm>
@@ -89,29 +90,45 @@ static Utf8NamesCodec::Names ReadNames(MemoryStream& stream) {
     return loaded;
 }
 
-int main() {
-    // Keyboard input and committed IME text both reach the same scalar policy.
-    Require(!Utf8PlayerNameRules::IsAllowedInputCodePoint(U'|'), "pipe was allowed as a typed scalar");
-    Require(Utf8PlayerNameRules::IsAllowedInputCodePoint(U'A'), "ASCII letter was rejected");
-    Require(Utf8PlayerNameRules::IsAllowedInputCodePoint(U'Ж'), "Cyrillic text was rejected");
-    Require(Utf8PlayerNameRules::IsAllowedInputCodePoint(U'é'), "accented text was rejected");
-    Require(Utf8PlayerNameRules::IsAllowedInputCodePoint(0x1F9ED), "other Unicode scalar was rejected");
+static std::string FilterClipboard(const Utf8Text& pasted, bool playerName) {
+    std::string filtered;
+    Utf8PlayerNameRules::ForEachAllowedClipboardCodePoint(
+        pasted, playerName, [&](char32_t codePoint) {
+            return Utf8::Encode(codePoint, filtered);
+        });
+    return filtered;
+}
 
-    // Exercise the same per-code-point filtering policy used by the production paste loop.
+int main() {
+    // The production typed-input policy is field-specific: player names reject pipe,
+    // while ship names retain the existing editor behavior.
+    Require(!Utf8PlayerNameRules::IsAllowedInputCodePoint(U'|', true),
+            "pipe was allowed as a typed player-name scalar");
+    Require(Utf8PlayerNameRules::IsAllowedInputCodePoint(U'|', false),
+            "ship-name input incorrectly rejected pipe");
+    Require(Utf8PlayerNameRules::IsAllowedInputCodePoint(U'A', true),
+            "ASCII letter was rejected");
+    Require(Utf8PlayerNameRules::IsAllowedInputCodePoint(U'Ж', true),
+            "Cyrillic text was rejected");
+    Require(Utf8PlayerNameRules::IsAllowedInputCodePoint(U'é', true),
+            "accented text was rejected");
+    Require(Utf8PlayerNameRules::IsAllowedInputCodePoint(0x1F9ED, true),
+            "other Unicode scalar was rejected");
+
+    // NewGame.cpp and this test call the same production clipboard iterator.
     Utf8Text pasted;
     Require(Utf8Text::TryCreate("É|船", pasted), "valid clipboard UTF-8 was rejected");
-    std::string filtered;
-    for (char32_t codePoint : pasted) {
-        if (!Utf8PlayerNameRules::IsAllowedInputCodePoint(codePoint)) continue;
-        Require(Utf8::Encode(codePoint, filtered), "could not re-encode clipboard scalar");
-    }
-    Require(filtered == "É船", "clipboard filtering changed text other than U+007C");
+    Require(FilterClipboard(pasted, true) == "É船",
+            "player-name paste did not skip only U+007C");
+    Require(FilterClipboard(pasted, false) == "É|船",
+            "ship-name paste changed its historical behavior");
 
     Utf8Text invalidPaste;
     const std::string malformed(1, static_cast<char>(0xC0));
-    Require(!Utf8Text::TryCreate(malformed, invalidPaste), "malformed clipboard UTF-8 was accepted");
+    Require(!Utf8Text::TryCreate(malformed, invalidPaste),
+            "malformed clipboard UTF-8 was accepted");
 
-    // The guard used immediately before SetUtf8PlayerName must not invoke its callback.
+    // The guard immediately before SetUtf8PlayerName must not invoke its callback.
     int setterCalls = 0;
     Require(!Utf8PlayerNameRules::StoreIfValid("Jean|Paul", [&]() {
         ++setterCalls;
@@ -119,55 +136,75 @@ int main() {
     }), "invalid player name passed the UI store gate");
     Require(setterCalls == 0, "SetUtf8PlayerName callback was reached for an invalid name");
 
-    // Direct store writes also reject U+007C; importing an old complete name repairs it to '-'.
-    Utf8NamesStore store;
-    Utf8NamesCodec::Names initial;
-    initial.playerShipNames[0] = "Ship|Name";
-    Require(store.Replace(initial), "could not initialize UTF-8 store");
-    Require(!store.SetPlayerName("Jean|Paul"), "direct player-name store accepted U+007C");
-    Require(store.Get().playerName.empty(), "rejected name changed the existing value");
-    Require(store.SetPlayerName("Jean-Paul"), "valid player-name store failed");
-    Require(store.Get().playerName == "Jean-Paul", "valid name changed in the store");
-    Require(store.Get().playerShipNames[0] == "Ship|Name", "player-name policy changed a ship name");
-
-    // A P64X save from an older build can contain the full name with '|'. Import repairs
-    // only the player name; the UTF-8 store and legacy fallback both become "Jean-Paul".
+    // Replacing/importing old tag-4 data remains lossless; only the new setter rejects pipe.
     Utf8NamesCodec::Names oldNames;
     oldNames.playerName = "Jean|Paul";
     oldNames.playerShipNames[0] = "Ship|Name";
     MemoryStream oldSave = WriteNames(oldNames);
     const auto loadedOldNames = ReadNames(oldSave);
-    Utf8NamesStore imported;
-    Require(imported.Replace(loadedOldNames), "old tag-4 name import failed");
-    Require(imported.Get().playerName == "Jean-Paul", "old player name was not repaired");
-    Require(imported.Get().playerShipNames[0] == "Ship|Name", "old ship name was modified");
-    std::string legacyFallback;
-    Require(imported.EncodePlayerNameToLegacy(&legacyFallback), "legacy fallback projection failed");
-    Require(legacyFallback == "Jean-Paul", "legacy fallback still contains a pipe or lost the suffix");
+    Require(loadedOldNames.playerName == "Jean|Paul",
+            "P64X tag-4 import changed an existing player name");
+    Require(loadedOldNames.playerShipNames[0] == "Ship|Name",
+            "P64X tag-4 import changed an existing ship name");
 
-    // Legacy reset, sync and reconciliation are also store entry points; none can retain the delimiter.
+    Utf8NamesStore store;
+    Require(store.Replace(loadedOldNames), "lossless old name import failed");
+    Require(store.Get().playerName == "Jean|Paul",
+            "store replacement normalized an existing player name");
+    Require(!store.SetPlayerName("Jean|Paul"),
+            "new player-name store operation accepted U+007C");
+    Require(store.Get().playerName == "Jean|Paul",
+            "rejected name changed the existing value");
+    Require(store.SetPlayerName("Jean-Paul"), "valid player-name store operation failed");
+    Require(store.Get().playerName == "Jean-Paul", "valid name changed in the store");
+    Require(store.Get().playerShipNames[0] == "Ship|Name",
+            "player-name policy changed an existing ship name");
+
+    // Legacy reset/sync/reconciliation keep their original byte/snapshot semantics.
     Utf8NamesStore legacyStore;
     Utf8NamesStore::CityLegacyNames cities{};
     Utf8NamesStore::ShipLegacyNames ships{};
     Require(legacyStore.ResetFromLegacy("Old|Captain", cities, ships), "legacy reset failed");
-    Require(legacyStore.Get().playerName == "Old-Captain", "legacy reset retained U+007C");
+    Require(legacyStore.Get().playerName == "Old|Captain",
+            "legacy reset changed an existing player name");
     Require(legacyStore.SyncPlayerName("Sync|Captain"), "legacy player sync failed");
-    Require(legacyStore.Get().playerName == "Sync-Captain", "legacy sync retained U+007C");
+    Require(legacyStore.Get().playerName == "Sync|Captain",
+            "legacy sync changed an existing player name");
     std::string playerSnapshot = "Sync|Captain";
     Utf8NamesStore::CitySnapshots citySnapshots{};
     Utf8NamesStore::ShipSnapshots shipSnapshots{};
     Require(legacyStore.ReconcileFromLegacy(
-        "Reconcile|Captain", cities, ships, playerSnapshot, citySnapshots, shipSnapshots),
+        "Sync|Captain", cities, ships, playerSnapshot, citySnapshots, shipSnapshots),
         "legacy reconciliation failed");
-    Require(legacyStore.Get().playerName == "Reconcile-Captain", "reconciliation retained U+007C");
-    Require(playerSnapshot == "Reconcile-Captain", "player snapshot was not normalized");
+    Require(legacyStore.Get().playerName == "Sync|Captain",
+            "reconciliation changed an unchanged player name");
+    Require(playerSnapshot == "Sync|Captain",
+            "reconciliation changed an unchanged legacy snapshot");
 
-    // A valid no-pipe player name remains byte-exact through the production P64X writer/reader.
+    // The exact projection used by the UI is shared and uses the core code-page encoders.
+    const std::string emDashProjection = Utf8NameLegacyProjection::ToBytes("A—B");
+#if PIRATES_LEGACY_CODEPAGE == 1251
+    Require(emDashProjection == "A-B",
+            "CP1251 projection did not retain the existing font dash fallback");
+#elif PIRATES_LEGACY_CODEPAGE == 1252
+    std::string expectedEmDash = "A";
+    expectedEmDash.push_back(static_cast<char>(0x97));
+    expectedEmDash.push_back('B');
+    Require(emDashProjection == expectedEmDash,
+            "CP1252 projection did not use the core 0x97 em-dash mapping");
+#else
+#error "PIRATES_LEGACY_CODEPAGE must be 1251 or 1252"
+#endif
+    Require(Utf8NameLegacyProjection::ToBytes("A|B") == "A|B",
+            "legacy projection rewrote a character outside the input policy");
+
+    // Valid UTF-8 names remain byte-exact through the production P64X writer/reader.
     Utf8NamesCodec::Names safeNames;
     safeNames.playerName = "Жан-Пол";
     MemoryStream safeSave = WriteNames(safeNames);
     const auto loadedSafeNames = ReadNames(safeSave);
-    Require(loadedSafeNames.playerName == safeNames.playerName, "valid UTF-8 name changed across save/load");
+    Require(loadedSafeNames.playerName == safeNames.playerName,
+            "valid UTF-8 name changed across save/load");
 
     std::cout << "ok\n";
     return 0;
@@ -189,7 +226,6 @@ class PlayerNamePipeTests(unittest.TestCase):
         cls.addClassCleanup(cls.temp.cleanup)
         directory = Path(cls.temp.name)
         driver = directory / "driver.cpp"
-        executable = directory / "player-name-pipe"
         driver.write_text(DRIVER, encoding="utf-8")
 
         sources = [
@@ -200,27 +236,37 @@ class PlayerNamePipeTests(unittest.TestCase):
             ROOT / "src/game/P64XSaveExtension.cpp",
             driver,
         ]
-        result = subprocess.run(
-            [
-                compiler, "-std=c++23", "-Wall", "-Wextra", "-Werror", "-pedantic",
-                "-I", str(ROOT / "src"),
-                *map(str, sources),
-                "-o", str(executable),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=180,
-        )
-        if result.returncode != 0:
-            raise AssertionError("failed to compile production player-name/P64X sources:\n" + result.stderr)
-        cls.executable = executable
+
+        cls.executables = {}
+        for codepage in (1251, 1252):
+            executable = directory / f"player-name-pipe-{codepage}"
+            result = subprocess.run(
+                [
+                    compiler, "-std=c++23", "-Wall", "-Wextra", "-Werror", "-pedantic",
+                    f"-DPIRATES_LEGACY_CODEPAGE={codepage}",
+                    "-I", str(ROOT / "src"),
+                    *map(str, sources),
+                    "-o", str(executable),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=180,
+            )
+            if result.returncode != 0:
+                raise AssertionError(
+                    f"failed to compile production player-name sources for CP{codepage}:\n"
+                    + result.stderr
+                )
+            cls.executables[codepage] = executable
 
     def test_production_player_name_rules_store_routes_and_p64x_round_trip(self):
-        result = subprocess.run(
-            [str(self.executable)], capture_output=True, text=True, timeout=60
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "ok")
+        for codepage, executable in self.executables.items():
+            with self.subTest(codepage=codepage):
+                result = subprocess.run(
+                    [str(executable)], capture_output=True, text=True, timeout=60
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), "ok")
 
 
 if __name__ == "__main__":
