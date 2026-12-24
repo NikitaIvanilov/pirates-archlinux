@@ -207,7 +207,7 @@ These are constraints inferred from the received audits, not a final implementat
 | Font/render pipeline | Revalidated on `c0a4d94`; report received and recorded in §15 | UTF-8 rendering remains blocked by byte iteration, legacy font assets, missing Ё/ё, and layout/truncation contracts; implementation remains pending |
 | Text input | Revalidated on `c0a4d94`; report received and recorded in §15 | UTF-8 input remains blocked by SDL decoding, ANSI Windows input, byte-based NewGame editing, and ASCII-only gamepad NamePicker |
 | Save-game / binary serialization | Current-main source revalidation recorded in §18; no new runtime tests | Preserve legacy layouts; P64X is the save extension point, but old-loader oracle, real `champ.ion` fixtures, and shipped NIF/FxText reachability remain open |
-| Text-file encoding/import | Revalidated on `c0a4d94`; report received and recorded in §16 | English `Assets/lang0` text assets are UTF-8 BOM, not UTF-16 LE; `TextFileStream` still preserves narrow bytes without UTF-8 decoding/validation; hardening and consumer migration remain pending |
+| Text-file encoding/import | Revalidated on `c0a4d94`; report received and recorded in §16 | The pinned English `Assets/lang0` text/INI resources are UTF-16 LE with BOM, not UTF-8; `TextFileStream` selects its wide path. Keep the existing reader until a resource-specific migration is explicitly planned |
 | String/WideString API semantics | Revalidated on `c0a4d94`; report received and recorded in §16 | Byte-oriented `String`, UTF-16-code-unit `WideString`, legacy CRT conversion and unsafe formatter sizing are confirmed; hardening is separate from UTF-8 API design |
 | Localization system | Runtime-path revalidation and exact TSV count/hash checks on `c0a4d94` recorded in §17; no fresh test run | Source-less row recovery, full call-site/overlay validation, and cross-platform hash signedness remain open |
 | Cross-audit migration plan | Drafted in §14 from all six received reports | Revalidate older-baseline findings and settle the design decisions in §14.8 before implementation |
@@ -697,7 +697,7 @@ The project does not have one universal text-file encoding. The pinned repositor
 
 | Source | Observed format | Import path |
 |---|---|---|
-| Original English text assets under `Assets/lang0/` (eight audited files) | UTF-8 with BOM | `TextFileStream` → narrow `String`; BOM skipped, remaining UTF-8 bytes preserved without decoding |
+| Inspected English text/INI resources under `Assets/lang0/` | UTF-16 LE with BOM (`FF FE`) | `TextFileStream` selects wide mode; consumers retain their existing wide-read and conversion paths (including `ReadNameLine` for name tables) |
 | Russian runtime overlay under `localization/ru/` | CP1251 without BOM | `TextFileStream` → narrow `String` as raw bytes |
 | `strings.tsv`, `strings-dynamic.tsv`, `catalogue.tsv` | UTF-8 | Localization tools and/or `StringTable`; runtime catalogue strings are converted to CP1251 |
 | Original `Assets/Pak/text.ini` and the inspected INI/CSV/terrain files | ASCII-only, without BOM | Existing narrow text readers |
@@ -708,11 +708,20 @@ ASCII-only files cannot identify a unique ASCII-compatible encoding from their c
 
 The report identified nine Russian runtime files in the main repository as CP1251 without BOM, including `CityNames_ENU.txt`, `opedia_ENU.txt`, `Credits_ENU.txt`, `text.ini`, `Location_Names_ENU.txt`, `PirateNames_ENU.txt`, `ShipNames_ENU.txt`, and the two opening subtitle files under `localization/ru/lang0/`. The existing `tools/localization/test_runtime_text_encoding.py` checks their raw bytes and CP1251 decoding; the report says this test passed on the pinned baseline.
 
-A later current-main revalidation corrected this classification: the eight audited original English files under `Assets/lang0/` are UTF-8 with BOM, verified from the pinned resource Git blobs and strict UTF-8 validation. They enter the narrow path; `TextFileStream` skips the three-byte BOM under `PIRATES_BUGFIX` and preserves the remaining UTF-8 bytes in `String` without decoding them. In particular, `credits_enu.txt` and `piratesopening1_enu.txt` contain non-ASCII typographic characters, so these bytes are not merely ASCII-compatible content and are not converted through CP1251. The actual UTF-16 LE resource family includes keymap files such as `Assets/lang0/keymap_enu.ini` and `dist/KeyMap_WASD.ini`.
+The later UTF-8-BOM conclusion for English `Assets/lang0/` resources was incorrect. A recheck of the exact pinned resources commit `9670b872380232611887a65837e1841314b07fe7` confirms that the English name-table files begin with `FF FE` and are UTF-16 LE with BOM, not UTF-8. The four Package C source files are:
+
+| Resource | Size | First bytes / format |
+|---|---:|---|
+| `citynames_enu.txt` | 1,404 B | `FF FE` — UTF-16 LE with BOM |
+| `location_names_enu.txt` | 4,534 B | `FF FE` — UTF-16 LE with BOM |
+| `piratenames_enu.txt` | 2,100 B | `FF FE` — UTF-16 LE with BOM |
+| `shipnames_enu.txt` | 19,406 B | `FF FE` — UTF-16 LE with BOM |
+
+The other inspected `.txt` and `.ini` resources in the same `Assets/lang0/` directory, including credits, opening subtitles and Pirateopedia, were also verified as UTF-16 LE with BOM. `TextFileStream` therefore selects wide mode rather than preserving UTF-8 bytes in narrow mode. For the name tables, `ReadNameLine` continues through the existing `ReadLineWide` and CRT narrowing path. This is the current compatibility route; Package C must not send English US/Canada files to `ReadUtf8TextAsset`. This finding is tied to the pinned resource snapshot, not a guarantee about every installed FPK.
 
 Additional resource findings:
 - `Assets/Pak/text.ini`, `landscape.ini`, the inspected settings INIs, `Config.ini`, four audio CSV files, and all 58 referenced terrain `*_S.dat` files contain ASCII text without BOM.
-- `Assets/lang0/keymap_enu.ini`, `dist/KeyMap_WASD.ini` are UTF-16 LE with BOM; `dist/KeyMap_Vim.ini` is UTF-8 with BOM.
+- The inspected `Assets/lang0/` text and INI resources (including `keymap_enu.ini` and `laptop_enu.ini`) are UTF-16 LE with BOM. `dist/KeyMap_WASD.ini` is also UTF-16 LE with BOM; `dist/KeyMap_Vim.ini` is UTF-8 with BOM.
 - Four controller-anchor JSON files are ASCII and use their own `fopen("rb")`/JSON parsing path.
 - `Assets/Pak/waterheights.txt` contains high bytes and was not identified as ordinary language text; no direct first-party reader was found in the inspected source. Do not convert it without establishing its format.
 
@@ -816,7 +825,7 @@ The report inspected existing coverage in:
 - `tests/test_wasd_keymap.py`
 - `tests/test_vim_keymap.py`
 
-Reported gaps include actual UTF-16 BE decoding, UTF-32 rejection/handling, strict valid and malformed UTF-8, pinned English UTF-8-BOM assets and Russian CP1251 resources through `TextFileStream`, odd-length UTF-16 and partial reads, unpaired surrogates, embedded NUL, CR-only/mixed line endings, byte/unit seek contracts, write/reopen BOM behavior, and integration tests for NameTables/Pedia/Credits/subtitles.
+Reported gaps include actual UTF-16 BE decoding, UTF-32 rejection/handling, strict valid and malformed UTF-8, pinned English UTF-16 LE `Assets/lang0` resources and Russian CP1251 resources through `TextFileStream`, odd-length UTF-16 and partial reads, unpaired surrogates, embedded NUL, CR-only/mixed line endings, byte/unit seek contracts, write/reopen BOM behavior, and integration tests for NameTables/Pedia/Credits/subtitles.
 
 The auditor reports that the **existing** workflow run for baseline `448b6a9` succeeded, including Python tests, localization tests, Russian catalogue validation, Linux build, and CTest: [workflow run 51236962614](https://github.com/knightofflamingsword-beep/pirates-archlinux/actions/runs/51236962614). This was not a new CI run performed as part of the audit.
 
@@ -857,7 +866,7 @@ The six audits converge on one core conclusion:
 
 The project currently has several distinct byte contracts:
 - User-visible runtime text is predominantly represented by legacy narrow bytes, with Russian runtime content commonly in CP1251.
-- The eight audited original English text assets under Assets/lang0 are UTF-8 with BOM and currently enter TextFileStream's narrow byte-preserving path; UTF-16 LE remains present in keymap resources.
+- The inspected English text/INI resources under `Assets/lang0/` are UTF-16 LE with BOM and enter `TextFileStream`'s wide path; `Assets/Pak/text.ini` is a separate ASCII-only, no-BOM resource.
 - Localization TSV catalogues are UTF-8 but are currently converted to CP1251 by StringTable.
 - Some configuration, CSV, and terrain resources are ASCII-only.
 - Resource names, hashes, encrypted INI data, save fields, font keys, and third-party stream strings are byte-sensitive formats or identifiers, not generic display text.
@@ -928,7 +937,7 @@ Work:
 - Font/rendering and text-input revalidation is complete in §15; String/WideString and TextFileStream revalidation is complete in §16, all against c0a4d94.
 - Serialization and localization still require current-main closure. PR #79's limited StringTable decoder impact was checked during the §16 revalidation.
 - Record the actual resources submodule pointer and preserve the pinned resources commit 9670b87.
-- Add or identify golden byte fixtures for the pinned English UTF-8-BOM text assets, Russian CP1251 overlays, UTF-8 TSVs, UTF-16 LE keymaps, existing saves, FPK/name data, and legacy font files.
+- Add or identify golden byte fixtures for the pinned English UTF-16 LE `Assets/lang0` text/INI resources, Russian CP1251 overlays, UTF-8 TSVs, `dist` keymaps, existing saves, FPK/name data, and legacy font files.
 - Resolve which reported call sites are still reachable; mark dead code as such instead of migrating it automatically.
 
 Exit criteria:
@@ -1019,7 +1028,7 @@ Work:
 Exit criteria:
 - Every migrated source file has an encoding declaration and a fixture from pinned resources.
 - Valid UTF-8 is validated; malformed input fails predictably.
-- Original English UTF-8-BOM text assets and Russian CP1251 resources remain byte-preserved through legacy paths until their consumers are switched; UTF-16 LE keymap resources remain a separate explicit legacy input family.
+- Pinned English UTF-16 LE `Assets/lang0` resources and Russian CP1251 resources remain on their existing legacy paths until their consumers are migrated explicitly; UTF-16 LE keymaps remain a separate input family.
 - Translation hash inputs, token expansion order, placeholder behavior, and fallback to original expanded text remain unchanged.
 
 #### Phase 7 — Define and implement persistence compatibility separately
@@ -1055,7 +1064,7 @@ The test suite should grow in layers, with byte-for-byte compatibility tests pre
 
 | Priority | Test layer | Required cases |
 |---|---|---|
-| P0 | Golden compatibility | Existing save files, FPK/resource names and hashes, .pse, .STR, legacy .fnt, original English UTF-8-BOM text assets, UTF-16 LE keymaps, Russian CP1251 overlays |
+| P0 | Golden compatibility | Existing save files, FPK/resource names and hashes, .pse, .STR, legacy .fnt, pinned English UTF-16 LE `Assets/lang0` text/INI resources, UTF-16 LE keymaps, Russian CP1251 overlays |
 | P0 | Core encoding and memory safety | Strict UTF-8 valid/invalid sequences; exact output sizing; bounded formatting; truncation at valid UTF-8 boundaries; odd/short UTF-16 reads |
 | P1 | String/API contract | Byte APIs remain byte APIs; UTF-8 scalar iteration/slicing; Ё/ё, accented Latin, supplementary-plane and malformed sequences; narrow/wide conversion policy |
 | P1 | Reader/import | Explicit format declarations; UTF-8 BOM/no-BOM; UTF-16 LE; CP1251; ASCII; mismatched BOM; NUL and line-ending behavior; exact resource fixtures |
@@ -1391,25 +1400,21 @@ Sources:
 
 ### 16.3. Corrected English resource encoding inventory
 
-A material conclusion in the earlier text-file audit was incorrect. The eight checked original English files under the pinned resources tree `Assets/lang0/` are **UTF-8 with BOM**, not UTF-16 LE. The auditor reconstructed and checked the Git blobs and validated the file contents as strict UTF-8.
+The previous revalidation that classified the English files under the pinned resources tree as UTF-8 with BOM was incorrect. The pinned resources commit `9670b872380232611887a65837e1841314b07fe7` contains UTF-16 LE files with a `FF FE` BOM. This is confirmed for all four English name-table files used by Package C:
 
 | Resource | Size | Observed format |
 |---|---:|---|
-| `citynames_enu.txt` | 704 B | UTF-8 BOM |
-| `opedia_enu.txt` | 166,946 B | UTF-8 BOM |
-| `credits_enu.txt` | 4,142 B | UTF-8 BOM |
-| `location_names_enu.txt` | 2,269 B | UTF-8 BOM |
-| `piratenames_enu.txt` | 1,052 B | UTF-8 BOM |
-| `shipnames_enu.txt` | 9,705 B | UTF-8 BOM |
-| `piratesopening1_enu.txt` | 1,208 B | UTF-8 BOM |
-| `piratesopening2_enu.txt` | 610 B | UTF-8 BOM |
-| `Assets/Pak/text.ini` | 24,501 B | ASCII, no BOM |
+| `citynames_enu.txt` | 1,404 B | UTF-16 LE BOM (`FF FE`) |
+| `location_names_enu.txt` | 4,534 B | UTF-16 LE BOM (`FF FE`) |
+| `piratenames_enu.txt` | 2,100 B | UTF-16 LE BOM (`FF FE`) |
+| `shipnames_enu.txt` | 19,406 B | UTF-16 LE BOM (`FF FE`) |
 
-The keymap files are a separate family: `Assets/lang0/keymap_enu.ini` and `dist/KeyMap_WASD.ini` are UTF-16 LE with BOM; `dist/KeyMap_Vim.ini` is UTF-8 with BOM.
+The other inspected `.txt` and `.ini` resources in `Assets/lang0/`, including credits, opening subtitles, Pirateopedia and the English INI resources, also begin with `FF FE`. The pinned `Assets/Pak/text.ini` is a separate file: it has no BOM and its contents are ASCII-only. Do not classify it as UTF-8-BOM based on the language.
 
-Under the audited Linux `PIRATES_BUGFIX` build, the UTF-8 BOM path skips three bytes, selects narrow mode, and copies the remaining bytes into `String` unchanged. There is no UTF-8 validation or decode. Most ASCII-only files look ordinary, but `credits_enu.txt` and `piratesopening1_enu.txt` contain non-ASCII typographic characters. Those bytes are not converted through CP1251 and are subsequently passed to byte-oriented consumers.
+For the English name tables, `TextFileStream` recognizes `FF FE` and selects its wide mode. `NameTables::ReadNameLine` continues through `ReadLineWide` and the existing CRT narrowing behavior when filling byte-oriented `NameRecord::text`; Package C must preserve that route for English US and Canadian English. It must not send the English files to `ReadUtf8TextAsset`, and this package does not require a new strict UTF-16 LE reader. If a future task needs strict UTF-16 import, specify it separately with even-length validation and surrogate-pair validation.
 
-This changes the accurate runtime description from “English UTF-16 LE → WideString → CP1251 String” to **“English UTF-8 BOM → narrow String with raw UTF-8 bytes preserved”** for these eight files. Russian runtime overlays remain CP1251 without BOM. The same reader can therefore deliver different encodings as indistinguishable narrow byte strings to downstream code.
+This inventory applies to the exact pinned resources snapshot only. A player's installed FPK/resources may differ; verify those bytes independently before changing or replacing the compatibility path. The `dist/KeyMap_Vim.ini` resource remains a separate UTF-8-BOM case; `dist/KeyMap_WASD.ini` remains UTF-16 LE with BOM.
+
 
 ### 16.4. TextFileStream — confirmed current and additional defects
 
@@ -1446,7 +1451,7 @@ Sources:
 
 ### 16.5. Consumers and data boundaries
 
-The active TextFileStream consumers include IniFile/TextFormatter, NameTables, Pedia, credits, opening subtitles, CsvTable, and terrain text readers. However, the eight original English UTF-8-BOM resources enter the narrow path: NameTables, Pedia, credits and subtitle consumers receive raw UTF-8 bytes, not a WideString-to-CP1251 conversion. Russian overlays enter the same narrow interface as CP1251 bytes. These paths currently have no explicit per-source encoding type.
+The active TextFileStream consumers include IniFile/TextFormatter, NameTables, Pedia, credits, opening subtitles, CsvTable, and terrain text readers. The inspected English `Assets/lang0/` resources enter wide mode because they carry a UTF-16 LE BOM; the name-table path uses `ReadLineWide` and its existing CRT narrowing behavior. Russian overlays enter the narrow interface as CP1251 bytes. These paths still lack a single explicit per-source encoding type at every consumer.
 
 Not all text uses TextFileStream:
 - StringTable reads TSV as raw bytes and follows its own UTF-8 decode plus CP1251 compatibility conversion path.
@@ -1481,8 +1486,9 @@ The report did not run tests locally. It reviewed the current test harnesses and
 
 | Earlier conclusion | Current status | Corrected interpretation |
 |---|---|---|
-| Original English Assets/lang0 text files are UTF-16 LE | **Incorrect; superseded** | The eight audited files are UTF-8 BOM and are byte-preserved by the narrow path |
-| NameTables/Pedia/Credits convert those English files from UTF-16 to CP1251 | **Incorrect for the eight audited files** | They receive raw UTF-8 bytes; Russian overlays remain raw CP1251 bytes |
+| Original English `Assets/lang0` text files are UTF-16 LE | **Confirmed by the pinned resource recheck** | The inspected `.txt` and `.ini` resources begin with `FF FE`; `TextFileStream` selects wide mode |
+| Original English `Assets/lang0` text files are UTF-8 with BOM | **Incorrect; superseded** | The four name-table files and other inspected text/INI files are UTF-16 LE with BOM, not UTF-8 |
+| NameTables/Pedia/Credits receive raw UTF-8 bytes from those English files | **Incorrect; superseded** | The pinned files enter `TextFileStream` wide mode; each consumer retains its existing wide-read and conversion behavior. `NameTables::ReadNameLine` uses `ReadLineWide` plus CRT narrowing. |
 | String is byte-oriented | **Confirmed current** | Length and ordinary editing/indexing operations use bytes |
 | WideString is a Unicode scalar string | **Incorrect** | It is a sequence of 16-bit code units; surrogate pairs remain two units |
 | Linux legacy wide/narrow conversion is lossless | **Incorrect** | Unrepresentable code units become question marks |
@@ -1499,7 +1505,7 @@ The String/WideString and TextFileStream current-main revalidation package is co
 Separate follow-up work remains:
 1. **Formatter hardening:** add production-backed tests and bounded/exact output sizing for all supported conversions, including `%F`, `%a/%A`, negative dynamic width and any future wide-to-UTF-8 conversion.
 2. **TextFileStream safety:** check raw read counts, reject odd/truncated UTF-16, avoid writing through shared empty buffers, and define explicit behavior for BOM, endianness and write/reopen.
-3. **Runtime resource fixtures:** add tests for the pinned English UTF-8-BOM assets and Russian CP1251 overlays through actual consumers.
+3. **Runtime resource fixtures:** add tests for the pinned English UTF-16 LE `Assets/lang0` resources and Russian CP1251 overlays through actual consumers.
 4. **Separate Windows verification:** establish the native CRT behavior under a defined ACP or make the project contract independent of ACP.
 
 These are candidate implementation/hardening packages, not changes made by this audit. Serialization and localization remain the other current-main audit-closure tasks.
@@ -2081,7 +2087,7 @@ All engineering work starts from main `25b632e275eaea471c2b851cc80f992e64dff61c`
 
 - Add a separate typed Modern-only argument API; do not use C variadic arguments.
 - Support all existing token kinds, UTF-8 string/character arguments, name gender/plural metadata, numbered placeholders and translation argument reordering.
-- Preserve the existing placeholder/hash contract and use `StringTable::LookupUtf8`.
+- Preserve the existing placeholder contract and use `StringTable::LookupUtf8`. After token expansion, build the catalogue lookup key from the expanded source bytes in the configured legacy code page (`PIRATES_LEGACY_CODEPAGE`, CP1251 or CP1252), then apply the existing signed-byte `hash = hash * 33 + byte` recurrence; never hash the UTF-8 display expansion. Legacy `__VAR` list values contribute their original bytes. A BOM-marked UTF-8 list value must be validated as UTF-8 and explicitly encoded to the configured legacy code page for the key. If any source scalar is not representable, skip lookup and return the expanded UTF-8 fallback rather than hashing a different byte sequence.
 - Reject malformed source/translation text, invalid syntax, missing or mismatched arguments, and malformed placeholders atomically.
 - Keep every legacy formatter entry point and implementation unchanged.
 - Dependencies: merged PRs #100 and #101.
@@ -2103,7 +2109,7 @@ All engineering work starts from main `25b632e275eaea471c2b851cc80f992e64dff61c`
 
 | Language | ID | Final `PiratesTextFormatter::GetLanguageCode()` suffix | Name-list files / declared format | Modern reader for this package |
 |---|---:|---|---|---|
-| English US + English Canada | 6 / 9 | `_ENU` for both | Same four runtime paths: `CityNames_ENU.txt`, `ShipNames_ENU.txt`, `Location_Names_ENU.txt`, `PirateNames_ENU.txt`. Their pinned source assets are named in lowercase under `Assets/lang0/` and are UTF-8 with BOM. Canada is a gameplay/speech variant, not a separate name-list resource set. | Both languages use the same strict `ReadUtf8TextAsset` path and then strict conversion at the `NameRecord::text` boundary. There is no legacy fallback for this row: Modern must fail name-table initialization if the shared UTF-8 source is missing, malformed, or not representable in the configured legacy code page. |
+| English US + English Canada | 6 / 9 | `_ENU` for both | Same four runtime name-list paths: `CityNames_ENU.txt`, `ShipNames_ENU.txt`, `Location_Names_ENU.txt`, `PirateNames_ENU.txt`; their pinned source assets under `Assets/lang0/` are UTF-16 LE with BOM (`FF FE`). Canada is a gameplay/speech variant, not a separate name-list resource set. | Preserve the existing `TextFileStream` + `ReadNameLine` wide-mode route unchanged for both languages; do not call `ReadUtf8TextAsset` or add an English UTF-8 branch in Package C. |
 | Russian | 25 | `_ENU` | The locale overlay contains `CityNames_ENU.txt`, `Location_Names_ENU.txt`, `ShipNames_ENU.txt`, `PirateNames_ENU.txt` in CP1251. New Modern-only variants are `CityNames_UTF8_ENU.txt`, `Location_Names_UTF8_ENU.txt`, `ShipNames_UTF8_ENU.txt`, `PirateNames_UTF8_ENU.txt` (UTF-8, no BOM). | Modern reads the explicit `*_UTF8_ENU.txt` variants with `ReadUtf8TextAsset`; on failure it may retry the distinct existing CP1251 `*_ENU.txt` file through the unchanged legacy reader. |
 | Dutch | 4 | `_NLD` | `CityNames_NLD.txt`, `ShipNames_NLD.txt`, `Location_Names_NLD.txt`, `PirateNames_NLD.txt`; no matching source files were inventoried in the pinned repositories, so encoding is unverified | Preserve the existing `TextFileStream` + `ReadNameLine` path unchanged |
 | English UK | 7 | `_ENG` | `CityNames_ENG.txt`, `ShipNames_ENG.txt`, `Location_Names_ENG.txt`, `PirateNames_ENG.txt`; external resource encoding not inventoried | Preserve the existing `TextFileStream` + `ReadNameLine` path unchanged |
@@ -2117,13 +2123,13 @@ All engineering work starts from main `25b632e275eaea471c2b851cc80f992e64dff61c`
 For the un-inventoried language/resource pairs, “preserve the legacy reader” is deliberate compatibility behavior, not a new encoding claim: `TextFileStream` keeps its existing narrow/wide selection, and `ReadNameLine` continues to use `ReadLineWide` plus the existing CRT narrowing path when `m_bWide == 1`, or raw narrow `ReadLine` otherwise. Do not redirect those files to `ReadUtf8TextAsset`, rename them, or remove the wide-file path in this package. Before any such locale is migrated later, add a source-backed row declaring the exact filename, encoding, and reader.
 
 - The four Russian resources currently present in `localization/ru/` are CP1251. `tools/localization/build_name_lists.py` already builds them from UTF-8 1C source data and fails when a character cannot be represented in CP1251. Extend it to emit the four exact Modern variants named in the table as UTF-8 without BOM, while leaving the existing CP1251 output paths and bytes unchanged. The builder must validate the full input set before replacing outputs, so a failed conversion does not leave a partially updated resource set.
-- Do not generate CP1251 “companions” for all languages. The pinned English base name resources retain their UTF-8-BOM source format. Do not modify the resources submodule in this package.
-- The Modern loader must use the explicit route in the table, parse UTF-8 without interpreting its bytes as a legacy code page, then perform a strict, explicit conversion only when populating the existing `NameRecord::text` compatibility fields. Use the configured `PIRATES_LEGACY_CODEPAGE` contract (CP1251 or CP1252); reject unsupported characters. Do not reuse the lossy catalogue `Cp1251::EncodeCodePoint` mapping, best-fit conversion, transliteration, or replacement.
-- **Transactional failure behavior:** parse each complete name-list file into temporary records, validate its structure and all conversions, and publish the table only after the whole file succeeds. If the Russian Modern UTF-8 file is missing, malformed, structurally invalid, or contains a scalar not representable in the configured legacy code page, log a warning containing the language, exact primary path, and failure stage/reason, then retry the corresponding distinct existing Russian CP1251 path through the unchanged `TextFileStream`/`ReadNameLine` compatibility route. Do not mix rows from the failed UTF-8 file with the fallback file. For English US and English Canada, the strict Modern UTF-8 path and legacy name resolve to the same `_ENU` asset: do not retry that same malformed/unrepresentable file through `TextFileStream`, because it would bypass validation; fail name-table initialization directly. For every other language this package leaves the current reader path unchanged and does not add an unverified UTF-8 primary or fallback. If Russian's separate CP1251 fallback is absent or invalid too, propagate a hard name-table initialization failure to game startup (add explicit status/error propagation if the current call chain has no suitable mechanism) before gameplay can read the arrays; do not continue with an empty or partially populated table.
+- Do not generate CP1251 “companions” for all languages. The pinned English base name resources remain UTF-16 LE with BOM and keep the existing `TextFileStream` wide-mode route. Do not modify the resources submodule in this package.
+- For Russian, the Modern loader must use the explicit route in the table, parse UTF-8 without interpreting its bytes as a legacy code page, then perform a strict, explicit conversion only when populating the existing `NameRecord::text` compatibility fields. English US and Canada stay on the existing `TextFileStream` wide-mode path described in the table; do not redirect them to `ReadUtf8TextAsset`.
+- **Transactional failure behavior:** parse each complete name-list file into temporary records, validate its structure and all conversions, and publish the table only after the whole file succeeds. If the Russian Modern UTF-8 file is missing, malformed, structurally invalid, or contains a scalar not representable in the configured legacy code page, log a warning containing the language, exact primary path, and failure stage/reason, then retry the corresponding distinct existing Russian CP1251 path through the unchanged `TextFileStream`/`ReadNameLine` compatibility route. Do not mix rows from the failed UTF-8 file with the fallback file. For English US and English Canada, preserve the existing `TextFileStream` wide-mode route for the pinned UTF-16 LE resources; this package adds no UTF-8 attempt, new UTF-16 reader, or encoding fallback for those rows. For every other language, leave the current reader path unchanged and do not add an unverified UTF-8 primary or fallback. If the Russian CP1251 fallback is absent or invalid too, propagate a hard name-table initialization failure to game startup (add explicit status/error propagation if the current call chain has no suitable mechanism) before gameplay can read the arrays; do not continue with an empty or partially populated table.
 - Preserve line order, headers/comments, trimming, blank-line behavior, and gender/plural metadata.
 - Leave the existing P64X schema and UTF-8 name-store model unchanged. The store continues to cover player name, city names and player-ship names only; do not silently expand it to `Location_Names`, `PirateNames`, or the general `ShipNames` table. Ensure city-name initialization still produces the same configured-code-page bytes that the existing P64X reconciliation expects, and verify no valid UTF-8 store value is overwritten by a legacy mirror.
 - This is an explicit import/compatibility-boundary migration, not yet full UTF-8 runtime storage for all name tables. A future full migration must introduce typed table storage and migrate every consumer before removing this boundary.
-- Tests must prove UTF-8/legacy output equivalence for all representable Russian entries, exact output filenames, no BOM/NUL/malformed data in generated UTF-8 variants, strict failure for unrepresentable scalars, generator all-or-nothing behavior, Russian Modern/oracle selection, unchanged routing for every language other than Russian, English US and English Canada (including a fixture for the UTF-16-wide `ReadNameLine` path), strict UTF-8 routing for English US and Canada with hard failure and no legacy retry on invalid input, metadata/order preservation, and city-name P64X save/load behavior.
+- Tests must prove UTF-8/legacy output equivalence for all representable Russian entries, exact output filenames, no BOM/NUL/malformed data in generated Russian UTF-8 variants, strict failure for unrepresentable scalars, generator all-or-nothing behavior, Russian Modern/oracle selection and fallback, unchanged routing for every non-Russian language (including English US/Canada using the pinned UTF-16 LE resources through the existing `TextFileStream` wide `ReadLineWide` path), metadata/order preservation, and city-name P64X save/load behavior.
 - Dependencies: PR #86 (UTF-8 names store/P64X), PR #95 (explicit UTF-8 asset reader), PR #99 (strict UTF-8/CP1251 resource-pair generation pattern), plus the existing explicit `PIRATES_LEGACY_CODEPAGE` conversion contract.
 
 This document update is PR #102 itself, not a separate active work package. After it is merged, keep §20 current when Packages A–C land; do not track a duplicate documentation task.
