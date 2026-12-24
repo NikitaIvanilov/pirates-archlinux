@@ -176,12 +176,28 @@ void TestOptionalNamesDoNotSuppressLegacyChunks() {
     Utf8NamesCodec::Names invalid = MakeNames();
     invalid.playerName.assign("\xFF", 1);
     MemoryStream invalidStream;
-    Require(P64XSaveExtension::Write(
+    Require(!P64XSaveExtension::Write(
         invalidStream, population.data(), population.size(), false,
         saveName.data(), saveName.size(), fight.data(), fight.size(), &invalid),
-        "invalid optional names must not abort the legacy extension");
-    Require(Tags(invalidStream.bytes) == std::vector<std::uint32_t>({1, 0}),
-        "invalid optional names should be omitted");
+        "invalid supplied UTF-8 names must fail the extension write");
+    Require(invalidStream.bytes.empty(),
+        "invalid UTF-8 names must be rejected before any legacy or P64X bytes are written");
+}
+
+
+void TestOversizedTag4RejectedBeforeWriting() {
+    Utf8NamesCodec::Names oversized = MakeNames();
+    oversized.playerName.assign(Utf8NamesCodec::MAX_NAME_BYTES + 1, 'A');
+    MemoryStream stream;
+    const std::array<std::uint8_t, 4> population = {1, 2, 3, 4};
+    const std::array<std::uint8_t, 8> noName{};
+    const std::array<std::uint8_t, 7> noFight{};
+    Require(!P64XSaveExtension::Write(
+        stream, population.data(), population.size(), false,
+        noName.data(), noName.size(), noFight.data(), noFight.size(), &oversized),
+        "a name over the serialization limit must fail the extension write");
+    Require(stream.bytes.empty(),
+        "an oversized name must be rejected before writing any P64X or legacy chunk");
 }
 
 void TestIronManOrderingAndPatchOffset() {
@@ -455,6 +471,23 @@ void TestFailedLegacyResetDoesNotRetainPreviousCareer() {
             "failed reset leaked names from the previous career");
 }
 
+
+void TestLegacyInitializationRejectsUndefinedCp1252Byte() {
+    Utf8NamesStore store(Utf8NamesStore::LegacyEncoding::Windows1252);
+    Utf8NamesStore::CityLegacyNames cities{};
+    Utf8NamesStore::ShipLegacyNames ships{};
+    for (auto& name : cities) name = "City";
+    for (auto& name : ships) name = "Ship";
+    cities[17] = std::string_view("\x81", 1);
+
+    Require(!store.ResetFromLegacy("Player", cities, ships),
+        "undefined CP1252 byte during initialization must be rejected");
+    Require(!store.IsInitialized(),
+        "failed legacy initialization must not publish a partially initialized store");
+    Require(store.Get().playerName.empty() && store.Get().cityNames[17].empty(),
+        "failed legacy initialization must not expose partial names");
+}
+
 void TestReconcilePreservesUtf8AndTracksLegacyChanges() {
     Utf8NamesStore store;
     Utf8NamesStore::CityLegacyNames cities{};
@@ -611,6 +644,8 @@ int main(int argc, char** argv) {
         const std::string test = argv[1];
         if (test == "regular") TestRegularContainsTag4();
         else if (test == "optional") TestOptionalNamesDoNotSuppressLegacyChunks();
+        else if (test == "oversized") TestOversizedTag4RejectedBeforeWriting();
+        else if (test == "reset-invalid-byte") TestLegacyInitializationRejectsUndefinedCp1252Byte();
         else if (test == "reconcile") TestReconcilePreservesUtf8AndTracksLegacyChanges();
         else if (test == "reconcile-atomic") TestReconcileFailureIsAtomic();
         else if (test == "cp1252") TestCp1252LegacyNames();
@@ -690,8 +725,14 @@ class P64XSaveGameIntegrationTests(unittest.TestCase):
     def test_regular_save_writes_tag4(self) -> None:
         self.run_case("regular")
 
-    def test_optional_utf8_tag_does_not_suppress_legacy_chunks(self) -> None:
+    def test_legacy_only_write_is_supported_but_invalid_supplied_names_fail(self) -> None:
         self.run_case("optional")
+
+    def test_oversized_name_rejects_p64x_write_before_any_bytes(self) -> None:
+        self.run_case("oversized")
+
+    def test_invalid_legacy_byte_rejects_initialization(self) -> None:
+        self.run_case("reset-invalid-byte")
 
     def test_legacy_reconciliation_preserves_unchanged_utf8_and_moves_ship_names(self) -> None:
         self.run_case("reconcile")
@@ -741,6 +782,53 @@ class P64XSaveGameIntegrationTests(unittest.TestCase):
     def test_late_city_name_and_fleet_slot_sync_preserve_utf8(self) -> None:
         self.run_case("city-ship-sync")
 
+
+
+class SaveGameFailurePropagationSourceTests(unittest.TestCase):
+    def test_utf8_name_persistence_failure_reaches_savegame_before_file_open(self) -> None:
+        source = (ROOT / "src/game/SaveGame.cpp").read_text(encoding="utf-8")
+        extension_start = source.index("static bool LoadOrSaveExtension() {")
+        extension_end = source.index("bool PatchIronManFightInSave()", extension_start)
+        extension = source[extension_start:extension_end]
+        self.assertIn("if (!PrepareUtf8NamesForSave()) return false;", extension)
+        self.assertIn("&GetUtf8Names());", extension)
+        self.assertNotIn("includeUtf8Names ? &GetUtf8Names() : nullptr", extension)
+
+        helper_start = source.index("static bool PrepareUtf8NamesForSave() {")
+        helper_end = source.index("#endif", helper_start)
+        helper = source[helper_start:helper_end]
+        self.assertIn("if (!EnsureUtf8NamesInitialized())", helper)
+        self.assertIn("if (!ReconcileUtf8NamesWithLegacy())", helper)
+        self.assertIn("return false;", helper)
+
+        core_start = source.index("bool LoadOrSaveGameCore(int mode) {")
+        core_end = source.index("String GetSaveFilePath", core_start)
+        core = source[core_start:core_end]
+        self.assertIn("ok &= LoadOrSaveExtension();", core)
+        self.assertIn("return ok;", core)
+
+        save_start = source.index("bool SaveGame(char* saveName")
+        save_end = source.index("// With bHeaderOnly", save_start)
+        save = source[save_start:save_end]
+        self.assertLess(
+            save.index("if (!PrepareUtf8NamesForSave())"),
+            save.index("g_stream.Open(path.m_chars, FM_Write"),
+            "UTF-8 persistence must be checked before FM_Write can truncate an existing save",
+        )
+        self.assertIn("ERROR saving game: UTF-8 names could not be preserved.", save)
+        self.assertIn("ok &= LoadOrSaveGameCore(SV_Save);", save)
+        self.assertIn('g_textFormatter.SetText(ok ? "Game saved." : "ERROR saving game.");', save)
+        self.assertIn("return ok;", save)
+
+    def test_p64x_writer_rejects_invalid_names_before_writing_magic(self) -> None:
+        source = (ROOT / "src/game/P64XSaveExtension.cpp").read_text(encoding="utf-8")
+        encode = source.index("Utf8NamesCodec::Encode(*names, utf8Payload)")
+        magic = source.index("WriteExact(stream, &MAGIC, sizeof(MAGIC))")
+        self.assertLess(encode, magic)
+        writer = source[source.index("bool Write("):source.index("ReadResult Read(")]
+        self.assertIn("if (names != nullptr", writer)
+        self.assertIn("return false;", writer)
+        self.assertIn("if (names != nullptr &&", writer)
 
 if __name__ == "__main__":
     unittest.main()

@@ -49,7 +49,7 @@ private:
 
 using ChunkHandler = void (*)(std::uint32_t tag, ChunkInput& chunk, void* context);
 
-// Writes unchanged legacy chunks around tag 4 in the required order.
+// Writes unchanged legacy chunks around tag 4 when names are supplied; rejects an invalid tag-4 payload before writing.
 [[nodiscard]] bool Write(
     Stream& stream,
     const void* cityPopulation,

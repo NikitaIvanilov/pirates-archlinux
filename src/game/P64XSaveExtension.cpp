@@ -92,11 +92,11 @@ bool Write(
     }
 
     std::vector<std::uint8_t> utf8Payload;
-    bool writeUtf8Names = names != nullptr;
-    if (writeUtf8Names &&
+    if (names != nullptr &&
         (Utf8NamesCodec::Encode(*names, utf8Payload) != Utf8NamesCodec::Result::Success ||
          utf8Payload.size() > std::numeric_limits<std::uint32_t>::max())) {
-        writeUtf8Names = false;
+        // Validate the complete UTF-8 payload before writing the P64X magic or any legacy chunks.
+        return false;
     }
 
     if (!WriteExact(stream, &MAGIC, sizeof(MAGIC)) ||
@@ -107,7 +107,7 @@ bool Write(
         !WriteChunk(stream, TAG_IRON_MAN, ironManSaveName, ironManSaveNameSize)) {
         return false;
     }
-    if (writeUtf8Names &&
+    if (names != nullptr &&
         !WriteChunk(
             stream, TAG_UTF8_NAMES, utf8Payload.data(),
             static_cast<std::uint32_t>(utf8Payload.size()))) {

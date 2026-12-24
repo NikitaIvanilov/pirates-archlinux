@@ -163,10 +163,25 @@ static void LoadLegacySaveChunk(
     }
 }
 
+#ifdef PIRATES_MODERN
+static bool PrepareUtf8NamesForSave() {
+    if (!EnsureUtf8NamesInitialized()) {
+        OutputRemarkToDebugger(
+            "Refusing to save because UTF-8 names could not be initialized from legacy data.", 1);
+        return false;
+    }
+    if (!ReconcileUtf8NamesWithLegacy()) {
+        OutputRemarkToDebugger(
+            "Refusing to save because legacy name changes could not be reconciled with UTF-8 names.", 1);
+        return false;
+    }
+    return true;
+}
+#endif
+
 static bool LoadOrSaveExtension() {
     if (!g_bLoadingSave) {
-        const bool includeUtf8Names =
-            EnsureUtf8NamesInitialized() && ReconcileUtf8NamesWithLegacy();
+        if (!PrepareUtf8NamesForSave()) return false;
 
         unsigned short population[CITY_COUNT];
         for (int i = 0; i < CITY_COUNT; ++i) {
@@ -174,7 +189,7 @@ static bool LoadOrSaveExtension() {
         }
 
         SaveGameP64XStream stream;
-        return P64XSaveExtension::Write(
+        const bool written = P64XSaveExtension::Write(
             stream,
             population,
             sizeof(population),
@@ -183,7 +198,12 @@ static bool LoadOrSaveExtension() {
             sizeof(g_ironManSaveName),
             &g_ironManFight,
             sizeof(g_ironManFight),
-            includeUtf8Names ? &GetUtf8Names() : nullptr);
+            &GetUtf8Names());
+        if (!written) {
+            OutputRemarkToDebugger(
+                "Failed to write the complete P64X extension, including UTF-8 names; save is incomplete.", 1);
+        }
+        return written;
     }
 
     // The core and player-name description have now been restored. Start with an explicit CP1251
@@ -457,6 +477,16 @@ bool SaveGame(char* saveName, const char* confirmOverwriteGraphic, bool bShowFee
             return false;
         }
     }
+#ifdef PIRATES_MODERN
+    // Validate before opening with FM_Write: a failed UTF-8 name conversion must not truncate an old save.
+    if (!PrepareUtf8NamesForSave()) {
+        if (bShowFeedbackMessage) {
+            g_textFormatter.SetText("ERROR saving game: UTF-8 names could not be preserved.");
+            ShowTransientPopupMessage();
+        }
+        return false;
+    }
+#endif
     bool ok = g_stream.Open(path.m_chars, FM_Write, FF_None, SAVE_STREAM_BUFFER_SIZE) == 0;
     g_textFormatter.SetText("@PCNAME|", g_playerName);
     int city = GetClosestCity(g_playerXPosLo, g_playerYPosLo, ALL_NATIONS, ANY_DISTANCE, CF_Invisible);
