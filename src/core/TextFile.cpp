@@ -89,10 +89,16 @@ static DWORD ReadRawText(TextFileStream* file, void* dest, DWORD count) {
 }
 
 void TextFileStream::DetectEncoding() {
+#if defined(PIRATES_MODERN)
+    m_isUtf8 = false;
+#endif
     unsigned char bom[4] = { 0xCC, 0xCC, 0xCC, 0xCC };
     ReadRawText(this, bom, sizeof(bom));
     if (bom[0] == 0xEF) {
         if (bom[1] == 0xBB && bom[2] == 0xBF) {
+#if defined(PIRATES_MODERN)
+            m_isUtf8 = true;
+#endif
 #ifdef PIRATES_BUGFIX
             // A UTF-8 mark: the text is 8-bit, not UTF-16.
             m_bWide = 0;

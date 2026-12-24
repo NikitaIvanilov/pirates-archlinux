@@ -11,7 +11,11 @@
 // from disk or from a pack. In memory (read mode) positions and lengths are in characters of the text held.
 class TextFileStream : public AssetStream {
 public:
-    TextFileStream() : m_bWide(0), m_readPos(0), m_textStart(0) {}
+    TextFileStream() : m_bWide(0), m_readPos(0), m_textStart(0)
+#if defined(PIRATES_MODERN)
+        , m_isUtf8(false)
+#endif
+    {}
     virtual ~TextFileStream();
 
     virtual int Close();
@@ -51,6 +55,9 @@ public:
     WideString m_wideText;
     int m_readPos;    // in memory: the next character to read
     int m_textStart;  // the first byte after the byte-order mark
+#if defined(PIRATES_MODERN)
+    bool m_isUtf8;    // true only for a UTF-8 BOM; legacy 8-bit files remain code-page text
+#endif
 };
 
 __forceinline int TextFileStream::OpenText(const char* path, eFileMode mode, eFileFlags flags, int bufferSize) {

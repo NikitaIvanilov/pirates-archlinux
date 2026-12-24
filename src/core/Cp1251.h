@@ -32,22 +32,14 @@ inline bool DecodeByte(unsigned char byte, char32_t* output) {
     return true;
 }
 
-inline bool EncodeCodePoint(char32_t codePoint, unsigned char* output) {
-    if (output == nullptr) {
+// Encode one Unicode scalar exactly as Windows-1251. Unlike EncodeCodePoint,
+// this does not apply the font-oriented en/em-dash fallback: it is for legacy
+// source-key bytes, which must match the original narrow String byte sequence.
+inline bool EncodeByte(char32_t codePoint, unsigned char* output) {
+    if (output == nullptr || codePoint == 0 || codePoint == 0xFFFD ||
+        codePoint > 0x10FFFF || (codePoint >= 0xD800 && codePoint <= 0xDFFF)) {
         return false;
     }
-
-    if (codePoint == 0 || codePoint == 0xFFFD || codePoint > 0x10FFFF ||
-        (codePoint >= 0xD800 && codePoint <= 0xDFFF)) {
-        return false;
-    }
-
-    // The legacy Russian font atlases provide dedicated CP1251 slots for Ё/ё.
-    // Keep the historical fallback for typographic dashes, which those atlases do not contain.
-    if (codePoint == 0x2013 || codePoint == 0x2014) {
-        codePoint = '-';
-    }
-
     if (codePoint < 0x80) {
         *output = static_cast<unsigned char>(codePoint);
         return true;
@@ -61,12 +53,20 @@ inline bool EncodeCodePoint(char32_t codePoint, unsigned char* output) {
         return true;
     }
     for (std::size_t i = 0; i < sizeof(s_cp1251Special) / sizeof(s_cp1251Special[0]); ++i) {
-        if (s_cp1251Special[i] == codePoint) {
+        if (s_cp1251Special[i] == codePoint && codePoint != 0xFFFD) {
             *output = static_cast<unsigned char>(0x80 + i);
             return true;
         }
     }
     return false;
+}
+
+inline bool EncodeCodePoint(char32_t codePoint, unsigned char* output) {
+    // Preserve the historical glyph fallback used by the CP1251 font path.
+    if (codePoint == 0x2013 || codePoint == 0x2014) {
+        codePoint = '-';
+    }
+    return EncodeByte(codePoint, output);
 }
 
 } // namespace Cp1251

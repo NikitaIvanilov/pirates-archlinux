@@ -89,7 +89,13 @@ bool IniFile::Parse(const char* path) {
     TextFileStream file;
     bool parsed = false;
     m_current = NULL;
+#if defined(PIRATES_MODERN)
+    m_isUtf8 = false;
+#endif
     if (file.OpenText(path, FM_Read, FF_None, 0) == 0) {
+#if defined(PIRATES_MODERN)
+        m_isUtf8 = file.m_isUtf8;
+#endif
         while (!file.AtEnd()) {
             if (file.m_bWide == 1) {
                 WideString wideLine;

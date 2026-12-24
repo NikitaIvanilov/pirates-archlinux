@@ -50,6 +50,9 @@ struct IniFile {
 
     NiTArray<IniGroup*> m_groups;
     IniGroup* m_current;
+#if defined(PIRATES_MODERN)
+    bool m_isUtf8;  // set by Parse from the text file's byte-order mark
+#endif
 };
 
 // Reads an ini value "r,g,b" (0..255 each) into a colour (0..1 each); the commas in text are overwritten.

@@ -132,11 +132,19 @@ private:
 // A token of text.ini: its name with the prefix character left off, and for TTK_LIST its Value strings.
 struct TextVariable {
     // The kind is set by LoadTokens from the token's Type; the list is made by the first TextVariable_AddValue.
-    TextVariable() : values(NULL) {}
+    TextVariable() : values(NULL)
+#if defined(PIRATES_MODERN)
+        , valuesAreUtf8(false)
+#endif
+    {}
 
     eTextTokenKind kind;
     String name;
     NiTArray<String>* values;
+#if defined(PIRATES_MODERN)
+    // Encoding of Value entries as loaded from text.ini (UTF-8 BOM or legacy code page).
+    bool valuesAreUtf8;
+#endif
 };
 
 void TextVariable_AddValue(TextVariable* variable, const String* value);
