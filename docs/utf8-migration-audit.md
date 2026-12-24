@@ -1107,7 +1107,7 @@ The exact glyph list must be generated from the real resource corpus and confirm
 | Case mapping/library dependency | Decide based on actual language requirements; do not add ICU or full shaping dependencies without demonstrated need | Keeps initial implementation proportional |
 | Source-less localization entries | Keep fallback behavior; track 12,852 static translations lacking source text as a separate data-quality task | They cannot be fully checked for semantic/placeholder parity without source strings |
 
-Historical implementation gate: the first seven high-impact decisions were intended to be settled before production migration. The subsequent PR series implemented the foundations and first consumers; current remaining decisions are scoped per work package in §20 rather than treated as a reason to repeat the completed audits.
+Historical implementation gate: the first seven high-impact decisions were intended to be settled before production migration. The subsequent PR series implemented the foundations and first consumers. The defaults in this table are preserved as the recommendations made at that checkpoint; they were not all adopted unchanged. Current implementation decisions, explicit exceptions, and remaining requirements are recorded in §20. In particular, §20.6—not this historical recommendation table—is the authoritative invariant list for the remaining work.
 
 ### 14.9. Historical work packages
 
@@ -1123,9 +1123,19 @@ Do not re-open the historical audits as a prerequisite for these bounded impleme
 
 ### 14.10. Historical completion gate
 
-The original completion gate described the transition from audit to implementation. It is superseded by the current status ledger and staged work packages in §20.
+> **Historical checklist:** restored from the original audit text at the `c0a4d94` baseline. This records the gate that was used to move from audit to implementation; it is not a new blocker for the already-started migration.
 
-The architecture decisions and invariants in §§14.2–14.8 remain applicable: separate UTF-8 user text from legacy byte strings and identifiers, use explicit import/conversion boundaries, preserve old save/resource formats, and migrate consumers in bounded PRs.
+The architecture was considered ready to move from planning to implementation only when:
+- Current-main source revalidation is recorded for font/render/input (§15), String/TextFileStream (§16), localization (§17), and save/binary serialization (§18); remaining gaps are explicitly limited to external/runtime fixtures, full call-site/resource reachability, and cross-platform checks.
+- Representation, encoding, %S, invalid-input, text-unit, font-scope, and save-version decisions are documented.
+- Golden fixtures exist for old resources and old saves.
+- P0 tests pass before the first production migration change.
+- The first consumer group is selected and has a measurable acceptance checklist.
+- Implementation is split into small consumer-focused PRs with compatibility and regression checks.
+
+Until then, keep this section as the planning baseline and do not treat phase ordering as permission to begin a broad rewrite.
+
+The checklist above is retained as historical evidence. The migration has since moved beyond the planning gate. Current implementation prerequisites and sequencing are maintained in §20.4–§20.6. The project-wide invariants for remaining work are §20.6. More precisely: §14.4 records the original cross-audit invariants; §20.6 is their current operative form. §§14.2–14.7 preserve the historical proposed architecture and phases. §14.8 preserves a recommendation checkpoint only: its rows are not blanket-adopted decisions, and any item not restated in §20 must not be treated as an active requirement.
 
 ## 15. Current-main revalidation: font/rendering and text input
 
@@ -1674,11 +1684,19 @@ Remaining test gaps include:
 
 The localization runtime/data revalidation is now complete to the extent described above. The broader recovery and integration work is not complete and should remain a separate task. Do not change the hash algorithm or rewrite the imported catalogue as part of UTF-8 migration.
 
-### 17.10. Historical recommendations
+### 17.10. Historical recommended next steps
 
-The source-recovery sweep, empty-translation policy decision, locale-without-table policy, checked placeholder argument indexes, and hash signedness verification remain useful follow-up considerations. The original list was written against the c0a4d94 baseline and is not the active implementation queue.
+> **Historical recommendations:** restored verbatim from the original audit text at the `c0a4d94` baseline. These were recommendations at the time of the localization audit, not a claim that all seven remain active tasks. The current work queue is §20.4; retain these recommendations as historical context and revisit an item only when its dependency is encountered.
 
-The current next packages are recorded in §20. In particular, do not change the translation hash algorithm or rewrite the imported catalogue as part of the current TextFormatter work.
+1. Keep all existing runtime hashes and their legacy byte inputs stable. Preserve the current source encoding declarations and use explicit adapters at any future UTF-8 boundary.
+2. Decide whether an empty translation intentionally means “display nothing”; add a test documenting the selected policy.
+3. Decide whether a locale directory without a valid string table should be a valid overlay-only locale or should trigger a language fallback.
+4. Add checked placeholder argument indexes using real SetText / AppendText call-site argument counts; do not rely only on placeholder-name multisets.
+5. Perform a bounded source-recovery sweep: first parse C++ string literals and reproduce token expansion, then inspect candidate original STBL/package sources. Require exact hash equality before accepting any phrase.
+6. Verify char signedness on every supported target or make the signed-byte behavior explicit in the runtime hash implementation.
+7. Keep the build-time source-encoding policy explicit; do not silently broaden the current UTF-8/CP1252 heuristic.
+
+These steps are recommendations. No localization implementation or data changes were performed by this audit.
 
 ## 18. Current-main revalidation: save serialization and binary compatibility
 
@@ -2057,7 +2075,7 @@ The schema helpers, persistent UTF-8 name store, P64X tag-4 integration, and reg
 
 ### 20.4. Active work packages
 
-All engineering work starts from main `25b632e275eaea471c2b851cc80f992e64dff61c`. These packages are intentionally bounded and must not change global `String` / `WideString` semantics.
+All engineering work starts from main `25b632e275eaea471c2b851cc80f992e64dff61c` or a later main commit. Agents must rebase/reconcile against the current main before opening a PR; the listed SHA is the minimum common baseline, not a requirement to branch from an outdated snapshot. These packages are intentionally bounded and must not change global `String` / `WideString` semantics.
 
 #### Package A — Typed UTF-8 tokenized TextFormatter (Agent 1)
 
@@ -2081,14 +2099,32 @@ All engineering work starts from main `25b632e275eaea471c2b851cc80f992e64dff61c`
 
 **Scope decision:** this package migrates the Modern resource-import boundary, not the in-memory representation of every name table. `NameRecord::text` remains a byte-oriented `String` consumed by existing legacy formatting, gameplay and rendering code. Do not copy UTF-8 bytes directly into it, and do not introduce a parallel UTF-8 store for all table entries in this package.
 
-- The four Russian resources currently present in `localization/ru/` (`CityNames_ENU.txt`, `ShipNames_ENU.txt`, `Location_Names_ENU.txt`, `PirateNames_ENU.txt`) are CP1251. `tools/localization/build_name_lists.py` already builds them from UTF-8 1C source data and fails when a character cannot be represented. Extend the generator to also emit explicit UTF-8 variants for the Modern loader while retaining the existing CP1251 outputs unchanged.
-- Do not generate CP1251 “companions” for all languages. The base English name resources in the pinned `resources` assets are UTF-8 with BOM; retain their existing source format and use the explicit Modern reader for them. Do not modify the resources submodule in this package.
-- The Modern loader must read the declared UTF-8 resources with `ReadUtf8TextAsset`, parse them without interpreting raw UTF-8 bytes as a legacy code page, and perform a strict, explicit conversion only when populating the existing `NameRecord::text` compatibility fields. Use the configured `PIRATES_LEGACY_CODEPAGE` contract (CP1251 or CP1252); reject unsupported characters and leave the destination table unchanged on failure. Never use best-fit conversion, transliteration or replacement.
-- Keep the existing CP1251 Russian resource and legacy `TextFileStream` path for the matching-build oracle; do not describe that configuration as a runnable game. Do not change other languages' encodings or demand CP1251 for Western-language resources.
+**Language selection is separate from encoding selection.** `NameTables.cpp` builds the name-list suffix using `TextFormatter::GetLanguageCode()`; Russian deliberately uses the `enu` suffix so its locale overlay replaces the original English-US name lists. The reader must select a path from the language/resource manifest below, never infer an encoding from the current locale name or from the first bytes of a newly introduced resource.
+
+| Language | ID | `GetLanguageCode()` suffix | Name-list files / declared format | Modern reader for this package |
+|---|---:|---|---|---|
+| English US | 6 | `enu` | `Assets/lang0/citynames_enu.txt`, `shipnames_enu.txt`, `location_names_enu.txt`, `piratenames_enu.txt`; pinned source resources are UTF-8 with BOM | `ReadUtf8TextAsset` (which accepts and strips an optional UTF-8 BOM), then strict conversion at the `NameRecord::text` boundary |
+| Russian | 25 | `enu` | Existing `localization/ru/CityNames_ENU.txt`, `Location_Names_ENU.txt`, `ShipNames_ENU.txt`, `PirateNames_ENU.txt` are CP1251. New Modern-only variants are `CityNames_UTF8_ENU.txt`, `Location_Names_UTF8_ENU.txt`, `ShipNames_UTF8_ENU.txt`, `PirateNames_UTF8_ENU.txt` (UTF-8, no BOM). | Modern reads only the explicitly named `*_UTF8_ENU.txt` variants with `ReadUtf8TextAsset`; the existing `*_ENU.txt` files remain the legacy/oracle fallback |
+| Dutch | 4 | `nld` | `CityNamesnld.txt`, `ShipNamesnld.txt`, `Location_Namesnld.txt`, `PirateNamesnld.txt`; no matching source files were inventoried in the pinned repositories, so encoding is unverified | Preserve the existing `TextFileStream` + `ReadNameLine` path unchanged |
+| English UK | 7 | `eng` | Same four `<base>eng.txt` name-list paths; external resource encoding not inventoried | Preserve the existing `TextFileStream` + `ReadNameLine` path unchanged |
+| English Canada | 9 | `enc` | Same four `<base>enc.txt` name-list paths; external resource encoding not inventoried | Preserve the existing `TextFileStream` + `ReadNameLine` path unchanged |
+| French | 13 | `fra` | Same four `<base>fra.txt` name-list paths; external resource encoding not inventoried | Preserve the existing `TextFileStream` + `ReadNameLine` path unchanged |
+| German | 17 | `deu` | Same four `<base>deu.txt` name-list paths; external resource encoding not inventoried | Preserve the existing `TextFileStream` + `ReadNameLine` path unchanged |
+| Italian | 23 | `ita` | Same four `<base>ita.txt` name-list paths; external resource encoding not inventoried | Preserve the existing `TextFileStream` + `ReadNameLine` path unchanged |
+| Portuguese | 30 | `ptg` | Same four `<base>ptg.txt` name-list paths; external resource encoding not inventoried | Preserve the existing `TextFileStream` + `ReadNameLine` path unchanged |
+| Brazilian Portuguese | 31 | `ptb` | Same four `<base>ptb.txt` name-list paths; external resource encoding not inventoried | Preserve the existing `TextFileStream` + `ReadNameLine` path unchanged |
+| Spanish | 36 | `esp` | Same four `<base>esp.txt` name-list paths; external resource encoding not inventoried | Preserve the existing `TextFileStream` + `ReadNameLine` path unchanged |
+
+For the un-inventoried language/resource pairs, “preserve the legacy reader” is deliberate compatibility behavior, not a new encoding claim: `TextFileStream` keeps its existing narrow/wide selection, and `ReadNameLine` continues to use `ReadLineWide` plus the existing CRT narrowing path when `m_bWide == 1`, or raw narrow `ReadLine` otherwise. Do not redirect those files to `ReadUtf8TextAsset`, rename them, or remove the wide-file path in this package. Before any such locale is migrated later, add a source-backed row declaring the exact filename, encoding, and reader.
+
+- The four Russian resources currently present in `localization/ru/` are CP1251. `tools/localization/build_name_lists.py` already builds them from UTF-8 1C source data and fails when a character cannot be represented in CP1251. Extend it to emit the four exact Modern variants named in the table as UTF-8 without BOM, while leaving the existing CP1251 output paths and bytes unchanged. The builder must validate the full input set before replacing outputs, so a failed conversion does not leave a partially updated resource set.
+- Do not generate CP1251 “companions” for all languages. The pinned English base name resources retain their UTF-8-BOM source format. Do not modify the resources submodule in this package.
+- The Modern loader must use the explicit route in the table, parse UTF-8 without interpreting its bytes as a legacy code page, then perform a strict, explicit conversion only when populating the existing `NameRecord::text` compatibility fields. Use the configured `PIRATES_LEGACY_CODEPAGE` contract (CP1251 or CP1252); reject unsupported characters. Do not reuse the lossy catalogue `Cp1251::EncodeCodePoint` mapping, best-fit conversion, transliteration, or replacement.
+- **Transactional failure behavior:** parse each complete name-list file into temporary records, validate its structure and all conversions, and publish the table only after the whole file succeeds. If a Modern UTF-8 file is missing, malformed, structurally invalid, or contains a scalar not representable in the configured legacy code page, log a warning containing the language, exact primary path, and failure stage/reason, then retry the corresponding existing legacy path through the unchanged `TextFileStream`/`ReadNameLine` compatibility route. Do not mix rows from the failed UTF-8 file with the fallback file. If the fallback is absent or invalid too, propagate a name-table initialization failure through the existing startup/resource error path; do not continue with an empty or partially populated table.
 - Preserve line order, headers/comments, trimming, blank-line behavior, and gender/plural metadata.
-- Leave the existing P64X schema and UTF-8 name store model unchanged. The store continues to cover player name, city names and player-ship names only; do not silently expand it to `Location_Names`, `PirateNames` or the general `ShipNames` table. Ensure city-name initialization still produces the same configured-code-page bytes that the existing P64X reconciliation expects, and verify no valid UTF-8 store value is overwritten by a legacy mirror.
+- Leave the existing P64X schema and UTF-8 name-store model unchanged. The store continues to cover player name, city names and player-ship names only; do not silently expand it to `Location_Names`, `PirateNames`, or the general `ShipNames` table. Ensure city-name initialization still produces the same configured-code-page bytes that the existing P64X reconciliation expects, and verify no valid UTF-8 store value is overwritten by a legacy mirror.
 - This is an explicit import/compatibility-boundary migration, not yet full UTF-8 runtime storage for all name tables. A future full migration must introduce typed table storage and migrate every consumer before removing this boundary.
-- Tests must prove UTF-8/legacy output equivalence for all representable entries, generator output correctness, no BOM/NUL/malformed data in UTF-8 variants, strict failure for unrepresentable scalars, both Modern and oracle selectors, metadata/order preservation, and city-name P64X save/load behavior.
+- Tests must prove UTF-8/legacy output equivalence for all representable Russian entries, exact output filenames, no BOM/NUL/malformed data in generated UTF-8 variants, strict failure for unrepresentable scalars, generator all-or-nothing behavior, Russian Modern/oracle selection, unchanged routing for every non-Russian language (including a fixture for the UTF-16-wide `ReadNameLine` path), metadata/order preservation, and city-name P64X save/load behavior.
 - Dependencies: PR #86 (UTF-8 names store/P64X), PR #95 (explicit UTF-8 asset reader), PR #99 (strict UTF-8/CP1251 resource-pair generation pattern), plus the existing explicit `PIRATES_LEGACY_CODEPAGE` conversion contract.
 
 This document update is PR #102 itself, not a separate active work package. After it is merged, keep §20 current when Packages A–C land; do not track a duplicate documentation task.
