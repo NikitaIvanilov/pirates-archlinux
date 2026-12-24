@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
-#include <string_view>
 
 class Utf8NamesStore {
 public:

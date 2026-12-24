@@ -800,7 +800,7 @@ static bool StoreUtf8PlayerName(const Utf8TextEditor& name)
         return EnsureUtf8NamesInitialized() && SetUtf8PlayerName(utf8, legacy);
     });
     if (!stored) {
-        OutputDebugStringA("Unable to store UTF-8 player name; the previous name was retained.\\n");
+        OutputDebugStringA("Unable to store UTF-8 player name; the previous name was retained.\n");
         return false;
     }
     return true;

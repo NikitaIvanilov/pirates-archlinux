@@ -123,7 +123,7 @@ int main() {
     Require(hasUtf8Names, "P64X tag 4 was not restored");
     Require(loaded.playerName == safeName, "save/load changed a player name without a pipe");
 
-    std::cout << "ok\\n";
+    std::cout << "ok\n";
     return 0;
 }
 """
@@ -166,7 +166,7 @@ class PlayerNamePipeTests(unittest.TestCase):
             timeout=180,
         )
         if result.returncode != 0:
-            raise AssertionError("failed to compile production player-name/P64X sources:\\n" + result.stderr)
+            raise AssertionError("failed to compile production player-name/P64X sources:\n" + result.stderr)
         cls.executable = executable
 
     def test_production_filter_store_gate_and_p64x_round_trip(self):
@@ -180,10 +180,10 @@ class PlayerNamePipeTests(unittest.TestCase):
         source = (ROOT / "src/menu/NewGame.cpp").read_text(encoding="utf-8")
         self.assertRegex(
             source,
-            r"HandleNameEditorKey\\(name, key, g_fonts\\[s_signupNameFont\\], g_hudWidth / 4, true\\)",
+            r"HandleNameEditorKey\(name, key, g_fonts\[s_signupNameFont\], g_hudWidth / 4, true\)",
         )
         self.assertEqual(
-            len(re.findall(r"HandleNameEditorKey\\(name, key, NULL, g_hudWidth / 4, false\\)", source)),
+            len(re.findall(r"HandleNameEditorKey\(name, key, NULL, g_hudWidth / 4, false\)", source)),
             2,
         )
         self.assertIn(
