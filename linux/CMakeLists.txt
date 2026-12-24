@@ -62,6 +62,9 @@ set(PIRATES_PLATFORM_LABEL Linux)
 include(${CMAKE_CURRENT_SOURCE_DIR}/common.cmake)
 pirates_add_libraries()
 
+# The NameRecord formatter bridge is Modern/Linux-only and is kept out of the Windows project manifest.
+target_sources(pirates64 PRIVATE ${ROOT}/src/core/Utf8FormatName.cpp)
+
 
 target_link_libraries(pirates64 PRIVATE win_compat
   -Wl,--start-group ${ENGINE_LIBS} winshim d3dx miles bink -Wl,--end-group
