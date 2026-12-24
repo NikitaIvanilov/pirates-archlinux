@@ -2034,9 +2034,9 @@ The schema helpers, persistent UTF-8 name store, P64X tag-4 integration, and reg
 **Main baseline:** 25b632e275eaea471c2b851cc80f992e64dff61c  
 **Purpose:** this section supersedes stale “next step” recommendations in earlier planning snapshots. It separates available APIs from consumers actually migrated to them.
 
-### 20.1. Merged implementation ledger
+### 20.1. Implementation ledger
 
-| Area | Merged work | Current result |
+| Area | Merged work / open PR | Current result |
 |---|---|---|
 | UTF-8 primitives and explicit text value | PRs #77, #78, #87 | Strict UTF-8 scalar decoding/validation, explicit CP1251 compatibility helpers, and owning Utf8Text / code-point editor APIs exist. They coexist with legacy strings; they do not redefine them. |
 | Formatting and output safety | PR #90 | String::FormatV, the Linux Microsoft-printf shim, bounded TextFormatter copies, and fixed game text-buffer copies have hardened sizing/bounds. Legacy unbounded sprintf / vsprintf entry points still depend on caller-provided capacity. |
@@ -2046,7 +2046,7 @@ The schema helpers, persistent UTF-8 name store, P64X tag-4 integration, and reg
 | Save-game persistence | PRs #84, #86 | Modern saves use the optional P64X tag 4 UTF-8 names payload (schema v1) for player, city, and player-ship names. The authoritative UTF-8 store is separate from legacy String fields; legacy core bytes and old-format fallback remain. Original-executable load/save interoperability is not experimentally verified. |
 | Explicit UTF-8 file import | PRs #95, #96, #99 | A strict UTF-8 asset reader exists. Opening subtitles, Pirateopedia and Russian credits have dedicated Modern UTF-8 paths. Credits additionally have a generated strict CP1251 companion selected for matching builds. These changes are resource-family-specific, not a general TextFileStream migration. |
 | Localization catalogue lookup | PR #100 | StringTable::LookupUtf8 provides lossless access to validated static/dynamic TSV translations while retaining the legacy CP1251 lookup. |
-| UTF-8 formatting | PR #101 | TextFormatter::FormatUtf8Literal supports literal non-tokenized text, exact source-byte hashing, and lossless UTF-8 lookup/fallback. It deliberately rejects token-prefix characters and does not resolve placeholders. |
+| UTF-8 formatting | PR #101 (merged); PR #104 (open, pending merge) | `TextFormatter::FormatUtf8Literal` remains the literal-only API. PR #104 adds typed tokenized `TextFormatter::FormatUtf8`, including token expansion, placeholder translation/reordering, UTF-8 arguments and legacy-codepage lookup hashing. |
 
 ### 20.2. Current API versus migrated runtime consumers
 
@@ -2055,7 +2055,7 @@ The schema helpers, persistent UTF-8 name store, P64X tag-4 integration, and reg
 - Utf8TextEditor provides code-point-indexed editing, but does not implement grapheme-cluster navigation.
 - ReadUtf8TextAsset reads through AssetStream, validates the complete UTF-8 payload, and preserves the existing loose-file/archive and overlay lookup order.
 - StringTable::LookupUtf8 exposes exact validated translation bytes.
-- TextFormatter::FormatUtf8Literal translates literal strings only.
+- TextFormatter::FormatUtf8Literal provides the separate literal-only path; `TextFormatter::FormatUtf8` adds typed token expansion, placeholder translation/reordering, and UTF-8 arguments.
 - Modern font/layout code can process UTF-8 text through Unicode-aware glyph and layout paths.
 - P64X tag 4 can persist the full UTF-8 name set separately from legacy name fields.
 
@@ -2064,13 +2064,13 @@ The schema helpers, persistent UTF-8 name store, P64X tag-4 integration, and reg
 - Pirateopedia: article text, titles, link targets, collation, alphabet lookup and truncation have a Modern UTF-8 path.
 - Russian credits: Modern UTF-8 resource loading, with a matching-build CP1251 companion.
 - New-game player and ship name entry on SDL platforms: UTF-8 editor and P64X name-store synchronization.
-- The UTF-8 literal formatter is available to future callers, but existing token-heavy screens have not been switched to it.
+- `TextFormatter::FormatUtf8` is available for tokenized Modern text, but existing token-heavy game screens have not yet been migrated to call it; the API's presence does not itself change their behavior.
 - Font/layout UTF-8 support is implemented, but existing screen/font-resource adoption is not complete.
 
 ### 20.3. Remaining compatibility bridges and limitations
 
 1. **Legacy strings remain legacy.** String is byte-oriented and WideString is a sequence of UTF-16 code units. No global reinterpretation or implicit UTF-8 conversion has occurred.
-2. **Tokenized formatting is not yet UTF-8.** Existing SetText, AppendText, FormatV, ExpandTokens, Translate, and ResolvePlaceholders remain on the old String path. The current UTF-8 formatter supports literals only.
+2. **Legacy formatter entry points remain byte-oriented.** Existing `SetText`, `AppendText`, `FormatV`, `ExpandTokens`, `Translate`, and `ResolvePlaceholders` remain on the legacy `String` path. The additive Modern-only `TextFormatter::FormatUtf8` API supports typed UTF-8 token arguments and placeholder translation without changing those legacy entry points. `FormatUtf8Literal` remains the separate literal-only API.
 3. **The general TextFileStream is still not a strict decoder.** It remains the legacy byte/wide reader and still has short-read, incomplete UTF-16, BOM-classification, and zero-length-buffer hazards recorded in §16. Explicit ReadUtf8TextAsset is a separate API.
 4. **Name tables are still legacy-loaded.** NameTables.cpp uses TextFileStream and fills byte-oriented NameRecord::text values. The P64X name store does not by itself migrate the source name-table resources to UTF-8.
 5. **The `.ufnt` font path is not wired into the game yet.** The Modern `.ufnt` loader and UTF-8 layout code exist, but no call site in `src/` currently requests a `.ufnt` font, and the tracked main-repository tree contains no `.ufnt` assets. The separate `resources` submodule was not checked for such assets. Current screens continue to request legacy `.fnt` fonts; PR #92 adds UTF-8 code-point handling through the legacy-font compatibility path. The five Russian legacy font pairs gained Ё/ё, but this is not arbitrary-Unicode coverage.
@@ -2083,14 +2083,16 @@ The schema helpers, persistent UTF-8 name store, P64X tag-4 integration, and reg
 
 All engineering work starts from main `25b632e275eaea471c2b851cc80f992e64dff61c` or a later main commit. Agents must rebase/reconcile against the current main before opening a PR; the listed SHA is the minimum common baseline, not a requirement to branch from an outdated snapshot. These packages are intentionally bounded and must not change global `String` / `WideString` semantics.
 
-#### Package A — Typed UTF-8 tokenized TextFormatter (Agent 1)
+#### Package A — Typed UTF-8 tokenized TextFormatter (implemented in PR #104)
 
-- Add a separate typed Modern-only argument API; do not use C variadic arguments.
-- Support all existing token kinds, UTF-8 string/character arguments, name gender/plural metadata, numbered placeholders and translation argument reordering.
-- Preserve the existing placeholder contract and use `StringTable::LookupUtf8`. After token expansion, build the catalogue lookup key from the expanded source bytes in the configured legacy code page (`PIRATES_LEGACY_CODEPAGE`, CP1251 or CP1252), then apply the existing signed-byte `hash = hash * 33 + byte` recurrence; never hash the UTF-8 display expansion. Legacy `__VAR` list values contribute their original bytes. A BOM-marked UTF-8 list value must be validated as UTF-8 and explicitly encoded to the configured legacy code page for the key. If any source scalar is not representable, skip lookup and return the expanded UTF-8 fallback rather than hashing a different byte sequence.
-- Reject malformed source/translation text, invalid syntax, missing or mismatched arguments, and malformed placeholders atomically.
-- Keep every legacy formatter entry point and implementation unchanged.
-- Dependencies: merged PRs #100 and #101.
+**Status:** Implemented in PR #104 on this branch; this work package is no longer active and must not be assigned again. It becomes part of `main` when PR #104 merges.
+
+- Added a separate typed Modern-only argument API; no C variadic arguments are used.
+- Supports all existing token kinds, UTF-8 string/character arguments, name gender/plural metadata, numbered placeholders and translation argument reordering.
+- Preserves the existing placeholder contract and uses `StringTable::LookupUtf8`. After token expansion, the catalogue lookup key is built from expanded source bytes in the configured legacy code page (`PIRATES_LEGACY_CODEPAGE`, CP1251 or CP1252), then hashed with the existing signed-byte `hash = hash * 33 + byte` recurrence; the UTF-8 display expansion is not hashed. Legacy `__VAR` list values contribute their original bytes. A BOM-marked UTF-8 list value is validated as UTF-8 and explicitly encoded to the configured legacy code page for the key. If any source scalar is not representable, lookup is skipped and the expanded UTF-8 fallback is returned.
+- Rejects malformed source/translation text, invalid syntax, missing or mismatched arguments, and malformed placeholders atomically.
+- Leaves every legacy formatter entry point and implementation unchanged.
+- Dependencies were merged in PRs #100 and #101.
 
 #### Package B — TextFileStream safety (Agent 2)
 
@@ -2132,11 +2134,11 @@ For the un-inventoried language/resource pairs, “preserve the legacy reader”
 - Tests must prove UTF-8/legacy output equivalence for all representable Russian entries, exact output filenames, no BOM/NUL/malformed data in generated Russian UTF-8 variants, strict failure for unrepresentable scalars, generator all-or-nothing behavior, Russian Modern/oracle selection and fallback, unchanged routing for every non-Russian language (including English US/Canada using the pinned UTF-16 LE resources through the existing `TextFileStream` wide `ReadLineWide` path), metadata/order preservation, and city-name P64X save/load behavior.
 - Dependencies: PR #86 (UTF-8 names store/P64X), PR #95 (explicit UTF-8 asset reader), PR #99 (strict UTF-8/CP1251 resource-pair generation pattern), plus the existing explicit `PIRATES_LEGACY_CODEPAGE` conversion contract.
 
-This document update is PR #102 itself, not a separate active work package. After it is merged, keep §20 current when Packages A–C land; do not track a duplicate documentation task.
+This migration-audit update is included in PR #104 alongside the Package A implementation and tests. It is not a separate active work package. After #104 merges, keep §20 current when Packages B and C land; do not track a duplicate documentation task.
 
 ### 20.5. Recommended sequence after these packages
 
-1. Review and merge Packages A and B independently when production-linked tests and CI pass.
+1. Review and merge Package B independently when production-linked tests and CI pass.
 2. Review Package C after verifying UTF-8/legacy-code-page equivalence and exact city-name P64X save/load behavior.
 3. Migrate remaining text-heavy consumers in small groups using the explicit reader, formatter and renderer APIs.
 4. Wire a Unicode font format into actual screen/font selection, then expand atlas coverage from an inventory of shipped text and supported input. Verify the resources submodule separately before claiming whether suitable atlases exist.
