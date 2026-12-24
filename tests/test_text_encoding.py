@@ -431,6 +431,7 @@ public:
 class TextFileStream : public AssetStream {
 public:
     TextFileStream() : m_bWide(0), m_readPos(0), m_textStart(0) {}
+    bool m_isUtf8 = false;
     int m_bWide;
     String m_text;
     WideString m_wideText;
