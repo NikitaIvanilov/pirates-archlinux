@@ -13,6 +13,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# The platform/container shims below are intentionally narrow: production
+# GameTypes.h is included, but the test does not link the full Windows-era
+# String implementation or Win32 SDK. The String shim only models the public
+# m_chars/Length surface used by NameRecord and the extracted formatter.
 STUBS = {
     "windows.h": r"""
 #pragma once
@@ -309,6 +313,11 @@ static void TestInvalidInputIsRejectedAtomically() {
     rejectsWithoutChangingOutput(
         MakeRecord(RawBytes({'A', 0, 'B'}), NG_MALE, 0),
         "embedded NUL is rejected");
+    NameRecord missingString = MakeRecord("unreachable", NG_MALE, 0);
+    missingString.text.m_chars = nullptr;
+    rejectsWithoutChangingOutput(
+        missingString,
+        "a null legacy String character pointer is rejected");
 
     rejectsWithoutChangingOutput(
         MakeRecord("Bad gender", 99, 0),
@@ -334,6 +343,13 @@ int main() {
 
 
 def extract_cpp_definition(source: str, marker: str) -> str:
+    """Extract the exact function body, including ordinary and C++ raw literals.
+
+    This is not a substitute for linking the entire TextFormat.cpp translation
+    unit. The marker assertions in setUpClass deliberately make a future move
+    of name/token logic into helpers fail loudly until this harness links those
+    production helpers instead of accidentally testing a thin wrapper.
+    """
     start = source.find(marker)
     if start < 0:
         raise AssertionError(f"production definition not found: {marker}")
@@ -344,11 +360,16 @@ def extract_cpp_definition(source: str, marker: str) -> str:
     depth = 0
     state = "code"
     escaped = False
+    raw_terminator = None
     index = opening
     while index < len(source):
         char = source[index]
         following = source[index + 1] if index + 1 < len(source) else ""
-        if state == "line_comment":
+        if state == "raw_string":
+            if source.startswith(raw_terminator, index):
+                state = "code"
+                index += len(raw_terminator) - 1
+        elif state == "line_comment":
             if char == "\n":
                 state = "code"
         elif state == "block_comment":
@@ -371,6 +392,18 @@ def extract_cpp_definition(source: str, marker: str) -> str:
             elif char == "/" and following == "*":
                 state = "block_comment"
                 index += 1
+            elif char == "R" and following == '"':
+                delimiter_end = source.find("(", index + 2)
+                if delimiter_end < 0:
+                    raise AssertionError("unterminated C++ raw string delimiter")
+                delimiter = source[index + 2:delimiter_end]
+                if len(delimiter) > 16 or any(
+                    char.isspace() or char in "()\\" for char in delimiter
+                ):
+                    raise AssertionError("invalid C++ raw string delimiter")
+                raw_terminator = ")" + delimiter + '"'
+                state = "raw_string"
+                index = delimiter_end
             elif char == '"':
                 state = "string"
             elif char == "'":
@@ -403,6 +436,29 @@ class Utf8FormatNameBridgeTests(unittest.TestCase):
         formatter = extract_cpp_definition(
             formatter_source, "bool TextFormatter::FormatUtf8("
         )
+        for required in (
+            "Utf8FormatArgument::UFA_NAME",
+            "arg.m_gender",
+            "arg.m_plural",
+            "m_stringTable->LookupUtf8",
+            "genderSuffixes",
+            "Utf8Text::TryCreate",
+        ):
+            if required not in formatter:
+                raise AssertionError(
+                    "TextFormatter::FormatUtf8 no longer contains the production "
+                    f"behavior exercised by this extracted-body harness: {required}. "
+                    "Update the harness to link any newly extracted production helpers."
+                )
+
+        # Guard the String shim against silent drift from the real field/method names.
+        # This verifies the interface shape, not the owning-string implementation semantics.
+        string_header = (ROOT / "src/core/String.h").read_text(encoding="utf-8")
+        for required in ("T* m_chars;", "int Length() const"):
+            if required not in string_header:
+                raise AssertionError(
+                    f"production String interface changed; update the test shim: {required}"
+                )
 
         cls.temp = tempfile.TemporaryDirectory(prefix="utf8-name-record-bridge-")
         cls.addClassCleanup(cls.temp.cleanup)

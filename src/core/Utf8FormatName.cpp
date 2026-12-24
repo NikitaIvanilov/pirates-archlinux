@@ -6,12 +6,22 @@
 
 namespace {
 
+// Unlike the legacy projection encoder's compatibility default, decoding must
+// never guess a code page: a missing build selection could silently corrupt names.
+#if defined(PIRATES_LEGACY_CODEPAGE) && PIRATES_LEGACY_CODEPAGE == 1251
+constexpr unsigned char kCp1251UndefinedByte = 0x98;
+constexpr char32_t kCp1251UndefinedByteSentinel =
+    Cp1251::s_cp1251Special[kCp1251UndefinedByte - 0x80];
+#endif
+
 bool DecodeLegacyNameByte(unsigned char byte, char32_t& codePoint) {
 #if !defined(PIRATES_LEGACY_CODEPAGE)
 #error "PIRATES_LEGACY_CODEPAGE must be configured"
 #elif PIRATES_LEGACY_CODEPAGE == 1251
-    if (!Cp1251::DecodeByte(byte, &codePoint) || codePoint == 0xFFFD) {
-        // CP1251's 0x98 table entry is an undefined-byte replacement sentinel.
+    // CP1251's decoder returns true for all bytes; 0x98 maps to its table's
+    // U+FFFD undefined-byte sentinel. CP1252 instead rejects undefined bytes.
+    if (!Cp1251::DecodeByte(byte, &codePoint) ||
+        codePoint == kCp1251UndefinedByteSentinel) {
         return false;
     }
 #elif PIRATES_LEGACY_CODEPAGE == 1252
@@ -46,7 +56,8 @@ std::optional<Utf8FormatArgument> TryCreate(const NameRecord& record) {
     for (int i = 0; i < length; ++i) {
         const unsigned char byte = static_cast<unsigned char>(record.text.m_chars[i]);
         char32_t codePoint = 0;
-        if (!DecodeLegacyNameByte(byte, codePoint) || !decoded.AppendCodePoint(codePoint)) {
+        if (!DecodeLegacyNameByte(byte, codePoint) || codePoint == 0 ||
+            !decoded.AppendCodePoint(codePoint)) {
             return std::nullopt;
         }
     }
