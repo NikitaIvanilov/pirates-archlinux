@@ -47,8 +47,14 @@ std::optional<Utf8FormatArgument> TryCreate(const NameRecord& record) {
         return std::nullopt;
     }
 
+    // String::Length() reads the header immediately before m_chars, so
+    // validate the pointer before asking the String for its length.
+    if (record.text.m_chars == nullptr) {
+        return std::nullopt;
+    }
+
     const int length = record.text.Length();
-    if (length < 0 || record.text.m_chars == nullptr) {
+    if (length < 0) {
         return std::nullopt;
     }
 
