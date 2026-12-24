@@ -41,7 +41,8 @@ struct AssetStream {
 struct TextFileStream : AssetStream {
     int m_bWide;
     int m_textStart;
-    TextFileStream() : m_bWide(0), m_textStart(0) {}
+    bool m_isUtf8;
+    TextFileStream() : m_bWide(0), m_textStart(0), m_isUtf8(false) {}
     void DetectEncoding();
 };
 
@@ -96,7 +97,7 @@ int main() {
         TextFileStream file;
         file.buf = bytes;
         file.DetectEncoding();
-        std::printf("%d %zu\n", file.m_bWide, file.pos);
+        std::printf("%d %zu %d\n", file.m_bWide, file.pos, file.m_isUtf8 ? 1 : 0);
         std::fflush(stdout);
     }
     return 0;
@@ -128,7 +129,11 @@ class TextEncodingTests(unittest.TestCase):
         (directory / "driver.cpp").write_text(driver, encoding="utf-8")
 
         cls.executables = {}
-        for variant, flags in (("bugfix", ["-DPIRATES_BUGFIX"]), ("original", [])):
+        for variant, flags in (
+            ("bugfix", ["-DPIRATES_BUGFIX"]),
+            ("modern", ["-DPIRATES_BUGFIX", "-DPIRATES_MODERN"]),
+            ("original", []),
+        ):
             executable = directory / ("text-" + variant)
             result = subprocess.run(
                 [compiler, "-std=gnu++17", "-w", "-O0", *flags, str(directory / "driver.cpp"), "-o", str(executable)],
@@ -156,35 +161,63 @@ class TextEncodingTests(unittest.TestCase):
 
     def test_utf8_bom_is_narrow_only_under_bugfix(self):
         for sample in ("efbbbf", "efbbbf616263"):
-            self.assertEqual(self.detect("bugfix", [sample]), [(0, 3)])
-            self.assertEqual(self.detect("original", [sample]), [(1, 3)])
+            self.assertEqual(self.detect("bugfix", [sample]), [(0, 3, 0)])
+            self.assertEqual(self.detect("modern", [sample]), [(0, 3, 1)])
+            self.assertEqual(self.detect("original", [sample]), [(1, 3, 0)])
+
+    def test_modern_utf8_flag_is_set_only_for_utf8_bom(self):
+        samples = (
+            "efbbbf",
+            "efbbbf616263",
+            "fffe61006200",
+            "feff00610062",
+            "0000feff00000061",
+            "616263",
+            "efbb",
+        )
+        self.assertEqual(
+            self.detect("modern", samples),
+            [
+                (0, 3, 1),
+                (0, 3, 1),
+                (1, 2, 0),
+                (1, 2, 0),
+                (1, 4, 0),
+                (0, 0, 0),
+                (0, 0, 0),
+            ],
+        )
 
     def test_utf16_little_and_big_endian_boms_are_wide(self):
         for sample in ("fffe", "fffe61006200", "feff", "feff00610062"):
-            self.assertEqual(self.detect("bugfix", [sample]), [(1, 2)])
-            self.assertEqual(self.detect("original", [sample]), [(1, 2)])
+            self.assertEqual(self.detect("bugfix", [sample]), [(1, 2, 0)])
+            self.assertEqual(self.detect("modern", [sample]), [(1, 2, 0)])
+            self.assertEqual(self.detect("original", [sample]), [(1, 2, 0)])
 
     def test_utf32_big_endian_bom_is_wide_and_skips_four_bytes(self):
         sample = "0000feff00000061"
-        self.assertEqual(self.detect("bugfix", [sample]), [(1, 4)])
-        self.assertEqual(self.detect("original", [sample]), [(1, 4)])
+        self.assertEqual(self.detect("bugfix", [sample]), [(1, 4, 0)])
+        self.assertEqual(self.detect("modern", [sample]), [(1, 4, 0)])
+        self.assertEqual(self.detect("original", [sample]), [(1, 4, 0)])
 
     def test_utf32_little_endian_prefix_is_characterized_as_utf16(self):
         # FF FE 00 00 matches the UTF-16 LE branch first in the current production function.
         sample = "fffe000061000000"
-        self.assertEqual(self.detect("bugfix", [sample]), [(1, 2)])
-        self.assertEqual(self.detect("original", [sample]), [(1, 2)])
+        self.assertEqual(self.detect("bugfix", [sample]), [(1, 2, 0)])
+        self.assertEqual(self.detect("modern", [sample]), [(1, 2, 0)])
+        self.assertEqual(self.detect("original", [sample]), [(1, 2, 0)])
 
     def test_no_bom_is_narrow(self):
         for sample in ("616263", "00", "0061"):
-            self.assertEqual(self.detect("bugfix", [sample]), [(0, 0)])
-            self.assertEqual(self.detect("original", [sample]), [(0, 0)])
+            self.assertEqual(self.detect("bugfix", [sample]), [(0, 0, 0)])
+            self.assertEqual(self.detect("modern", [sample]), [(0, 0, 0)])
+            self.assertEqual(self.detect("original", [sample]), [(0, 0, 0)])
 
     def test_empty_and_partial_boms_fall_through_to_narrow(self):
         for sample in ("", "efbb", "ef", "ff", "fe"):
-            self.assertEqual(self.detect("bugfix", [sample]), [(0, 0)])
-            self.assertEqual(self.detect("original", [sample]), [(0, 0)])
-
+            self.assertEqual(self.detect("bugfix", [sample]), [(0, 0, 0)])
+            self.assertEqual(self.detect("modern", [sample]), [(0, 0, 0)])
+            self.assertEqual(self.detect("original", [sample]), [(0, 0, 0)])
 
 STREAM_SHIM = r'''
 #pragma once
