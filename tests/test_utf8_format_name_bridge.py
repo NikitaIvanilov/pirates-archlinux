@@ -321,11 +321,17 @@ static void TestInvalidInputIsRejectedAtomically() {
     rejectsWithoutChangingOutput(
         MakeRecord(RawBytes({'A', 0, 'B'}), NG_MALE, 0),
         "embedded NUL is rejected");
+    NameRecord emptyWithoutBuffer = MakeRecord("", NG_MALE, 0);
+    emptyWithoutBuffer.text.m_chars = nullptr;
+    rejectsWithoutChangingOutput(
+        emptyWithoutBuffer,
+        "an empty String with a null character pointer is rejected before Length() is read");
+
     NameRecord missingString = MakeRecord("unreachable", NG_MALE, 0);
     missingString.text.m_chars = nullptr;
     rejectsWithoutChangingOutput(
         missingString,
-        "a null legacy String character pointer is rejected");
+        "a non-empty String with a null character pointer is rejected before Length() is read");
 
     rejectsWithoutChangingOutput(
         MakeRecord("Bad gender", 99, 0),
