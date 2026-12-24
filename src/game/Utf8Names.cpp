@@ -100,13 +100,19 @@ bool SetUtf8Names(const Utf8NamesCodec::Names& names) {
 bool SetUtf8PlayerName(const std::string& name, const std::string& legacyName) {
     if (!Utf8PlayerNameRules::IsValidForStorage(name) ||
         !Utf8PlayerNameRules::IsValidForStorage(legacyName) ||
-        !EnsureUtf8NamesInitialized() ||
-        !s_utf8Names.SetPlayerName(name)) {
+        !EnsureUtf8NamesInitialized()) {
         return false;
     }
+
+    // Validate the legacy projection against a temporary store before committing the new name.
+    Utf8NamesStore updated = s_utf8Names;
+    if (!updated.SetPlayerName(name)) return false;
     std::string safeLegacyName;
-    if (!s_utf8Names.EncodePlayerNameToLegacy(&safeLegacyName)) return false;
-    if (safeLegacyName != legacyName) return false;
+    if (!updated.EncodePlayerNameToLegacy(&safeLegacyName) || safeLegacyName != legacyName) {
+        return false;
+    }
+    if (!s_utf8Names.SetPlayerName(name)) return false;
+
     g_playerName.text = safeLegacyName.c_str();
     s_playerLegacySnapshot = LegacyBytes(g_playerName.text);
     return true;
