@@ -102,6 +102,7 @@ HARNESS = r"""
 #include "game/GameTypes.h"
 
 #include <cstdint>
+#include <initializer_list>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -422,6 +423,7 @@ class Utf8FormatNameBridgeTests(unittest.TestCase):
                 "-Wall",
                 "-Wextra",
                 "-Werror",
+                "-Wno-unused-parameter",
                 "-pedantic",
                 "-DPIRATES_MODERN",
                 "-DPIRATES_LINUX",
