@@ -97,9 +97,10 @@ not guessed from the bytes: `LoadTokens` carries the text file's BOM metadata
 to each token. A UTF-8-BOM `text.ini` list value is strictly validated as
 UTF-8. A file without that BOM uses the configured legacy code page
 (`PIRATES_LEGACY_CODEPAGE=1251` or `1252`), with explicit decoding; undefined
-CP1251/CP1252 bytes and embedded NUL are rejected. This supports both the
-Russian legacy `text.ini` and UTF-8-BOM English base resources without
-interpreting CP1251 bytes as UTF-8.
+CP1251/CP1252 bytes and embedded NUL are rejected. This supports the Russian legacy CP1251 `text.ini` and any individual
+`text.ini` source that actually carries a UTF-8 BOM. The pinned English
+`Assets/Pak/text.ini` is ASCII-only and has no BOM, so it follows the configured
+legacy-code-page path; do not infer its encoding from the English locale.
 
 The expansion and translation contract mirrors the existing token formatter:
 
