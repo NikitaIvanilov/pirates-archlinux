@@ -2075,9 +2075,19 @@ All engineering work starts from main `25b632e275eaea471c2b851cc80f992e64dff61c`
 - Keep the explicit Modern `ReadUtf8TextAsset` path separate; preserve class layout and matching-build compilation.
 - Dependencies: none beyond current main. Existing §16 findings are the implementation reference; do not repeat the audit.
 
-#### Package C — Explicit UTF-8 name-table import with strict legacy conversion (Agent 3)
+#### Package C — Explicit UTF-8 name-table import with a strict legacy boundary (Agent 3)
 
-See the scope decision and detailed acceptance criteria in §20.4 above. In particular, this is not a UTF-8 `NameRecord` or a new store for every name-table family; UTF-8 is decoded explicitly and converted strictly at the existing legacy boundary.
+**Scope decision:** this package migrates the Modern resource-import boundary, not the in-memory representation of every name table. `NameRecord::text` remains a byte-oriented `String` consumed by existing legacy formatting, gameplay and rendering code. Do not copy UTF-8 bytes directly into it, and do not introduce a parallel UTF-8 store for all table entries in this package.
+
+- The four Russian resources currently present in `localization/ru/` (`CityNames_ENU.txt`, `ShipNames_ENU.txt`, `Location_Names_ENU.txt`, `PirateNames_ENU.txt`) are CP1251. `tools/localization/build_name_lists.py` already builds them from UTF-8 1C source data and fails when a character cannot be represented. Extend the generator to also emit explicit UTF-8 variants for the Modern loader while retaining the existing CP1251 outputs unchanged.
+- Do not generate CP1251 “companions” for all languages. The base English name resources in the pinned `resources` assets are UTF-8 with BOM; retain their existing source format and use the explicit Modern reader for them. Do not modify the resources submodule in this package.
+- The Modern loader must read the declared UTF-8 resources with `ReadUtf8TextAsset`, parse them without interpreting raw UTF-8 bytes as a legacy code page, and perform a strict, explicit conversion only when populating the existing `NameRecord::text` compatibility fields. Use the configured `PIRATES_LEGACY_CODEPAGE` contract (CP1251 or CP1252); reject unsupported characters and leave the destination table unchanged on failure. Never use best-fit conversion, transliteration or replacement.
+- Keep the existing CP1251 Russian resource and legacy `TextFileStream` path for the matching-build oracle; do not describe that configuration as a runnable game. Do not change other languages' encodings or demand CP1251 for Western-language resources.
+- Preserve line order, headers/comments, trimming, blank-line behavior, and gender/plural metadata.
+- Leave the existing P64X schema and UTF-8 name store model unchanged. The store continues to cover player name, city names and player-ship names only; do not silently expand it to `Location_Names`, `PirateNames` or the general `ShipNames` table. Ensure city-name initialization still produces the same configured-code-page bytes that the existing P64X reconciliation expects, and verify no valid UTF-8 store value is overwritten by a legacy mirror.
+- This is an explicit import/compatibility-boundary migration, not yet full UTF-8 runtime storage for all name tables. A future full migration must introduce typed table storage and migrate every consumer before removing this boundary.
+- Tests must prove UTF-8/legacy output equivalence for all representable entries, generator output correctness, no BOM/NUL/malformed data in UTF-8 variants, strict failure for unrepresentable scalars, both Modern and oracle selectors, metadata/order preservation, and city-name P64X save/load behavior.
+- Dependencies: PR #86 (UTF-8 names store/P64X), PR #95 (explicit UTF-8 asset reader), PR #99 (strict UTF-8/CP1251 resource-pair generation pattern), plus the existing explicit `PIRATES_LEGACY_CODEPAGE` conversion contract.
 
 This document update is PR #102 itself, not a separate active work package. After it is merged, keep §20 current when Packages A–C land; do not track a duplicate documentation task.
 
