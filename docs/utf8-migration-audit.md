@@ -11,7 +11,9 @@ This document preserves the original source audits and their evidence while dist
 
 ## 1. Repository and migration state
 
-The project is not yet using UTF-8 as its general runtime string representation.
+> **Historical snapshot:** this section describes the repository at the early UTF-8-foundation stage, before PRs #84–#101. Its consumer counts, font/input status and implementation summary are not current; use §20 for the current state.
+
+The project was not yet using UTF-8 as its general runtime string representation.
 
 Current foundations merged into `main`:
 
@@ -198,7 +200,9 @@ These are constraints inferred from the received audits, not a final implementat
 
 ## 8. Outstanding audits and verification work
 
-| Area | Status | Required follow-up |
+> **Historical snapshot:** the statuses below were recorded against the `c0a4d94` audit baseline before PRs #84–#101. Some listed implementation work has since landed. See §20 for current implementation status and remaining work.
+
+| Area | Status at the historical baseline | Follow-up identified at that time |
 |---|---|---|
 | Font/render pipeline | Revalidated on `c0a4d94`; report received and recorded in §15 | UTF-8 rendering remains blocked by byte iteration, legacy font assets, missing Ё/ё, and layout/truncation contracts; implementation remains pending |
 | Text input | Revalidated on `c0a4d94`; report received and recorded in §15 | UTF-8 input remains blocked by SDL decoding, ANSI Windows input, byte-based NewGame editing, and ASCII-only gamepad NamePicker |
@@ -225,7 +229,7 @@ When a new audit arrives:
 3. Revalidate older-baseline findings against current main before treating them as current facts.
 4. Add high-impact findings to the relevant section and update the status table.
 5. Record any superseded conclusions instead of silently deleting them.
-6. Keep implementation decisions out of this audit until the cross-audit migration plan is agreed.
+6. Preserve historical source findings in their original sections; record current implementation decisions, completed migrations and active work packages in §20. Update the ledger when implementation changes, rather than silently rewriting historical evidence.
 
 
 ## 11. Localization system and translation compatibility audit
@@ -2012,7 +2016,7 @@ The schema helpers, persistent UTF-8 name store, P64X tag-4 integration, and reg
 | Formatting and output safety | PR #90 | String::FormatV, the Linux Microsoft-printf shim, bounded TextFormatter copies, and fixed game text-buffer copies have hardened sizing/bounds. Legacy unbounded sprintf / vsprintf entry points still depend on caller-provided capacity. |
 | Unicode font format and rendering | PRs #89, #92 | Modern Unicode font descriptors and code-point paths for glyph lookup, measurement, geometry, wrapping, and truncation exist. Legacy .fnt loading remains supported. The presence of the new path does not mean every screen or asset has switched to it. |
 | Russian font coverage | PR #97 | The five active Russian bitmap-font pairs contain dedicated Ё/ё glyph slots; localization generation preserves those letters. This extends the legacy Russian glyph repertoire but is not universal Unicode atlas coverage. |
-| Text input and editing | PR #94 | Modern SDL/Linux/macOS player and ship name entry has a UTF-8 editor with scalar-indexed cursor/editing and committed-text queue handling. Input remains constrained by the active legacy name-font/code-page bridge; unsupported characters are rejected. Windows retains its pre-existing byte-oriented name-entry path and has not received equivalent native UTF-16/IME migration. |
+| Text input and editing | PR #94 | Modern SDL/Linux player and ship name entry has a UTF-8 editor with scalar-indexed cursor/editing and committed-text queue handling. Input remains constrained by the active legacy name-font/code-page bridge; unsupported characters are rejected. Windows retains its pre-existing byte-oriented name-entry path and has not received equivalent native UTF-16/IME migration. The repository does not maintain a macOS port; shared `PIRATES_MACOS` guards are not evidence of a supported macOS build. |
 | Save-game persistence | PRs #84, #86 | Modern saves use the optional P64X tag 4 UTF-8 names payload (schema v1) for player, city, and player-ship names. The authoritative UTF-8 store is separate from legacy String fields; legacy core bytes and old-format fallback remain. Original-executable load/save interoperability is not experimentally verified. |
 | Explicit UTF-8 file import | PRs #95, #96, #99 | A strict UTF-8 asset reader exists. Opening subtitles, Pirateopedia and Russian credits have dedicated Modern UTF-8 paths. Credits additionally have a generated strict CP1251 companion selected for matching builds. These changes are resource-family-specific, not a general TextFileStream migration. |
 | Localization catalogue lookup | PR #100 | StringTable::LookupUtf8 provides lossless access to validated static/dynamic TSV translations while retaining the legacy CP1251 lookup. |
@@ -2043,21 +2047,21 @@ The schema helpers, persistent UTF-8 name store, P64X tag-4 integration, and reg
 2. **Tokenized formatting is not yet UTF-8.** Existing SetText, AppendText, FormatV, ExpandTokens, Translate, and ResolvePlaceholders remain on the old String path. The current UTF-8 formatter supports literals only.
 3. **The general TextFileStream is still not a strict decoder.** It remains the legacy byte/wide reader and still has short-read, incomplete UTF-16, BOM-classification, and zero-length-buffer hazards recorded in §16. Explicit ReadUtf8TextAsset is a separate API.
 4. **Name tables are still legacy-loaded.** NameTables.cpp uses TextFileStream and fills byte-oriented NameRecord::text values. The P64X name store does not by itself migrate the source name-table resources to UTF-8.
-5. **Font rollout is incomplete.** The .ufnt format and UTF-8 layout path exist, but not every screen requests Unicode fonts and the shipped glyph repertoire is limited to the supported assets/languages. The five Russian font pairs gained Ё/ё; this is not complete arbitrary-Unicode coverage.
-6. **Input platform coverage differs.** The new editor is integrated into the SDL path. Windows input/IME remains on the pre-existing legacy path. The SDL editor is code-point-aware, not a full grapheme-cluster editor; the gamepad name grid remains ASCII-oriented.
+5. **The `.ufnt` font path is not wired into the game yet.** The Modern `.ufnt` loader and UTF-8 layout code exist, but no call site in `src/` currently requests a `.ufnt` font, and the tracked main-repository tree contains no `.ufnt` assets. The separate `resources` submodule was not checked for such assets. Current screens continue to request legacy `.fnt` fonts; PR #92 adds UTF-8 code-point handling through the legacy-font compatibility path. The five Russian legacy font pairs gained Ё/ё, but this is not arbitrary-Unicode coverage.
+6. **Input platform coverage differs.** The new editor is integrated into the SDL/Linux path. Windows input/IME remains on the pre-existing legacy path. The repository does not maintain a macOS port. The SDL editor is code-point-aware, not a full grapheme-cluster editor; the gamepad name grid remains ASCII-oriented.
 7. **Persistence compatibility has an explicit unknown.** Old saves fall back to legacy fields and modern saves add tag 4. The original game executable's behavior when loading/resaving a tag-4 save has not been experimentally established.
-8. **Matching-build resource compatibility must remain explicit.** Credits has a dedicated CP1251 companion. Any further resource converted to UTF-8 must either be selected only by the Modern path or provide a tested legacy companion if matching runtime support is required.
+8. **Keep resource encoding boundaries explicit.** Credits has a dedicated CP1251 companion for its existing legacy byte path. The matching build is a function-comparison oracle, not a runnable game; do not describe it as a supported runtime or impose a blanket runtime-resource requirement on it. Where a matching/oracle comparison requires historic bytes, preserve its existing resource and code-path contract. For the Modern build, select UTF-8 explicitly and convert only at a documented legacy consumer boundary.
 9. **Windows behavior is not established by Linux CI.** Native Windows compiler/runtime checks remain necessary for ACP/CRT conversion, native input, and platform-specific serialization behavior.
 
 ### 20.4. Active work packages
 
-All work starts from main 25b632e275eaea471c2b851cc80f992e64dff61c. These packages are intentionally bounded and must not change global String / WideString semantics.
+All engineering work starts from main `25b632e275eaea471c2b851cc80f992e64dff61c`. These packages are intentionally bounded and must not change global `String` / `WideString` semantics.
 
 #### Package A — Typed UTF-8 tokenized TextFormatter (Agent 1)
 
 - Add a separate typed Modern-only argument API; do not use C variadic arguments.
 - Support all existing token kinds, UTF-8 string/character arguments, name gender/plural metadata, numbered placeholders and translation argument reordering.
-- Preserve the existing placeholder/hash contract and use StringTable::LookupUtf8.
+- Preserve the existing placeholder/hash contract and use `StringTable::LookupUtf8`.
 - Reject malformed source/translation text, invalid syntax, missing or mismatched arguments, and malformed placeholders atomically.
 - Keep every legacy formatter entry point and implementation unchanged.
 - Dependencies: merged PRs #100 and #101.
@@ -2068,31 +2072,22 @@ All work starts from main 25b632e275eaea471c2b851cc80f992e64dff61c. These packag
 - Make short reads and truncated UTF-16 explicit failures; never write into a shared zero-length buffer.
 - Reject unsupported UTF-32 and either correctly decode UTF-16 BE or reject it explicitly.
 - Preserve valid legacy UTF-8-byte-preserving, CP1251 and UTF-16 LE behavior where currently promised.
-- Keep the explicit Modern ReadUtf8TextAsset path separate; preserve class layout and matching-build compilation.
+- Keep the explicit Modern `ReadUtf8TextAsset` path separate; preserve class layout and matching-build compilation.
 - Dependencies: none beyond current main. Existing §16 findings are the implementation reference; do not repeat the audit.
 
-#### Package C — UTF-8 game name tables (Agent 3)
+#### Package C — Explicit UTF-8 name-table import with strict legacy conversion (Agent 3)
 
-- Move the Modern resource path for CityNames, ShipNames, Location_Names, and PirateNames to explicit UTF-8 loading.
-- Generate strict CP1251 companions for the matching path, with hard failure on unrepresentable characters.
-- Preserve line order, headers/comments, trimming, blank-line behavior, and gender/plural metadata.
-- Synchronize city-name values with the existing P64X UTF-8 name store; do not overwrite authoritative UTF-8 values with lossy legacy mirrors.
-- Dependencies: PR #86 (UTF-8 names store/P64X), PR #95 (explicit UTF-8 asset reader), PR #99 (credits resource-pair generation/validation pattern).
+See the scope decision and detailed acceptance criteria in §20.4 above. In particular, this is not a UTF-8 `NameRecord` or a new store for every name-table family; UTF-8 is decoded explicitly and converted strictly at the existing legacy boundary.
 
-#### Package D — Migration ledger and integration criteria (current documentation change)
-
-- Keep this status ledger current as the three packages land.
-- Record exactly which runtime consumers are migrated and which only have an API available.
-- Track Linux/SDL, matching-build compile, and native Windows verification separately.
-- Do not claim global Unicode support or original-executable save compatibility without direct evidence.
+This document update is PR #102 itself, not a separate active work package. After it is merged, keep §20 current when Packages A–C land; do not track a duplicate documentation task.
 
 ### 20.5. Recommended sequence after these packages
 
 1. Review and merge Packages A and B independently when production-linked tests and CI pass.
-2. Review Package C after verifying UTF-8/CP1251 resource equivalence and exact P64X city-name save/load behavior.
+2. Review Package C after verifying UTF-8/legacy-code-page equivalence and exact city-name P64X save/load behavior.
 3. Migrate remaining text-heavy consumers in small groups using the explicit reader, formatter and renderer APIs.
-4. Connect Unicode font assets to remaining screens and expand glyph coverage from an inventory of actual shipped text and supported input.
-5. Implement a native Windows UTF-16/IME text-entry path and run Windows-specific compatibility tests.
+4. Wire a Unicode font format into actual screen/font selection, then expand atlas coverage from an inventory of shipped text and supported input. Verify the resources submodule separately before claiming whether suitable atlases exist.
+5. Implement a native Windows UTF-16/IME text-entry path and run Windows-specific compatibility tests. The repository does not maintain a macOS port.
 6. Keep the original-executable P64X load/save experiment separate from format implementation and record its result only after an actual oracle run.
 
 ### 20.6. Migration invariants
