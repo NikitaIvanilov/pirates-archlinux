@@ -197,3 +197,40 @@ bool Utf8NamesStore::IsInitialized() const noexcept {
 const Utf8NamesCodec::Names& Utf8NamesStore::Get() const noexcept {
     return m_names;
 }
+
+
+namespace Utf8PlayerNameRules {
+
+bool IsAllowedInputCodePoint(char32_t codePoint) noexcept {
+    return codePoint != U'|';
+}
+
+bool FilterPasteText(std::string_view input, std::string& output) {
+    if (!Utf8::IsValid(input)) {
+        return false;
+    }
+
+    std::string filtered;
+    filtered.reserve(input.size());
+    std::size_t offset = 0;
+    while (offset < input.size()) {
+        char32_t codePoint = 0;
+        std::size_t nextOffset = offset;
+        if (Utf8::DecodeNext(input, offset, codePoint, nextOffset) != Utf8::DecodeStatus::Success) {
+            return false;
+        }
+        if (IsAllowedInputCodePoint(codePoint)) {
+            filtered.append(input.data() + offset, nextOffset - offset);
+        }
+        offset = nextOffset;
+    }
+
+    output.swap(filtered);
+    return true;
+}
+
+bool IsValidForStorage(std::string_view playerName) noexcept {
+    return playerName.find('|') == std::string_view::npos;
+}
+
+} // namespace Utf8PlayerNameRules

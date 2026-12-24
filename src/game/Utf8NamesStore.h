@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <string_view>
 
 class Utf8NamesStore {
 public:
@@ -56,3 +57,24 @@ private:
     LegacyEncoding m_legacyEncoding;
     bool m_initialized = false;
 };
+
+
+namespace Utf8PlayerNameRules {
+
+// The legacy save description uses U+007C as a field separator.
+bool IsAllowedInputCodePoint(char32_t codePoint) noexcept;
+
+// Removes only U+007C from a valid UTF-8 clipboard payload. On invalid UTF-8,
+// output is left unchanged.
+bool FilterPasteText(std::string_view input, std::string& output);
+
+// Store-boundary validation. Other Unicode scalars remain allowed.
+bool IsValidForStorage(std::string_view playerName) noexcept;
+
+// Keep the validation immediately in front of the actual store operation.
+template <typename Store>
+bool StoreIfValid(std::string_view playerName, Store&& store) {
+    return IsValidForStorage(playerName) && store();
+}
+
+} // namespace Utf8PlayerNameRules
