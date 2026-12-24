@@ -60,3 +60,10 @@ add_executable(pedia_utf8_check pedia_utf8.cpp ${ROOT}/src/core/Utf8.cpp ${ROOT}
 target_include_directories(pedia_utf8_check PRIVATE ${ROOT}/src)
 add_test(NAME pedia.utf8_text COMMAND pedia_utf8_check)
 set_tests_properties(pedia.utf8_text PROPERTIES LABELS "linux;unit" TIMEOUT 30)
+
+# Production-linked typed UTF-8 token formatter regression test.
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_test(NAME core.textformatter_utf8_tokens
+  COMMAND ${Python3_EXECUTABLE} ${ROOT}/tests/test_textformatter_utf8_tokens.py)
+set_tests_properties(core.textformatter_utf8_tokens PROPERTIES
+  LABELS "linux;unit" TIMEOUT 240)

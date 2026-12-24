@@ -5,7 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 #if defined(PIRATES_MODERN)
+#include <string>
 #include <utility>
+
+#include "core/Cp1251.h"
 #endif
 
 #include "core/IniFile.h"
@@ -495,6 +498,380 @@ static const char* NamePlaceholderSuffix(int kind, const NameRecord* record) {
     }
     return NULL;
 }
+
+#if defined(PIRATES_MODERN)
+// Typed UTF-8 path. This deliberately does not share state or helpers with the legacy va_list formatter.
+bool TextFormatter::FormatUtf8(
+    std::string_view source,
+    const std::vector<Utf8FormatArgument>& arguments,
+    Utf8Text* output) const {
+    if (output == NULL) {
+        return false;
+    }
+
+    Utf8Text validatedSource;
+    if (!Utf8Text::TryCreate(source, validatedSource)) {
+        return false;
+    }
+
+    const bool translates = m_language != LANGUAGE_ENGLISH_US && m_stringTable != NULL;
+    struct Placeholder {
+        std::string spelling;
+        std::string value;
+    };
+    std::vector<Placeholder> placeholders;
+    std::size_t numericIndex = 0;
+    std::size_t stringIndex = 0;
+    std::size_t nameIndex = 0;
+    std::size_t argumentIndex = 0;
+    std::string expanded;
+
+    const auto asciiEqualAt = [](std::string_view text, std::size_t offset,
+                                 std::string_view expected) -> bool {
+        if (offset > text.size() || expected.size() > text.size() - offset) {
+            return false;
+        }
+        for (std::size_t i = 0; i < expected.size(); ++i) {
+            char actual = text[offset + i];
+            char wanted = expected[i];
+            if (actual >= 'A' && actual <= 'Z') {
+                actual = static_cast<char>(actual - 'A' + 'a');
+            }
+            if (wanted >= 'A' && wanted <= 'Z') {
+                wanted = static_cast<char>(wanted - 'A' + 'a');
+            }
+            if (actual != wanted) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    const auto validTokenName = [](const String& name) -> bool {
+        const int length = name.Length();
+        if (name.m_chars == NULL || length <= 0) {
+            return false;
+        }
+        for (int i = 0; i < length; ++i) {
+            const char character = name.m_chars[i];
+            if (!((character >= 'A' && character <= 'Z') ||
+                  (character >= 'a' && character <= 'z') ||
+                  (character >= '0' && character <= '9') || character == '_')) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    const auto appendPlaceholder = [&](const std::string& spelling, const std::string& value) {
+        expanded += spelling;
+        Placeholder placeholder;
+        placeholder.spelling = spelling;
+        placeholder.value = value;
+        placeholders.push_back(std::move(placeholder));
+    };
+
+    std::size_t position = 0;
+    while (position < source.size()) {
+        const std::size_t markerPosition = source.find(m_tokenPrefix, position);
+        if (markerPosition == std::string_view::npos) {
+            expanded.append(source.data() + position, source.size() - position);
+            break;
+        }
+
+        expanded.append(source.data() + position, markerPosition - position);
+        const std::size_t tokenStart = markerPosition + 1;
+        TextVariable* variable = NULL;
+        std::size_t tokenLength = 0;
+
+        // Match the longest configured token name, as the legacy token array is sorted longest-first.
+        for (unsigned int i = 0; i < m_variables.GetSize(); ++i) {
+            TextVariable* candidate = m_variables.GetAt(i);
+            if (candidate == NULL || !validTokenName(candidate->name)) {
+                continue;
+            }
+            const std::size_t candidateLength = static_cast<std::size_t>(candidate->name.Length());
+            const std::string_view candidateName(candidate->name.m_chars, candidateLength);
+            if (candidateLength > tokenLength && asciiEqualAt(source, tokenStart, candidateName)) {
+                variable = candidate;
+                tokenLength = candidateLength;
+            }
+        }
+
+        // A prefix not followed by a known token is malformed in this API; it is never copied literally.
+        if (variable == NULL || argumentIndex >= arguments.size()) {
+            return false;
+        }
+
+        const Utf8FormatArgument& argument = arguments[argumentIndex++];
+        switch (variable->kind) {
+        case TTK_NUMBER: {
+            if (argument.m_kind != Utf8FormatArgument::UFA_NUMBER) {
+                return false;
+            }
+            const std::string number = std::to_string(argument.m_number);
+            if (!translates) {
+                expanded += number;
+            } else if (argument.m_number == 1) {
+                // Preserve the game's singular-one rule: 1 is part of the lookup key, not a placeholder.
+                expanded += "1";
+            } else {
+                std::string spelling(1, m_tokenPrefix);
+                spelling += "__NUM";
+                spelling += std::to_string(numericIndex++);
+                appendPlaceholder(spelling, number);
+            }
+            break;
+        }
+        case TTK_STRING: {
+            if (argument.m_kind != Utf8FormatArgument::UFA_STRING) {
+                return false;
+            }
+            const std::string value(argument.m_text.Bytes());
+            if (!translates) {
+                expanded += value;
+            } else {
+                std::string spelling(1, m_tokenPrefix);
+                spelling += "__STR";
+                spelling += std::to_string(stringIndex++);
+                appendPlaceholder(spelling, value);
+            }
+            break;
+        }
+        case TTK_CHAR: {
+            if (argument.m_kind != Utf8FormatArgument::UFA_CHARACTER) {
+                return false;
+            }
+            Utf8Text character;
+            if (!character.AppendCodePoint(argument.m_character)) {
+                return false;
+            }
+            const std::string value(character.Bytes());
+            if (!translates) {
+                expanded += value;
+            } else {
+                std::string spelling(1, m_tokenPrefix);
+                spelling += "__CHAR";
+                spelling += std::to_string(numericIndex++);
+                appendPlaceholder(spelling, value);
+            }
+            break;
+        }
+        case TTK_LIST: {
+            if (argument.m_kind != Utf8FormatArgument::UFA_LIST_INDEX ||
+                variable->values == NULL ||
+                argument.m_listIndex >= variable->values->GetSize()) {
+                return false;
+            }
+            const String& listValue =
+                variable->values->GetAt(static_cast<unsigned int>(argument.m_listIndex));
+            if (listValue.m_chars == NULL || listValue.Length() < 0) {
+                return false;
+            }
+
+            // text.ini Value entries are still stored in the game's configured legacy code page.
+            // Convert them explicitly; never reinterpret the legacy String bytes as UTF-8.
+            const auto appendLegacyListValue = [&](const String& legacyValue,
+                                                   std::string& utf8) -> bool {
+                for (int i = 0; i < legacyValue.Length(); ++i) {
+                    const unsigned char byte = static_cast<unsigned char>(legacyValue.m_chars[i]);
+                    char32_t codePoint = 0;
+#if defined(PIRATES_LEGACY_CODEPAGE) && PIRATES_LEGACY_CODEPAGE == 1251
+                    if (!Cp1251::DecodeByte(byte, &codePoint) || codePoint == 0 || codePoint == 0xFFFD) {
+                        return false;
+                    }
+#else
+                    // Windows-1252's non-Latin-1 assignments in the C1 range.
+                    static const char32_t cp1252Special[32] = {
+                        0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+                        0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
+                        0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+                        0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178
+                    };
+                    if (byte == 0) {
+                        return false;
+                    }
+                    codePoint = byte >= 0x80 && byte <= 0x9F
+                        ? cp1252Special[byte - 0x80]
+                        : static_cast<char32_t>(byte);
+#endif
+                    if (!Utf8::Encode(codePoint, utf8)) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+
+            if (!appendLegacyListValue(listValue, expanded)) {
+                return false;
+            }
+            break;
+        }
+        case TTK_GENERIC:
+        case TTK_PERSON:
+        case TTK_MALE:
+        case TTK_FEMALE:
+        case TTK_NEUTER:
+        case TTK_MALE_PLURAL:
+        case TTK_FEMALE_PLURAL:
+        case TTK_NEUTER_PLURAL:
+        case TTK_SINGULAR:
+        case TTK_PLURAL: {
+            if (argument.m_kind != Utf8FormatArgument::UFA_NAME ||
+                (argument.m_gender != NG_MALE && argument.m_gender != NG_FEMALE &&
+                 argument.m_gender != NG_NEUTER)) {
+                return false;
+            }
+
+            std::string suffix;
+            switch (variable->kind) {
+            case TTK_GENERIC:
+                if (argument.m_gender == NG_MALE) {
+                    suffix = argument.m_plural ? "__MALE_PLURAL" : "__MALE";
+                } else if (argument.m_gender == NG_FEMALE) {
+                    suffix = argument.m_plural ? "__FEMALE_PLURAL" : "__FEMALE";
+                } else {
+                    suffix = argument.m_plural ? "__NEUTER_PLURAL" : "__NEUTER";
+                }
+                break;
+            case TTK_PERSON:
+                if (argument.m_gender == NG_MALE) {
+                    suffix = "__MALE";
+                } else if (argument.m_gender == NG_FEMALE) {
+                    suffix = "__FEMALE";
+                }
+                // Neuter persons have no suffix in the existing token algorithm.
+                break;
+            case TTK_MALE:
+                suffix = "__MALE";
+                break;
+            case TTK_FEMALE:
+                suffix = "__FEMALE";
+                break;
+            case TTK_NEUTER:
+                suffix = "__NEUTER";
+                break;
+            case TTK_MALE_PLURAL:
+                suffix = "__MALE_PLURAL";
+                break;
+            case TTK_FEMALE_PLURAL:
+                suffix = "__FEMALE_PLURAL";
+                break;
+            case TTK_NEUTER_PLURAL:
+                suffix = "__NEUTER_PLURAL";
+                break;
+            case TTK_SINGULAR:
+                if (argument.m_gender == NG_MALE) {
+                    suffix = "__MALE";
+                } else if (argument.m_gender == NG_FEMALE) {
+                    suffix = "__FEMALE";
+                } else {
+                    suffix = "__NEUTER";
+                }
+                break;
+            case TTK_PLURAL:
+                if (argument.m_gender == NG_MALE) {
+                    suffix = "__MALE_PLURAL";
+                } else if (argument.m_gender == NG_FEMALE) {
+                    suffix = "__FEMALE_PLURAL";
+                } else {
+                    suffix = "__NEUTER_PLURAL";
+                }
+                break;
+            default:
+                return false;
+            }
+
+            const std::string value(argument.m_text.Bytes());
+            if (!translates) {
+                expanded += value;
+            } else {
+                std::string spelling(1, m_tokenPrefix);
+                spelling.append(variable->name.m_chars,
+                                static_cast<std::size_t>(variable->name.Length()));
+                spelling += suffix;
+                spelling += std::to_string(nameIndex++);
+                appendPlaceholder(spelling, value);
+            }
+            break;
+        }
+        default:
+            return false;
+        }
+
+        position = tokenStart + tokenLength;
+    }
+
+    if (argumentIndex != arguments.size()) {
+        return false;
+    }
+
+    Utf8Text result;
+    if (!Utf8Text::TryCreate(expanded, result)) {
+        return false;
+    }
+
+    if (translates) {
+        // Hash the expanded UTF-8 bytes with the same char-byte arithmetic as Translate().
+        unsigned int hash = 0;
+        for (char byte : expanded) {
+            hash = hash * 33 + byte;
+        }
+
+        Utf8Text translation;
+        if (m_stringTable->LookupUtf8(hash, &translation)) {
+            result = std::move(translation);
+        }
+
+        // Resolve only placeholders generated above. Unknown, malformed, or out-of-range
+        // translated placeholders are rejected rather than being treated as literal '@' text.
+        std::string resolved;
+        const std::string_view translatedBytes = result.Bytes();
+        std::size_t cursor = 0;
+        while (cursor < translatedBytes.size()) {
+            if (translatedBytes[cursor] != m_tokenPrefix) {
+                resolved.push_back(translatedBytes[cursor]);
+                ++cursor;
+                continue;
+            }
+
+            std::size_t matched = placeholders.size();
+            std::size_t matchedLength = 0;
+            for (std::size_t i = 0; i < placeholders.size(); ++i) {
+                const std::string_view spelling(placeholders[i].spelling);
+                if (spelling.size() > matchedLength &&
+                    asciiEqualAt(translatedBytes, cursor, spelling)) {
+                    matched = i;
+                    matchedLength = spelling.size();
+                }
+            }
+            if (matched == placeholders.size()) {
+                return false;
+            }
+
+            const std::size_t afterPlaceholder = cursor + matchedLength;
+            if (afterPlaceholder < translatedBytes.size() &&
+                translatedBytes[afterPlaceholder] >= '0' &&
+                translatedBytes[afterPlaceholder] <= '9') {
+                // Do not accept a valid placeholder as a prefix of an invalid, longer index.
+                return false;
+            }
+
+            resolved += placeholders[matched].value;
+            cursor = afterPlaceholder;
+        }
+
+        Utf8Text resolvedText;
+        if (!Utf8Text::TryCreate(resolved, resolvedText)) {
+            return false;
+        }
+        result = std::move(resolvedText);
+    }
+
+    *output = std::move(result);
+    return true;
+}
+#endif
 
 // Writes the text of in into out with each token replaced by its argument. To translate, an argument is kept aside
 // instead and a placeholder written: @__NUM<n>, @__STR<n>, @__CHAR<n>, @<token><gender suffix><n>, with n the

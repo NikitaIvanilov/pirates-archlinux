@@ -4,7 +4,11 @@
 #include <stdarg.h>
 
 #if defined(PIRATES_MODERN)
+#include <cstddef>
 #include <string_view>
+#include <vector>
+
+#include "core/Utf8Text.h"
 #endif
 
 #include <NiTArray.h>
@@ -13,7 +17,6 @@
 #include "game/GameTypes.h"
 
 class StringTable;
-class Utf8Text;
 
 // ---- The text formatter
 
@@ -58,6 +61,73 @@ enum eNameGender {
     NG_FEMALE = 1,
     NG_NEUTER = 2,
 };
+
+// A typed argument for the additive UTF-8 formatter. Text values can only be
+// supplied as Utf8Text, so legacy CP1251 String bytes are never guessed to be UTF-8.
+#if defined(PIRATES_MODERN)
+class Utf8FormatArgument {
+public:
+    enum eKind {
+        UFA_NUMBER,
+        UFA_STRING,
+        UFA_CHARACTER,
+        UFA_LIST_INDEX,
+        UFA_NAME,
+    };
+
+    static Utf8FormatArgument Number(int value) {
+        Utf8FormatArgument argument;
+        argument.m_kind = UFA_NUMBER;
+        argument.m_number = value;
+        return argument;
+    }
+
+    static Utf8FormatArgument String(const Utf8Text& value) {
+        Utf8FormatArgument argument;
+        argument.m_kind = UFA_STRING;
+        argument.m_text = value;
+        return argument;
+    }
+
+    static Utf8FormatArgument Character(char32_t value) {
+        Utf8FormatArgument argument;
+        argument.m_kind = UFA_CHARACTER;
+        argument.m_character = value;
+        return argument;
+    }
+
+    static Utf8FormatArgument ListIndex(std::size_t value) {
+        Utf8FormatArgument argument;
+        argument.m_kind = UFA_LIST_INDEX;
+        argument.m_listIndex = value;
+        return argument;
+    }
+
+    static Utf8FormatArgument Name(const Utf8Text& text, eNameGender gender, bool plural) {
+        Utf8FormatArgument argument;
+        argument.m_kind = UFA_NAME;
+        argument.m_text = text;
+        argument.m_gender = gender;
+        argument.m_plural = plural;
+        return argument;
+    }
+
+private:
+    Utf8FormatArgument()
+        : m_kind(UFA_NUMBER), m_number(0), m_listIndex(0), m_character(0),
+          m_gender(NG_NEUTER), m_plural(false) {}
+
+    eKind m_kind;
+    int m_number;
+    std::size_t m_listIndex;
+    char32_t m_character;
+    Utf8Text m_text;
+    eNameGender m_gender;
+    bool m_plural;
+
+    friend class TextFormatter;
+};
+#endif
 
 // A token of text.ini: its name with the prefix character left off, and for TTK_LIST its Value strings.
 struct TextVariable {
@@ -106,6 +176,11 @@ public:
     // Translate a literal UTF-8 source string. This does not expand @ tokens or run legacy String hooks.
     // The source must be valid UTF-8 and contain no token-prefix character. On failure, output is unchanged.
     bool FormatUtf8Literal(std::string_view source, Utf8Text* output) const;
+    // Expand text.ini tokens using explicit typed UTF-8 arguments, then translate the expanded
+    // source and resolve its generated placeholders. On any failure, output is unchanged.
+    bool FormatUtf8(std::string_view source,
+                    const std::vector<Utf8FormatArgument>& arguments,
+                    Utf8Text* output) const;
 #endif
     // Deletes the tokens LoadTokens read.
     void ClearVariables();
