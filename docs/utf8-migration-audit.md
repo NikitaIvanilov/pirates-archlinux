@@ -1087,7 +1087,9 @@ Explicitly out of the first scope unless a concrete requirement is identified:
 
 The exact glyph list must be generated from the real resource corpus and confirmed against intended user-input requirements before creating atlases.
 
-### 14.8. Decisions to settle before implementation
+### 14.8. Historical implementation decisions
+
+> This table records the design checkpoint from the planning stage before PRs #84–#101. It is retained to preserve the original reasoning, not as a list of decisions that still block implementation. Current status and remaining platform/consumer-specific gaps are in §20.
 
 | Decision | Recommended default | Why it matters |
 |---|---|---|
