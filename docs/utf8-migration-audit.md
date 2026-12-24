@@ -1101,7 +1101,7 @@ The exact glyph list must be generated from the real resource corpus and confirm
 | Case mapping/library dependency | Decide based on actual language requirements; do not add ICU or full shaping dependencies without demonstrated need | Keeps initial implementation proportional |
 | Source-less localization entries | Keep fallback behavior; track 12,852 static translations lacking source text as a separate data-quality task | They cannot be fully checked for semantic/placeholder parity without source strings |
 
-No source change should begin until the first seven high-impact decisions (representation, conversion policy, malformed input, buffer safety, text units, font scope, and save compatibility) have named owners and testable acceptance criteria.
+Historical implementation gate: the first seven high-impact decisions were intended to be settled before production migration. The subsequent PR series implemented the foundations and first consumers; current remaining decisions are scoped per work package in §20 rather than treated as a reason to repeat the completed audits.
 
 ### 14.9. Historical work packages
 
@@ -1976,9 +1976,11 @@ Apply the prepared set only after the complete P64X extension reaches a structur
 
 Unknown outer P64X tags continue to be skipped by their declared sizes only after bounds checks. Validate END size as zero for the new parser path. Hardening of unrelated legacy core lengths remains a separate task and must not be folded into this feature.
 
-#### 19.8. Implementation and test sequence
+#### 19.8. Implemented sequence and test record
 
-Proceed with implementation rather than commissioning another source audit. Keep the work bounded:
+The schema codec and Modern P64X runtime integration were subsequently implemented in PRs #84 and #86. The sequence below is retained as the historical implementation plan; it is not an outstanding task list.
+
+The delivered implementation follows this bounded sequence:
 
 1. Add schema-v1 encode/decode helpers and unit tests, independent of `NameRecord`.
 2. Add the persistent UTF-8 name set and explicit synchronization points for name edits.
@@ -1988,13 +1990,13 @@ Proceed with implementation rather than commissioning another source audit. Keep
 6. Test the previous Modern reader's ability to skip tag 4 and still load the following Ironman fight chunk.
 7. Keep original-executable load/save as a separate compatibility experiment. Record it when the executable environment is available; do not describe the result as confirmed before then.
 
-Reader/writer tests, legacy-core compatibility tests, and original-executable oracle tests are separate test layers. No test result is implied by this specification.
+PR #84 added the standalone codec and compiler-backed validation. PR #86 added production-backed P64X extension/store integration tests and exercised valid, malformed, missing-tag and fleet-reconciliation cases. These tests do not establish original-executable load/save compatibility; that remains a separate external oracle experiment.
 
 #### 19.9. Consolidated conclusion
 
 The selected direction is an optional P64X tag 4 with schema v1, encoding ID 1, exactly 137 indexed entries, 1,024-byte per-name limit, 256 KiB payload limit, strict UTF-8 validation, and trailing CRC-32/ISO-HDLC. Preserve the legacy core and fallback names. Place tag 4 before the Ironman fight chunk. Keep authoritative UTF-8 names outside the current byte-oriented `String` runtime until its consumers are migrated.
 
-The remaining unknown about original-executable acceptance is an external compatibility result, not a reason to repeat source audits. The next work item is implementation of the schema helpers, persistent UTF-8 name store, P64X integration, and tests.
+The schema helpers, persistent UTF-8 name store, P64X tag-4 integration, and regression tests have been implemented in PRs #84 and #86. The remaining unknown about original-executable acceptance is an external compatibility result; do not describe it as verified until an actual original-executable load/save experiment succeeds.
 
 ## 20. Current UTF-8 migration status and next work packages
 
