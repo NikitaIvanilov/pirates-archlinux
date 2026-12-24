@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 STUBS = {
     "windows.h": r"""
 #pragma once
+#ifndef __forceinline
+#define __forceinline inline
+#endif
 """,
     "NiTArray.h": r"""
 #pragma once
