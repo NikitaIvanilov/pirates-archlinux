@@ -1,7 +1,7 @@
 #include "town/Shipwright.h"
 
 #include <NiLight.h>
-#include <optional>
+#include <type_traits>
 #include <stdlib.h>
 #include <string.h>
 
@@ -52,6 +52,16 @@
 
 #ifdef PIRATES_MODERN
 namespace {
+
+struct Package3ANoopPadLegendScope {
+    explicit Package3ANoopPadLegendScope(const char*) {}
+    void Set(const char*) {}
+};
+struct Package3ANoopSceneAspectCapScope {};
+using Package3APadLegendScope =
+    std::conditional_t<FormatterPackage3A::Headless, Package3ANoopPadLegendScope, PadLegendScope>;
+using Package3ASceneAspectCapScope =
+    std::conditional_t<FormatterPackage3A::Headless, Package3ANoopSceneAspectCapScope, SceneAspectCapScope>;
 
 template <typename LegacyFormat>
 bool TryPackage3ASetTokens(const char* source, std::initializer_list<Utf8FormatArgument> arguments,
@@ -456,11 +466,8 @@ void Shipwright::Run()
 {
 #ifdef PIRATES_MODERN
     // Keep scene and pad scopes alive for the full Run() call, as in the original runtime path.
-    std::optional<SceneAspectCapScope> sceneCap;
-    std::optional<PadLegendScope> legend;
-    if constexpr (!FormatterPackage3A::Headless) {
-        sceneCap.emplace();
-    }
+    Package3ASceneAspectCapScope sceneCap;
+    Package3APadLegendScope legend(NULL);
 #endif
     int lastCursorX = FormatterPackage3A::Headless ? g_cursorX : -1;
     int lastCursorY = FormatterPackage3A::Headless ? g_cursorY : -1;
@@ -490,13 +497,7 @@ if constexpr (!FormatterPackage3A::Headless) {
     }
 }
 #endif
-#ifdef PIRATES_MODERN
-    if constexpr (!FormatterPackage3A::Headless) {
-        // The pad's legend (ui/PadLegend.h, D37): what A does to the ship shown, and the fleet's ships when there are
-        // more than one.
-        legend.emplace(NULL);
-    }
-#endif
+
     for (;;) {
         if (g_bQuitting) {
             return;
@@ -894,7 +895,7 @@ if constexpr (!FormatterPackage3A::Headless) {
                 strcat(text, "<DPADLEFT> <DPADRIGHT> Ships   ");
             }
             strcat(text, "<B> Back");
-            legend->Set(text);
+            legend.Set(text);
         }
 }
 #endif
