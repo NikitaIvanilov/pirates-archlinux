@@ -141,7 +141,8 @@ add_executable(formatter_package_3a_check
   ${ROOT}/src/core/StringTable.cpp
   ${ROOT}/src/core/Utf8FormatName.cpp
   ${ROOT}/src/core/TextWrap.cpp
-  ${ROOT}/src/game/GameState.cpp)
+  ${ROOT}/src/game/GameState.cpp
+  ${ROOT}/src/game/CrewAllocation.cpp)
 target_include_directories(formatter_package_3a_check PRIVATE
   ${ROOT}/src
   ${CMAKE_BINARY_DIR}/generated
@@ -164,6 +165,7 @@ foreach(case_name IN ITEMS
     trade_tooltips
     shipwright_standard
     shipwright_owned_upgrade
+    shipwright_unaffordable_cost
     shipwright_unaffordable_atomic
     shipwright_sale_both
     shipwright_sale_cargo_only
