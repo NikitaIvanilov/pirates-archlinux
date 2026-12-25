@@ -59,6 +59,10 @@ AssetIndex* MountAssetIndex(const char*, const char*) { return NULL; }
 bool AssetExists(const char*) { return false; }
 bool MoveUtf8PlayerShipName(int, int) { return false; }
 
+// The headless consumer target never constructs or owns an engine model. This
+// test-only key function emits SceneModel's vtable without pulling in the renderer.
+SceneModel::~SceneModel() {}
+
 // The formatter and consumers are real; these are the headless engine-state globals.
 int g_interfaceWidth = 640, g_interfaceHeight = 480;
 int g_hudTextSize = 100, g_hudModelCount = 0;
