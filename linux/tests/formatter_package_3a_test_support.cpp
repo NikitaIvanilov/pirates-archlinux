@@ -4,6 +4,8 @@
 #include <cctype>
 #include <cstring>
 #include <deque>
+#include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -56,7 +58,7 @@ TlsSlot::~TlsSlot() {
 }
 
 AssetIndex* MountAssetIndex(const char*, const char*) { return NULL; }
-bool AssetExists(const char*) { return false; }
+bool AssetExists(const char* path) { return DoesPathExist(path); }
 bool MoveUtf8PlayerShipName(int, int) { return false; }
 
 // The headless consumer target never constructs or owns an engine model. This
@@ -123,58 +125,23 @@ void Package3ASetInput(const std::vector<int>& keys) {
 void Package3AInitializeFormatter() {
     g_textFormatter.Reset();
     g_textFormatter.m_language = LANGUAGE_RUSSIAN;
-    g_textFormatter.m_stringTable = new StringTable;
-    g_textFormatter.m_stringTable->m_isUtf8Catalogue = true;
     g_textFormatter.m_output = g_strBuffer;
     g_textFormatter.m_outputSize = sizeof(g_strBuffer);
     g_textFormatter.m_tokenPrefix = '@';
 
-    const auto addVariable = [](const char* name, eTextTokenKind kind,
-                                const std::vector<std::string>& values, bool utf8) {
-        TextVariable* variable = new TextVariable;
-        variable->name = name;
-        variable->kind = kind;
-        variable->valuesAreUtf8 = utf8;
-        for (const std::string& value : values) {
-            String entry(value.c_str());
-            TextVariable_AddValue(variable, &entry);
-        }
-        g_textFormatter.m_variables.Add(variable);
-    };
-
-    const std::vector<std::string> goods = {
-        "Золото", "Провизия", "Предметы роскоши", "Товары", "Пряности", "Сахар", "Пушки"
-    };
-    const std::vector<std::string> traders = {"Торговец", "Добыча!", "За борт"};
-    const std::vector<std::string> shipTypes = {
-        "Боевое каноэ", "Шлюп", "Бригантина", "Прибрежная барка", "Флейт", "Торговое судно", "Фрегат",
-        "Быстрый галеон", "Торговый галеон", "Пинас", "Военный шлюп", "Бриг", "Барк", "Большой флейт",
-        "Большое торговое судно", "Большой фрегат", "Боевой галеон", "Королевский галеон", "Почтовый корабль",
-        "Королевский шлюп", "Военный бриг", "Океанская барка", "Вест-индский торговец", "Ост-индский торговец",
-        "Линейный корабль", "Флагманский галеон", "Галеон с сокровищами"
-    };
-    const std::vector<std::string> upgrades = {
-        "Медная обшивка", "Хлопковые паруса", "Тройные гамаки", "Железный набор корпуса", "Цепные ядра",
-        "Картечь", "Мелкозернистый порох", "Бронзовые пушки"
-    };
-    const std::vector<std::string> upgraded = {
-        "быстрее поворачивать", "ходить под парусами быстрее", "брать на борт больше команды",
-        "лучше выдерживать повреждения", "повреждать паруса противника", "наносить урон команде противника",
-        "стрелять на большее расстояние", "стрелять точнее"
-    };
-    if (shipTypes.size() != SHIP_TYPE_COUNT) {
-        throw std::runtime_error("Russian SHIPTYPE fixture count does not match the game enum");
+    String tokenPath(PIRATES_PACKAGE3A_RU_TEXT_INI);
+    if (!g_textFormatter.LoadTokens(tokenPath.m_chars)) {
+        throw std::runtime_error("failed to load the real localization/ru/text.ini token catalogue");
     }
 
-    addVariable("NUM", TTK_NUMBER, {}, false);
-    addVariable("ITEM", TTK_LIST, goods, true);
-    addVariable("TRADER", TTK_LIST, traders, true);
-    addVariable("SHIPTYPE", TTK_LIST, shipTypes, true);
-    addVariable("UPGRADE", TTK_LIST, upgrades, true);
-    addVariable("UPGRADED", TTK_LIST, upgraded, true);
-    addVariable("PCNAME", TTK_MALE, {}, false);
-    addVariable("SHIPNAME", TTK_PERSON, {}, false);
-    addVariable("GENERIC_TEST", TTK_GENERIC, {}, false);
+    String cataloguePath(PIRATES_PACKAGE3A_RU_STRINGS_TSV);
+    StringTable* catalogue = new StringTable;
+    const int opened = catalogue->Open(&cataloguePath, false, true);
+    if (opened != STE_OK) {
+        delete catalogue;
+        throw std::runtime_error("failed to load the real localization/ru/strings.tsv UTF-8 catalogue");
+    }
+    g_textFormatter.m_stringTable = catalogue;
     memset(g_strBuffer, 0, sizeof(g_strBuffer));
 }
 
