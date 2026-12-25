@@ -122,3 +122,58 @@ foreach(case_name IN ITEMS
     LABELS "linux;unit;utf8;save"
     TIMEOUT 60)
 endforeach()
+
+
+# Production-linked TradeScreen / Shipwright UTF-8 formatter consumer tests.
+# The consumer .cpp files and formatter/text stack are real production sources; only
+# input, drawing, sound and asset boundaries are supplied by the headless fixture.
+add_executable(formatter_package_3a_check
+  formatter_package_3a.cpp
+  formatter_package_3a_test_support.cpp
+  utf8_name_lifecycle_support.cpp
+  utf8_name_lifecycle_stubs.cpp
+  ${ROOT}/src/town/TradeScreen.cpp
+  ${ROOT}/src/town/Shipwright.cpp
+  ${ROOT}/src/core/String.cpp
+  ${ROOT}/src/core/Utf8.cpp
+  ${ROOT}/src/core/Utf8Text.cpp
+  ${ROOT}/src/core/TextFormat.cpp
+  ${ROOT}/src/core/StringTable.cpp
+  ${ROOT}/src/core/Utf8FormatName.cpp
+  ${ROOT}/src/core/TextWrap.cpp
+  ${ROOT}/src/game/GameState.cpp)
+target_include_directories(formatter_package_3a_check PRIVATE
+  ${ROOT}/src
+  ${CMAKE_BINARY_DIR}/generated
+  ${GAMEBRYO_INCLUDE_DIRS}
+  ${CMAKE_CURRENT_LIST_DIR}
+  ${CMAKE_CURRENT_LIST_DIR}/../miles/include
+  ${CMAKE_CURRENT_LIST_DIR}/../bink/include)
+target_compile_definitions(formatter_package_3a_check PRIVATE
+  PIRATES_MODERN PIRATES_BUGFIX PIRATES_FORMATTER_PACKAGE_3A_TEST PIRATES_LEGACY_CODEPAGE=1251)
+target_compile_options(formatter_package_3a_check PRIVATE
+  -ffunction-sections -fdata-sections -fno-rtti -fexceptions
+  -Wno-everything -Werror=non-pod-varargs)
+target_link_options(formatter_package_3a_check PRIVATE -Wl,--gc-sections)
+target_link_libraries(formatter_package_3a_check PRIVATE
+  win_compat winshim SDL3::SDL3 pthread dl)
+
+foreach(case_name IN ITEMS
+    trade_merchant_draw
+    trade_loot_draw
+    trade_tooltips
+    shipwright_standard
+    shipwright_owned_upgrade
+    shipwright_unaffordable_atomic
+    shipwright_sale_both
+    shipwright_sale_cargo_only
+    shipwright_sale_crew_only
+    name_metadata
+    utf8_wrap_truncate
+    legacy_behavior)
+  add_test(NAME game.formatter_package_3a.${case_name}
+    COMMAND formatter_package_3a_check ${case_name})
+  set_tests_properties(game.formatter_package_3a.${case_name} PROPERTIES
+    LABELS "linux;unit;utf8;formatter;package3a"
+    TIMEOUT 60)
+endforeach()
