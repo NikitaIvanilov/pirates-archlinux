@@ -81,7 +81,8 @@ const std::vector<Package3AEvent>& Package3AEvents() {
 }
 
 bool Package3AHas(const char* source) {
-    return Package3AFindLast(source) != NULL;
+    const Package3AEvent* event = Package3AFindLast(source);
+    return event != NULL && event->formatted;
 }
 
 const Package3AEvent* Package3AFindLast(const char* source) {
