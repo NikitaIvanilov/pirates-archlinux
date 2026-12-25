@@ -364,8 +364,9 @@ void ShipwrightUnaffordableAtomic() {
             "legacy rollback must restore the complete S7 prefix");
     Require(combined->text.find("Unfortunately, you need 0 gold.") != std::string::npos,
             "legacy rollback must append the complete S8 cost fragment");
-    Require(combined->text.find("Медная обшивка") != std::string::npos,
-            "legacy rollback must preserve the selected upgrade name");
+    Require(combined->text.find("@UPGRADE") == std::string::npos &&
+                combined->text.find("@UPGRADED") == std::string::npos,
+            "legacy rollback must expand both selected upgrade ListIndex arguments");
 }
 
 void ShipwrightSaleConfirmation(bool cargo, bool crew, const char* expectedSource) {
