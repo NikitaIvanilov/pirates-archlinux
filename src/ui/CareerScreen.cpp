@@ -1018,8 +1018,8 @@ void ShowCareerScreen()
             g_townSceneTextPending = 1;
             BeginTownScene(1, *city);
             PlayTownSceneAnimation(s_careerPromotionAnimation);
-            bool utf8PromotionReady = false;
 #ifdef PIRATES_MODERN
+            bool utf8PromotionReady = false;
             // Stage both fragments first. A failed append must restart the whole paragraph in CP1251.
             char utf8PromotionPrefix[sizeof(g_strBuffer)] = {};
             char utf8PromotionComplete[sizeof(g_strBuffer)] = {};
@@ -1037,18 +1037,22 @@ void ShowCareerScreen()
                     Utf8FormatArgument::ListIndex(static_cast<std::size_t>((unsigned char)*rank)),
                     Utf8FormatArgument::ListIndex(static_cast<std::size_t>(nation)));
             }
-#endif
             if (utf8PromotionReady) {
                 strcpy(g_strBuffer, utf8PromotionPrefix);
-            } else {
+            } else
+#endif
+            {
                 g_textFormatter.SetText("In recognition of your service to the @NATIONALITY crown, I am pleased to promote you to "
                                         "the rank of @RANK, Congratulations! ",
                                         nation, (unsigned char)*rank);
             }
             RedressTownScenePlayer(*city, -1);
+#ifdef PIRATES_MODERN
             if (utf8PromotionReady) {
                 strcpy(g_strBuffer, utf8PromotionComplete);
-            } else {
+            } else
+#endif
+            {
                 g_textFormatter.AppendText("(@RANKBONUS in @NATIONALITY ports)\n", (unsigned char)*rank, nation);
             }
             PlayTownSceneAnimation((unsigned char)*rank > R_LetterOfMarque ? s_careerPromotionTitleAnimation
@@ -1083,8 +1087,8 @@ void ShowCareerScreen()
             g_duelLocation = DST_Ramparts;
             g_duelIntro = DUEL_INTRO_RAMPARTS;
             g_duelOpponentLevel = s_careerReplayOpponentLevel;
-            bool utf8MontalbanReady = false;
 #ifdef PIRATES_MODERN
+            bool utf8MontalbanReady = false;
             // Keep the full multi-append reply private until every fragment has formatted successfully.
             char utf8MontalbanBuffer[sizeof(g_strBuffer)] = {};
             utf8MontalbanReady = TryGroupAUtf8SetLiteralToBuffer(
@@ -1099,10 +1103,11 @@ void ShowCareerScreen()
                 TryGroupAUtf8AppendLiteralToBuffer(
                     "I myself will serve as your cabin steward.'\n",
                     utf8MontalbanBuffer, sizeof(utf8MontalbanBuffer));
-#endif
             if (utf8MontalbanReady) {
                 strcpy(g_strBuffer, utf8MontalbanBuffer);
-            } else {
+            } else
+#endif
+            {
                 g_textFormatter.SetText("'You are a master tactician, sir. Truly I have done your family a terrible injustice. ");
                 g_textFormatter.AppendText("I give you 100,000 gold pieces which are rightfully yours. ");
                 g_textFormatter.AppendText(
