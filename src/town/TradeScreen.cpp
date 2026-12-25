@@ -443,6 +443,9 @@ void TradeScreen::LoadFonts()
 
 void TradeScreen::Run()
 {
+#ifdef PIRATES_MODERN
+    std::optional<PadLegendScope> legend;
+#endif
     int lastCursorX = FormatterPackage3A::Headless ? g_cursorX - 1 : -1;
     int lastCursorY = FormatterPackage3A::Headless ? g_cursorY : -1;
     FxTextPtr spTip = NULL;
@@ -475,7 +478,6 @@ void TradeScreen::Run()
         g_pAmbientLight->AttachAffectedNode(m_prizeModel->GetRoot());
     }
 #ifdef PIRATES_MODERN
-    std::optional<PadLegendScope> legend;
     if constexpr (!FormatterPackage3A::Headless) {
         // The pad's legend (ui/PadLegend.h, D37): what the highlighted row takes.
         legend.emplace(NULL);
