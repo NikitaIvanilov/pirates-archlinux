@@ -19,6 +19,7 @@ const Package3AEvent* Package3AFindLast(const char* source);
 void Package3ASetInput(const std::vector<int>& keys);
 extern int g_package3ATestShipIndex;
 extern int g_package3ATestHitRegion;
+extern int g_package3ATestMessageBoxCount;
 
 void Package3AInitializeFormatter();
 void Package3ASetPlayerNames();
