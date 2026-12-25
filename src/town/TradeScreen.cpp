@@ -434,7 +434,7 @@ void TradeScreen::LoadFonts()
 void TradeScreen::Run()
 {
 #ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-    int lastCursorX = g_cursorX;
+    int lastCursorX = g_cursorX - 1;
     int lastCursorY = g_cursorY;
     m_prizeModel = NULL;
 #else
@@ -644,7 +644,7 @@ void TradeScreen::Run()
             m_repeatDelay = s_tradeRepeatDelay;
         }
 
-#ifdef PIRATES_MODERN
+#if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
         bool canAll = m_mode == TM_Merchant ? sellAllValue > 0 : CanTakeAll();
         {
             bool merchant = m_mode == TM_Merchant;
