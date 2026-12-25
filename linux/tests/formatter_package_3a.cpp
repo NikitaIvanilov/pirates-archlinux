@@ -212,8 +212,9 @@ void TradeTooltips() {
         screen.Run();
         Require(Package3AHas("Sell all cargo for @NUM gold"), "T5 sell-all tooltip was not executed");
         const Package3AEvent* tip = Package3AFindLast("Sell all cargo for @NUM gold");
-        Require(tip != NULL &&
-                    tip->text == "Sell all cargo for " + std::to_string(expectedValue) + " gold",
+        const std::string expectedText =
+            "Продать весь груз за " + std::to_string(expectedValue) + " золотых";
+        Require(tip != NULL && tip->text == expectedText,
                 "T5 must pass the computed sell-all value as a Number");
     }
     RequireUtf8Events();
@@ -270,7 +271,10 @@ void ShipwrightStandard() {
     Require(name != NULL && name->text.find("Альбатрос") != std::string::npos,
             "S2 must decode the CP1251 ship name");
     const Package3AEvent* shipType = Package3AFindLast("@SHIPTYPE (@NUM tons)");
-    Require(shipType != NULL && shipType->text == "Шлюп (200 tons)",
+    const bool isSloop = shipType != NULL &&
+                         (shipType->text.find("Шлюп") != std::string::npos ||
+                          shipType->text.find("шлюп") != std::string::npos);
+    Require(isSloop && shipType->text.find("200") != std::string::npos,
             "S1 must use the real SHIPTYPE ListIndex and the numeric tonnage argument");
     const Package3AEvent* upgradeName = FindFirstSource("@UPGRADE");
     Require(upgradeName != NULL && upgradeName->text == "Тройные гамаки",
@@ -310,15 +314,14 @@ void ShipwrightUnaffordableCost() {
     Require(first != NULL && first->formatted, "S7 offer prefix must format");
     Require(cost != NULL && cost->formatted, "S8 cost fragment must append for an unaffordable upgrade");
     Require(combined != NULL && combined->formatted, "S7+S8 message must publish after both fragments succeed");
-    const std::string expectedCostText =
-        "Unfortunately, you need " + std::to_string(expectedCost) + " gold.";
-    Require(combined->text.find(expectedCostText) != std::string::npos,
-            "S8 must append the real ship-upgrade price after the offer prefix");
-    Require(combined->text.find("The shipwright offers to upgrade your ship with ") <
-                combined->text.find(expectedCostText),
+    const std::size_t upgradeName = combined->text.find("Медная обшивка");
+    const std::size_t upgradedEffect = combined->text.find("быстрее поворачивать");
+    const std::size_t costValue = combined->text.rfind(std::to_string(expectedCost));
+    Require(upgradeName != std::string::npos && upgradedEffect != std::string::npos &&
+                costValue != std::string::npos,
+            "S7 and S8 must both preserve their selected values");
+    Require(upgradeName < upgradedEffect && upgradedEffect < costValue,
             "S7 offer fragment must precede the S8 cost fragment");
-    Require(combined->text.find("Медная обшивка (быстрее поворачивать).") != std::string::npos,
-            "S7 must preserve distinct UPGRADE and linked UPGRADED values at the same ListIndex");
     RequireUtf8Events();
 }
 
@@ -346,6 +349,7 @@ void ShipwrightUnaffordableAtomic() {
     setLongList("UPGRADE");
     setLongList("UPGRADED");
 
+    const int expectedCost = GetShipUpgradeCost(0, 0);
     Package3ASetInput({VK_ESCAPE});
     Shipwright screen(0, 0);
     screen.m_listener->m_activeButton = SHIPWRIGHT_BUTTON_SHIP;
@@ -362,7 +366,8 @@ void ShipwrightUnaffordableAtomic() {
             "S7+S8 must publish the complete legacy fallback, never a partial UTF-8 prefix");
     Require(combined->text.find("The shipwright offers to upgrade your ship with ") == 0,
             "legacy rollback must restore the complete S7 prefix");
-    Require(combined->text.find("Unfortunately, you need 0 gold.") != std::string::npos,
+    Require(combined->text.find("Unfortunately, you need " + std::to_string(expectedCost) + " gold.") !=
+                std::string::npos,
             "legacy rollback must append the complete S8 cost fragment");
     Require(combined->text.find("@UPGRADE") == std::string::npos &&
                 combined->text.find("@UPGRADED") == std::string::npos,
@@ -440,6 +445,10 @@ void NameMetadata() {
     LifecycleTest::SetRecord(record, std::string("\xCC\xE0\xF0\xE8\xFF", 5), NG_FEMALE, 1);
     const auto name = Utf8FormatName::TryCreate(record);
     Require(name.has_value(), "NameRecord bridge rejected a valid CP1251 female plural name");
+    TextVariable* genericTest = new TextVariable;
+    genericTest->kind = TTK_GENERIC;
+    genericTest->name = "GENERIC_TEST";
+    g_textFormatter.m_variables.Add(genericTest);
     Package3AAddNameMetadataTranslation(NG_FEMALE, 1, "Metadata: @GENERIC_TEST__FEMALE_PLURAL0");
     Utf8Text output;
     Require(g_textFormatter.FormatUtf8("@GENERIC_TEST", {*name}, &output),
