@@ -50,6 +50,8 @@ int g_hudDrawShiftX = 0, g_hudDrawShiftY = 0;
 float g_hudDrawSubX = 0.0f, g_hudDrawSubY = 0.0f;
 FFont* g_pDefaultFont = NULL;
 FFont* g_pCurrentFont = NULL;
+NiTArray<StringTable*>* g_openStringTables = NULL;
+StringTable* g_pStringTable = NULL;
 NiTStringMap<int>* g_boundKeyToGameKey = NULL;
 Sound2D* g_menuHighlightSound = NULL;
 Sound2D* g_tradeCoinSound = NULL;
