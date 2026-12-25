@@ -479,6 +479,7 @@ void TradeScreen::Run()
         g_pSceneLight->AttachAffectedNode(m_prizeModel->GetRoot());
         g_pAmbientLight->AttachAffectedNode(m_prizeModel->GetRoot());
     }
+    }
 
 #ifdef PIRATES_MODERN
     Package3APadLegendScope legend(NULL);
