@@ -597,7 +597,7 @@ void TradeScreen::Run()
 #endif
             showTip = hitSellAll && formatted;
         }
-#ifdef PIRATES_MODERN
+#if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
         // The tips sit at the mouse: not where the mouse rests while the pad is the device in use.
         if (UsePadPrompts()) {
             showTip = false;
