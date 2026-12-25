@@ -89,8 +89,8 @@ short g_clickRegionIds[CLICK_REGION_MAX];
 int g_cursorX = 0, g_cursorY = 0, g_clickX = 0, g_clickY = 0;
 int g_clickButton = 0, g_mouseButtons = 0, g_clickShift = 0, g_clickCtrl = 0;
 
-void Package3ARecord(const char* source, bool formatted, const char* text) {
-    s_events.push_back({source == NULL ? "" : source, formatted, text == NULL ? "" : text});
+void Package3ARecord(const char* source, bool formatted, bool utf8Formatted, const char* text) {
+    s_events.push_back({source == NULL ? "" : source, formatted, utf8Formatted, text == NULL ? "" : text});
 }
 
 void Package3AReset() {
