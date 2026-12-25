@@ -894,14 +894,18 @@ void TradeScreen::Draw()
         const char* format;
         if (good == GT_Gold) {
             if (m_mode == TM_Merchant) {
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
                 DrawSceneModelScaled(&g_goodIcons[GT_Gold], g_hudWidth * 4 / 13,
                                      g_hudHeight / 8 - g_hudHeight / 56 - 8, 55.0f);
+#endif
             }
             amount = m_stock[GT_Gold] - m_shownGold;
             format = "@NUM gold";
         } else {
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
             DrawSceneModelScaled(&g_goodIcons[good], g_hudWidth * 4 / 13,
                                  good * g_hudHeight / 14 - g_hudHeight / 56 + g_hudHeight / 8, 55.0f);
+#endif
             int top = good * g_hudHeight / 14 - g_hudHeight / 56 + g_hudHeight / 8;
             int iconLeft = g_hudWidth * 4 / 13;
             AddClickRegion(good + TR_IconFirst - GT_Food, iconLeft, top, iconLeft + 32, top + 32);
