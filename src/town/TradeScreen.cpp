@@ -21,6 +21,9 @@
 #ifdef PIRATES_MODERN
 #include "platform/Gamepad.h"
 #endif
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+#include "formatter_package_3a_test_support.h"
+#endif
 #include "render/FAnimation.h"
 #include "render/FrameRender.h"
 #include "render/HudDraw.h"
@@ -50,8 +53,12 @@ bool TryPackage3ASetTokens(const char* source, std::initializer_list<Utf8FormatA
                            LegacyFormat&& legacyFormat)
 {
     if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
-        return TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, arguments, g_strBuffer,
-                                           sizeof(g_strBuffer));
+        const bool formatted = TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, arguments,
+                                                            g_strBuffer, sizeof(g_strBuffer));
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+        Package3ARecord(source, formatted, formatted ? g_strBuffer : "");
+#endif
+        return formatted;
     }
     legacyFormat();
     return true;
@@ -61,8 +68,12 @@ template <typename LegacyFormat>
 bool TryPackage3ASetLiteral(const char* source, LegacyFormat&& legacyFormat)
 {
     if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
-        return TryFormatUtf8LiteralToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, g_strBuffer,
-                                            sizeof(g_strBuffer));
+        const bool formatted = TryFormatUtf8LiteralToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, g_strBuffer,
+                                                             sizeof(g_strBuffer));
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+        Package3ARecord(source, formatted, formatted ? g_strBuffer : "");
+#endif
+        return formatted;
     }
     legacyFormat();
     return true;
@@ -73,10 +84,13 @@ bool TryPackage3ASetName(const char* source, const NameRecord& record, LegacyFor
 {
     if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
         const auto name = Utf8FormatName::TryCreate(record);
-        return name.has_value() &&
-               TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source,
-                                           {*name},
-                                           g_strBuffer, sizeof(g_strBuffer));
+        const bool formatted = name.has_value() &&
+            TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, {*name},
+                                        g_strBuffer, sizeof(g_strBuffer));
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+        Package3ARecord(source, formatted, formatted ? g_strBuffer : "");
+#endif
+        return formatted;
     }
     legacyFormat();
     return true;
@@ -247,16 +261,29 @@ TradeScreen::TradeScreen(bool prizeOffered, int cityIndex, int mode, int* stock,
         g_topPirates[0].goldPlundered += stock[GT_Gold];
         stock[GT_Gold] = 0;
     }
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+    m_widgets = NULL;
+    m_listener = new TradeScreenListener(this);
+    m_prizeModel = NULL;
+    for (int i = 0; i < TRADE_BUTTON_COUNT; ++i) m_buttons[i] = NULL;
+    for (int i = 0; i < TRADE_FONT_COUNT; ++i) m_fonts[i] = NULL;
+#else
     FlushInput();
     Open();
     Run();
     memcpy(stock, m_stock, sizeof(m_stock));
     memcpy(prices, m_prices, sizeof(m_prices));
+#endif
 }
 
 TradeScreen::~TradeScreen()
 {
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+    delete m_listener;
+    m_listener = NULL;
+#else
     Close();
+#endif
 }
 
 void TradeScreen::Open()
@@ -406,6 +433,11 @@ void TradeScreen::LoadFonts()
 
 void TradeScreen::Run()
 {
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+    int lastCursorX = g_cursorX;
+    int lastCursorY = g_cursorY;
+    m_prizeModel = NULL;
+#else
     int lastCursorX = -1;
     int lastCursorY = -1;
     m_prizeModel = NULL;
@@ -435,9 +467,11 @@ void TradeScreen::Run()
         g_pSceneLight->AttachAffectedNode(m_prizeModel->GetRoot());
         g_pAmbientLight->AttachAffectedNode(m_prizeModel->GetRoot());
     }
-#ifdef PIRATES_MODERN
+#if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
     // The pad's legend (ui/PadLegend.h, D37): what the highlighted row takes.
     PadLegendScope legend(NULL);
+#endif
+
 #endif
     while (!m_done) {
         g_hudModelCount += 52;
@@ -455,6 +489,9 @@ void TradeScreen::Run()
             m_row = GT_Food;
         }
 #endif
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+        Draw();
+#else
         if (m_mode != TM_Merchant) {
             DrawPlunderScene();
         } else {
@@ -465,6 +502,7 @@ void TradeScreen::Run()
             m_merchantAnimation = LEADER_REQUEST_IDLE;
         }
         Draw();
+#endif
 
         // The row under the mouse, when it moved; an icon is its good's row.
         int cursorX = g_cursorX;
@@ -565,6 +603,9 @@ void TradeScreen::Run()
             showTip = false;
         }
 #endif
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+        if (showTip) Package3ARecord("TradeScreen tooltip", true, g_strBuffer);
+#else
         if (showTip) {
             spTip->SetText(g_strBuffer);
             int tipX = m_row == TR_Exit ? g_cursorX - 16 : g_cursorX + 16;
@@ -573,6 +614,7 @@ void TradeScreen::Run()
         } else {
             spTip->SetAppCulled(true);
         }
+#endif
 
         // A buy or sell button held down repeats.
 #ifdef PIRATES_MODERN
@@ -704,8 +746,10 @@ void TradeScreen::Run()
             break;
         }
     }
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
     spTip = NULL;
     RestoreWorldLights();
+#endif
     g_clickRegionCount = 0;
 }
 
