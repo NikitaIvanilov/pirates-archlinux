@@ -229,14 +229,12 @@ void ParseNameRecord(const String* line, NameRecord* name) {
 #endif  // !PIRATES_FORMATTER_PACKAGE_3A_TEST
 
 // Non-name UI/world queries are stub boundaries for the production save calls.
-bool DoesPathExist(const char* path) {
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-    return path != nullptr && std::ifstream(path, std::ios::binary).good();
-#else
-    return fileExists;
-#endif
-}
+// Package 3A links FileStream.cpp for its real loose-file localization readers,
+// which already provides these two filesystem functions.
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+bool DoesPathExist(const char* path) { return fileExists; }
 String GetUserGameDirectory() { return String(); }
+#endif
 int GetClosestCity(int, int, int, int, int) { return 0; }
 void ResetInputLogTime(double) {}
 void ShowTransientPopupMessage() {}
