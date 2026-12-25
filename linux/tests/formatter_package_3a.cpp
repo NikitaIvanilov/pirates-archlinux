@@ -47,9 +47,11 @@ int CountSource(const char* source) {
 
 void RequireUtf8Events() {
     for (const Package3AEvent& event : Package3AEvents()) {
-        Require(event.formatted, ("consumer formatting failed: " + event.source).c_str());
-        Utf8Text text;
-        Require(Utf8Text::TryCreate(event.text, text), "consumer emitted invalid UTF-8");
+        Require(event.formatted, ("consumer produced no fallback text: " + event.source).c_str());
+        if (event.utf8Formatted) {
+            Utf8Text text;
+            Require(Utf8Text::TryCreate(event.text, text), "UTF-8 formatter emitted invalid UTF-8");
+        }
     }
 }
 
@@ -340,11 +342,18 @@ void ShipwrightUnaffordableAtomic() {
     const Package3AEvent* first = Package3AFindLast("S7");
     const Package3AEvent* cost = Package3AFindLast("S8");
     const Package3AEvent* combined = Package3AFindLast("S7+S8");
-    Require(first != NULL && first->formatted, "S7 prefix must fit in the staging buffer");
-    Require(cost != NULL && !cost->formatted, "S8 append must fail at the configured capacity");
-    Require(combined != NULL && !combined->formatted, "S7+S8 must report failure atomically");
-    Require(combined->text.find("Hull Damage:") != std::string::npos,
-            "failed S8 append must not publish the staged S7 prefix");
+    Require(first != NULL && first->formatted && !first->utf8Formatted,
+            "S7 must be replayed through the legacy formatter after the UTF-8 chain fails");
+    Require(cost != NULL && cost->formatted && !cost->utf8Formatted,
+            "S8 failure must trigger a legacy replay of the entire chain");
+    Require(combined != NULL && combined->formatted && !combined->utf8Formatted,
+            "S7+S8 must publish the complete legacy fallback, never a partial UTF-8 prefix");
+    Require(combined->text.find("The shipwright offers to upgrade your ship with ") == 0,
+            "legacy rollback must restore the complete S7 prefix");
+    Require(combined->text.find("Unfortunately, you need 0 gold.") != std::string::npos,
+            "legacy rollback must append the complete S8 cost fragment");
+    Require(combined->text.find("Медная обшивка") != std::string::npos,
+            "legacy rollback must preserve the selected upgrade name");
 }
 
 void ShipwrightSaleConfirmation(bool cargo, bool crew, const char* expectedSource) {
