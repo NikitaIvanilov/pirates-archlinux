@@ -120,25 +120,36 @@ void Package3AInitializeFormatter() {
         g_textFormatter.m_variables.Add(variable);
     };
 
-    std::vector<std::string> goods = {
-        "Золото", "Еда", "Роскошь", "Товары", "Пряности", "Сахар", "Пушки"
+    const std::vector<std::string> goods = {
+        "Золото", "Провизия", "Предметы роскоши", "Товары", "Пряности", "Сахар", "Пушки"
     };
-    std::vector<std::string> traders = {"Купец", "Добыча", "Бортовой приз"};
-    std::vector<std::string> shipTypes;
-    for (int i = 0; i < SHIP_TYPE_COUNT; ++i) {
-        shipTypes.push_back("Корабль" + std::to_string(i));
+    const std::vector<std::string> traders = {"Торговец", "Добыча!", "За борт"};
+    const std::vector<std::string> shipTypes = {
+        "Боевое каноэ", "Шлюп", "Бригантина", "Прибрежная барка", "Флейт", "Торговое судно", "Фрегат",
+        "Быстрый галеон", "Торговый галеон", "Пинас", "Военный шлюп", "Бриг", "Барк", "Большой флейт",
+        "Большое торговое судно", "Большой фрегат", "Боевой галеон", "Королевский галеон", "Почтовый корабль",
+        "Королевский шлюп", "Военный бриг", "Океанская барка", "Вест-индский торговец", "Ост-индский торговец",
+        "Линейный корабль", "Флагманский галеон", "Галеон с сокровищами"
+    };
+    const std::vector<std::string> upgrades = {
+        "Медная обшивка", "Хлопковые паруса", "Тройные гамаки", "Железный набор корпуса", "Цепные ядра",
+        "Картечь", "Мелкозернистый порох", "Бронзовые пушки"
+    };
+    const std::vector<std::string> upgraded = {
+        "быстрее поворачивать", "ходить под парусами быстрее", "брать на борт больше команды",
+        "лучше выдерживать повреждения", "повреждать паруса противника", "наносить урон команде противника",
+        "стрелять на большее расстояние", "стрелять точнее"
+    };
+    if (shipTypes.size() != SHIP_TYPE_COUNT) {
+        throw std::runtime_error("Russian SHIPTYPE fixture count does not match the game enum");
     }
-    std::vector<std::string> upgrades = {
-        "Медная обшивка", "Хлопковые паруса", "Гамаки", "Железный набор",
-        "Цепной заряд", "Картечь", "Порох", "Бронзовые пушки"
-    };
 
     addVariable("NUM", TTK_NUMBER, {}, false);
     addVariable("ITEM", TTK_LIST, goods, true);
     addVariable("TRADER", TTK_LIST, traders, true);
     addVariable("SHIPTYPE", TTK_LIST, shipTypes, true);
     addVariable("UPGRADE", TTK_LIST, upgrades, true);
-    addVariable("UPGRADED", TTK_LIST, upgrades, true);
+    addVariable("UPGRADED", TTK_LIST, upgraded, true);
     addVariable("PCNAME", TTK_MALE, {}, false);
     addVariable("SHIPNAME", TTK_PERSON, {}, false);
     addVariable("GENERIC_TEST", TTK_GENERIC, {}, false);
