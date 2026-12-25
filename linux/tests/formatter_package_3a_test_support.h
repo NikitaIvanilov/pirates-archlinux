@@ -1,0 +1,20 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+struct Package3AEvent {
+    std::string source;
+    bool formatted;
+    std::string text;
+};
+
+void Package3ARecord(const char* source, bool formatted, const char* text);
+void Package3AReset();
+const std::vector<Package3AEvent>& Package3AEvents();
+bool Package3AHas(const char* source);
+const Package3AEvent* Package3AFindLast(const char* source);
+
+void Package3ASetInput(const std::vector<int>& keys);
+extern int g_package3ATestShipIndex;
+extern int g_package3ATestHitRegion;
