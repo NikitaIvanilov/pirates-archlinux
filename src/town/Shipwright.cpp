@@ -465,7 +465,6 @@ void Shipwright::Run()
 #ifdef PIRATES_MODERN
     // Keep scene and pad scopes alive for the full Run() call, as in the original runtime path.
     Package3ASceneAspectCapScope sceneCap;
-    Package3APadLegendScope legend(NULL);
 #endif
     int lastCursorX = FormatterPackage3A::Headless ? g_cursorX : -1;
     int lastCursorY = FormatterPackage3A::Headless ? g_cursorY : -1;
@@ -494,6 +493,7 @@ if constexpr (!FormatterPackage3A::Headless) {
         }
     }
 }
+    Package3APadLegendScope legend(NULL);
 #endif
 
     for (;;) {
