@@ -24,6 +24,7 @@
 #include "render/SceneModel.h"
 #include "render/Widescreen.h"
 #include "town/TradeScreen.h"
+#include "utf8_name_lifecycle_support.h"
 #include "ui/FFont.h"
 #include "ui/MessageBox.h"
 
@@ -211,9 +212,9 @@ NiTexture* LoadInterfaceTexture(const char*, int, int, int* width, int* height) 
     if (height != NULL) *height = 0;
     return NULL;
 }
-void DrawHudModel(SceneModel*, int, int, float, float) {}
+SceneModel* DrawHudModel(SceneModel*, int, int, float, float) { return NULL; }
 void DrawGoldPile(int, int, int, int) {}
-void DrawContinueButton(int, int, int, int) {}
+void DrawContinueButton(int, bool, int, int) {}
 void RenderFrame(bool, float, const NiPoint3*) {}
 void QueuePlayOrResume2D(Sound2D**, int, int, int, int, float, int) {}
 void QueueStopSound2D(Sound2D**, int, float) {}
