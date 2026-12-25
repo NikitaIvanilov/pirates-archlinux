@@ -448,9 +448,6 @@ void TradeScreen::LoadFonts()
 
 void TradeScreen::Run()
 {
-#ifdef PIRATES_MODERN
-    Package3APadLegendScope legend(NULL);
-#endif
     int lastCursorX = FormatterPackage3A::Headless ? g_cursorX - 1 : -1;
     int lastCursorY = FormatterPackage3A::Headless ? g_cursorY : -1;
     FxTextPtr spTip = NULL;
@@ -483,8 +480,9 @@ void TradeScreen::Run()
         g_pAmbientLight->AttachAffectedNode(m_prizeModel->GetRoot());
     }
 
-
-}
+#ifdef PIRATES_MODERN
+    Package3APadLegendScope legend(NULL);
+#endif
     while (!m_done) {
         g_hudModelCount += 52;
         if (g_bQuitting) {
