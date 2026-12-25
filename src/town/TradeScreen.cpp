@@ -269,29 +269,29 @@ TradeScreen::TradeScreen(bool prizeOffered, int cityIndex, int mode, int* stock,
         g_topPirates[0].goldPlundered += stock[GT_Gold];
         stock[GT_Gold] = 0;
     }
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (FormatterPackage3A::Headless) {
     m_widgets = NULL;
     m_listener = new TradeScreenListener(this);
     m_prizeModel = NULL;
     for (int i = 0; i < TRADE_BUTTON_COUNT; ++i) m_buttons[i] = NULL;
     for (int i = 0; i < TRADE_FONT_COUNT; ++i) m_fonts[i] = NULL;
-#else
+} else {
     FlushInput();
     Open();
     Run();
     memcpy(stock, m_stock, sizeof(m_stock));
     memcpy(prices, m_prices, sizeof(m_prices));
-#endif
+}
 }
 
 TradeScreen::~TradeScreen()
 {
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (FormatterPackage3A::Headless) {
     delete m_listener;
     m_listener = NULL;
-#else
+} else {
     Close();
-#endif
+}
 }
 
 void TradeScreen::Open()
@@ -441,11 +441,11 @@ void TradeScreen::LoadFonts()
 
 void TradeScreen::Run()
 {
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (FormatterPackage3A::Headless) {
     int lastCursorX = g_cursorX - 1;
     int lastCursorY = g_cursorY;
     m_prizeModel = NULL;
-#else
+} else {
     int lastCursorX = -1;
     int lastCursorY = -1;
     m_prizeModel = NULL;
@@ -475,12 +475,14 @@ void TradeScreen::Run()
         g_pSceneLight->AttachAffectedNode(m_prizeModel->GetRoot());
         g_pAmbientLight->AttachAffectedNode(m_prizeModel->GetRoot());
     }
-#if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
+#ifdef PIRATES_MODERN
+if constexpr (!FormatterPackage3A::Headless) {
     // The pad's legend (ui/PadLegend.h, D37): what the highlighted row takes.
     PadLegendScope legend(NULL);
+}
 #endif
 
-#endif
+}
     while (!m_done) {
         g_hudModelCount += 52;
         if (g_bQuitting) {
@@ -497,9 +499,9 @@ void TradeScreen::Run()
             m_row = GT_Food;
         }
 #endif
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (FormatterPackage3A::Headless) {
         Draw();
-#else
+} else {
         if (m_mode != TM_Merchant) {
             DrawPlunderScene();
         } else {
@@ -510,7 +512,7 @@ void TradeScreen::Run()
             m_merchantAnimation = LEADER_REQUEST_IDLE;
         }
         Draw();
-#endif
+}
 
         // The row under the mouse, when it moved; an icon is its good's row.
         int cursorX = g_cursorX;
@@ -605,15 +607,17 @@ void TradeScreen::Run()
 #endif
             showTip = hitSellAll && formatted;
         }
-#if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
+#ifdef PIRATES_MODERN
+if constexpr (!FormatterPackage3A::Headless) {
         // The tips sit at the mouse: not where the mouse rests while the pad is the device in use.
         if (UsePadPrompts()) {
             showTip = false;
         }
+}
 #endif
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (FormatterPackage3A::Headless) {
         if (showTip) FormatterPackage3A::Record("TradeScreen tooltip", true, false, g_strBuffer);
-#else
+} else {
         if (showTip) {
             spTip->SetText(g_strBuffer);
             int tipX = m_row == TR_Exit ? g_cursorX - 16 : g_cursorX + 16;
@@ -622,7 +626,7 @@ void TradeScreen::Run()
         } else {
             spTip->SetAppCulled(true);
         }
-#endif
+}
 
         // A buy or sell button held down repeats.
 #ifdef PIRATES_MODERN
@@ -654,7 +658,7 @@ void TradeScreen::Run()
 
 #ifdef PIRATES_MODERN
         bool canAll = m_mode == TM_Merchant ? sellAllValue > 0 : CanTakeAll();
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
         {
             bool merchant = m_mode == TM_Merchant;
             const char* back = merchant ? "<B> Back" : "<B> Done";
@@ -669,7 +673,7 @@ void TradeScreen::Run()
             }
             legend.Set(text);
         }
-#endif
+}
 #endif
         RenderFrame(false, 0.0f, NULL);
         int key = GetInput("Menu");
@@ -756,10 +760,10 @@ void TradeScreen::Run()
             break;
         }
     }
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
     spTip = NULL;
     RestoreWorldLights();
-#endif
+}
     g_clickRegionCount = 0;
 }
 
@@ -904,18 +908,18 @@ void TradeScreen::Draw()
         const char* format;
         if (good == GT_Gold) {
             if (m_mode == TM_Merchant) {
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
                 DrawSceneModelScaled(&g_goodIcons[GT_Gold], g_hudWidth * 4 / 13,
                                      g_hudHeight / 8 - g_hudHeight / 56 - 8, 55.0f);
-#endif
+}
             }
             amount = m_stock[GT_Gold] - m_shownGold;
             format = "@NUM gold";
         } else {
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
             DrawSceneModelScaled(&g_goodIcons[good], g_hudWidth * 4 / 13,
                                  good * g_hudHeight / 14 - g_hudHeight / 56 + g_hudHeight / 8, 55.0f);
-#endif
+}
             int top = good * g_hudHeight / 14 - g_hudHeight / 56 + g_hudHeight / 8;
             int iconLeft = g_hudWidth * 4 / 13;
             AddClickRegion(good + TR_IconFirst - GT_Food, iconLeft, top, iconLeft + 32, top + 32);
@@ -1082,10 +1086,10 @@ void TradeScreen::Draw()
             QueuePlaySound2D(S2D_Generic_CoinsEnd, -1, -1, -1, NULL, -1.0f, -1);
             m_bCoinsDone = true;
         }
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
         DrawGoldPile(m_shownGold, m_stock[GT_Gold], g_hudWidth * 4 / 13 + 8,
                      g_hudHeight / 8 - g_hudHeight / 56 + 8);
-#endif
+}
         int step = m_stock[GT_Gold] - m_shownGold;
 #ifdef PIRATES_MODERN
         // s_tradeCoinsPerFrame a TRADE_FRAME_MS frame, over this frame's share of one (a step a drawn frame counted
@@ -1120,7 +1124,7 @@ void TradeScreen::Draw()
         }
     }
 
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
     // The prize: what she needs, keep or sink, her model, damage and upgrades.
     int prize = m_prizeShip;
     if (prize != TRADE_NO_PRIZE && m_prizeOffered) {
@@ -1201,16 +1205,16 @@ void TradeScreen::Draw()
             DrawHudPanel(g_hudWidth / 8 - width / 2 + 4, upgradesTop + 3, width, 6, 2);
             for (int upgrade = 0; upgrade < s_tradeUpgradeCount; ++upgrade) {
                 if ((1 << upgrade) & g_ships[m_prizeShip].upgrades) {
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
                     DrawHudModel(&g_upgradeIconModels[upgrade], g_hudWidth / 8 - lastUpgrade * 16 / 2 + x + 4,
                               upgradesTop + 12, 50.0f, 0.0f);
-#endif
+}
                     x += 16;
                 }
             }
         }
     }
-#endif  // !PIRATES_FORMATTER_PACKAGE_3A_TEST
+}
     if (g_player.nShips == FLEET_SIZE && !m_prizeOffered) {
         g_textFormatter.SetText("Your fleet is full.");
         g_hudTextSize = 100;
