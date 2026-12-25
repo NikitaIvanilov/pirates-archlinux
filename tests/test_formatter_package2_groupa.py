@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import re
 import unittest
 from collections import Counter
@@ -22,10 +23,13 @@ EXCLUDED_CALLS = {
 }
 
 
-def _scan_calls(source: str) -> list[dict[str, object]]:
-    """Find formatter calls and split arguments without being fooled by C++ nesting."""
+def _scan_calls(
+    source: str,
+    call_pattern: str = r"g_textFormatter\.(SetText|AppendText)\s*\(",
+) -> list[dict[str, object]]:
+    """Find C++ calls and split arguments without being fooled by nesting."""
     calls: list[dict[str, object]] = []
-    pattern = re.compile(r"g_textFormatter\.(SetText|AppendText)\s*\(")
+    pattern = re.compile(call_pattern)
     position = 0
 
     while match := pattern.search(source, position):
@@ -118,6 +122,75 @@ def _format_tokens(format_expression: str) -> list[str]:
     return re.findall(r"@([A-Z][A-Z0-9_]*)", joined)
 
 
+def _cpp_string_value(expression: str) -> str:
+    pieces = re.findall(r'"((?:\\.|[^"\\])*)"', expression)
+    if not pieces:
+        raise AssertionError(f"Expected C++ string literal expression: {expression!r}")
+    return "".join(ast.literal_eval('"' + piece + '"') for piece in pieces)
+
+
+def _normalize_argument(expression: str) -> str:
+    typed = re.fullmatch(
+        r"Utf8FormatArgument::(?:Number|ListIndex|Character)\\((.*)\\)",
+        expression.strip(),
+        re.DOTALL,
+    )
+    if typed:
+        expression = typed.group(1).strip()
+        cast = re.fullmatch(r"static_cast\\s*<[^>]+>\\s*\\((.*)\\)", expression, re.DOTALL)
+        if cast:
+            expression = cast.group(1).strip()
+    return re.sub(r"\\s+", "", expression)
+
+
+def _modern_format_signatures(source: str, path: str) -> Counter:
+    modern_source = _without_helper_namespace(source)
+    calls = _scan_calls(modern_source, r"\\b(TryGroupAUtf8\\w+)\\s*\\(")
+    signatures = Counter()
+
+    for call in calls:
+        method = call["method"]
+        arguments = call["arguments"]
+        format_text = _cpp_string_value(arguments[0])
+
+        if method in ("TryGroupAUtf8SetTokensToBuffer", "TryGroupAUtf8AppendTokensToBuffer"):
+            format_arguments = arguments[3:]
+        elif method == "TryGroupAUtf8SetNameTokensToBuffer":
+            format_arguments = [arguments[1], *arguments[4:]]
+        elif method in ("TryGroupAUtf8SetLiteralToBuffer", "TryGroupAUtf8AppendLiteralToBuffer"):
+            format_arguments = []
+        else:
+            format_arguments = arguments[1:]
+
+        # Map's old strcat calls for these two raw fragments are now UTF-8 appends.
+        if path == "src/ui/MapScreen.cpp" and format_text in (" ", "\\n"):
+            continue
+
+        signatures[(format_text, tuple(_normalize_argument(arg) for arg in format_arguments))] += 1
+
+    return signatures
+
+
+def _legacy_format_signatures(source: str, path: str) -> Counter:
+    signatures = Counter()
+    for call in _scan_calls(source):
+        format_text = _cpp_string_value(call["arguments"][0])
+        if path == "src/ui/CareerScreen.cpp" and format_text == "Marquis Montalban":
+            continue
+        if path == "src/ui/FleetStatusScreen.cpp" and format_text == "@SHIPTYPE '":
+            continue
+        arguments = tuple(_normalize_argument(arg) for arg in call["arguments"][1:])
+        signatures[(format_text, arguments)] += 1
+    return signatures
+
+
+def _trim_utf8_price_title(value: str) -> str:
+    # Mirrors the C++ helper: remove complete U+2026 sequences and ASCII dots only.
+    while value.endswith("…") or value.endswith("."):
+        value = value[:-1]
+    return value
+
+
 def _read_token_types() -> dict[str, str]:
     # The Russian catalogue is a legacy-codepage file; token names and Type
     # declarations are ASCII, so Latin-1 is lossless for this structural read.
@@ -195,6 +268,29 @@ class FormatterPackage2GroupATest(unittest.TestCase):
 
         self.assertEqual(total, 120)
         self.assertEqual(total - 2, 118)
+
+    def test_modern_format_strings_and_argument_order_match_legacy_fallbacks(self) -> None:
+        total = 0
+        for path, source in self.sources.items():
+            modern = _modern_format_signatures(source, path)
+            legacy = _legacy_format_signatures(source, path)
+            self.assertEqual(modern, legacy, path)
+            total += sum(modern.values())
+
+        self.assertEqual(total, 118)
+
+    def test_utf8_price_title_trimming_never_removes_a_continuation_byte(self) -> None:
+        map_source = self.sources["src/ui/MapScreen.cpp"]
+        self.assertIn(r'constexpr char kUtf8Ellipsis[] = "\\xE2\\x80\\xA6";', map_source)
+        self.assertIn("TrimUtf8PriceTitle(g_strBuffer);", map_source)
+        self.assertIn(r'title.TrimEnd(".\\x85");', map_source)
+
+        self.assertEqual(_trim_utf8_price_title("Цены..."), "Цены")
+        self.assertEqual(_trim_utf8_price_title("Цены…"), "Цены")
+        # UTF-8 for Cyrillic х ends in byte 0x85; it must remain intact.
+        self.assertEqual(_trim_utf8_price_title("Порт Х"), "Порт Х")
+        self.assertEqual(_trim_utf8_price_title("Торговый флот х"), "Торговый флот х")
+        self.assertEqual(_trim_utf8_price_title("Цены…."), "Цены")
 
     def test_every_source_token_uses_its_catalogue_argument_kind(self) -> None:
         expected = Counter()
