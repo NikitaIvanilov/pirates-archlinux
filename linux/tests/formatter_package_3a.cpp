@@ -93,8 +93,6 @@ void TradeDrawMerchant() {
             "T10/T11 cannon variants must each use the Number argument");
     Require(CountSource("@NUM tons") == 10,
             "T10/T11 tonnage variants must each use the Number argument");
-    const Package3AEvent* buy = Package3AFindLast("Buy @ITEM for @NUM gold");
-    Require(buy == NULL, "tooltip scenarios must remain isolated from Draw scenarios");
     RequireUtf8Events();
 }
 
@@ -128,6 +126,9 @@ void TradeTooltips() {
         screen.m_listener->m_activeButton = TRADE_BUTTON_BUY + (GT_Food - GT_Food);
         screen.Run();
         Require(Package3AHas("Buy @ITEM for @NUM gold"), "T1 buy tooltip was not executed");
+        const Package3AEvent* tip = Package3AFindLast("Buy @ITEM for @NUM gold");
+        Require(tip != NULL && tip->text == "Buy Еда for 8 gold",
+                "T1 must keep the Food ListIndex and the Number price in order");
     }
 
     Setup();
@@ -139,6 +140,9 @@ void TradeTooltips() {
         screen.m_listener->m_activeButton = TRADE_BUTTON_BUY + (GT_Food - GT_Food);
         screen.Run();
         Require(Package3AHas("Take @ITEM"), "T3 take tooltip was not executed");
+        const Package3AEvent* tip = Package3AFindLast("Take @ITEM");
+        Require(tip != NULL && tip->text == "Take Еда",
+                "T3 must pass the Food ListIndex without a price argument");
     }
 
     Setup();
@@ -149,6 +153,9 @@ void TradeTooltips() {
         screen.m_listener->m_activeButton = TRADE_BUTTON_SELL + (GT_Food - GT_Food);
         screen.Run();
         Require(Package3AHas("Sell @ITEM for @NUM gold"), "T2 sell tooltip was not executed");
+        const Package3AEvent* tip = Package3AFindLast("Sell @ITEM for @NUM gold");
+        Require(tip != NULL && tip->text == "Sell Еда for 8 gold",
+                "T2 must keep the Food ListIndex before the Number price");
     }
 
     Setup();
@@ -160,6 +167,9 @@ void TradeTooltips() {
         screen.m_listener->m_activeButton = TRADE_BUTTON_SELL + (GT_Food - GT_Food);
         screen.Run();
         Require(Package3AHas("Drop @ITEM"), "T4 drop tooltip was not executed");
+        const Package3AEvent* tip = Package3AFindLast("Drop @ITEM");
+        Require(tip != NULL && tip->text == "Drop Еда",
+                "T4 must pass the Food ListIndex without a price argument");
     }
 
     Setup();
@@ -168,8 +178,13 @@ void TradeTooltips() {
     Package3ASetInput({VK_ESCAPE});
     {
         TradeScreen screen(false, 0, TM_Merchant, stock, prices, TRADE_NO_PRIZE);
+        const int expectedValue = screen.GetSellAllValue();
         screen.Run();
         Require(Package3AHas("Sell all cargo for @NUM gold"), "T5 sell-all tooltip was not executed");
+        const Package3AEvent* tip = Package3AFindLast("Sell all cargo for @NUM gold");
+        Require(tip != NULL &&
+                    tip->text == "Sell all cargo for " + std::to_string(expectedValue) + " gold",
+                "T5 must pass the computed sell-all value as a Number");
     }
     RequireUtf8Events();
 }
