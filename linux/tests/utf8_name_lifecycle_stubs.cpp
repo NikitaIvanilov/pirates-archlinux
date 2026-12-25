@@ -2,6 +2,7 @@
 
 #ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
 #include <fstream>
+#include "formatter_package_3a_test_support.h"
 #endif
 
 using namespace LifecycleTest;
