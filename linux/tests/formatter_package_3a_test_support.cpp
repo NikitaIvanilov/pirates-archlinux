@@ -13,6 +13,7 @@
 
 #include "audio/GameAudio.h"
 #include "core/AssetIndex.h"
+#include "core/Remarks.h"
 #include "core/StringTable.h"
 #include "core/TextFormat.h"
 #include "core/Utf8.h"
@@ -255,3 +256,42 @@ void RenderFrame(bool, float, const NiPoint3*) {}
 void QueuePlayOrResume2D(Sound2D**, int, int, int, int, float, int) {}
 void QueueStopSound2D(Sound2D**, int, float) {}
 void PlayMenuSound(int) {}
+
+
+// The catalogue fixture reads loose files from the checked-out localization tree.
+// Archive-backed asset reads and diagnostic output are outside this headless target.
+int g_tempFileCount = 0;
+
+const char* RegisterRemarkGroup(const char* name) {
+    return name;
+}
+
+bool OutputRemarksVF(const char*, int, const char*, va_list) {
+    return false;
+}
+
+bool OutputIniParserRemarksF(int, const char*, ...) {
+    return false;
+}
+
+// Localization fixtures use loose filesystem paths, never FPK entries. Keep the
+// archive-only methods linkable without pulling the complete asset-index subsystem
+// and its renderer, threading, and archive dependencies into this focused test.
+DWORD FpkArchive::ReadEntry(DWORD, AssetEntry*, void*) {
+    return 0;
+}
+
+unsigned int AssetEntry::Seek(LONG distance, DWORD method) {
+    LONG origin = 0;
+    if (method == FILE_CURRENT) {
+        origin = static_cast<LONG>(position);
+    } else if (method == FILE_END) {
+        origin = static_cast<LONG>(size);
+    }
+    const LONG requested = origin + distance;
+    const LONG clamped = requested < 0
+        ? 0
+        : requested > static_cast<LONG>(size) ? static_cast<LONG>(size) : requested;
+    position = static_cast<unsigned int>(clamped);
+    return position;
+}
