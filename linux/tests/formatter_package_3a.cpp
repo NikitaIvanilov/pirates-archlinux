@@ -169,7 +169,7 @@ void TradeTooltips() {
     RequireUtf8Events();
 }
 
-void PrepareShipwright(int gold, short upgrades) {
+void PrepareShipwright(int gold, short upgrades, int food = 0) {
     Package3AResetGameState();
     Package3ASetPlayerNames();
     g_player.nShips = 2;
@@ -185,14 +185,14 @@ void PrepareShipwright(int gold, short upgrades) {
     g_ships[0].nameIndex = 0;
     g_player.stock[GT_Gold] = gold;
     g_player.crew = 20;
-    g_player.stock[GT_Food] = 0;
+    g_player.stock[GT_Food] = food;
     g_cityStats[0].nation = NAT_English;
     g_cityStats[0].type = CT_EnglishCity;
     g_package3ATestShipIndex = 0;
 }
 
-void ShipwrightRun(int upgrade, int gold, short ownedUpgrades) {
-    PrepareShipwright(gold, ownedUpgrades);
+void ShipwrightRun(int upgrade, int gold, short ownedUpgrades, int food = 0) {
+    PrepareShipwright(gold, ownedUpgrades, food);
     Package3ASetInput({VK_ESCAPE});
     Shipwright screen(upgrade, 0);
     screen.m_listener->m_activeButton = SHIPWRIGHT_BUTTON_SHIP;
@@ -201,7 +201,7 @@ void ShipwrightRun(int upgrade, int gold, short ownedUpgrades) {
 
 void ShipwrightStandard() {
     Setup();
-    ShipwrightRun(0, 100000, (short)(1 << 2));
+    ShipwrightRun(0, 100000, (short)(1 << 2), 250);
     Require(Package3AHas("@SHIPTYPE (@NUM tons)"), "S1 ship type/tonnage was not formatted");
     Require(Package3AHas("'@SHIPNAME'"), "S2 ship name was not formatted");
     Require(Package3AHas("You will need to dispose of @NUM tons of cargo if you sell this ship.\n"),
@@ -216,7 +216,7 @@ void ShipwrightStandard() {
     Require(Package3AHas("Sell\n@NUM gold"), "S13 sale button was not formatted");
     Require(Package3AHas("Upgrade: @UPGRADE\n@NUM gold"), "S14 upgrade button was not formatted");
     Require(Package3AHas("Ship #@NUM"), "S15 ship-number text was not formatted");
-    const Package3AEvent* name = Package3AFindLast("@SHIPNAME");
+    const Package3AEvent* name = Package3AFindLast("'@SHIPNAME'");
     Require(name != NULL && name->text.find("Альбатрос") != std::string::npos,
             "S2 must decode the CP1251 ship name");
     RequireUtf8Events();
@@ -228,6 +228,20 @@ void ShipwrightOwnedUpgrade() {
     Require(Package3AHas("The shipwright can upgrade your ships with @UPGRADE (@UPGRADED)."),
             "S6 owned-upgrade text was not formatted");
     Require(!Package3AHas("S7"), "owned upgrade must not take the offered-upgrade path");
+    RequireUtf8Events();
+}
+
+void ShipwrightUnaffordableCost() {
+    Setup();
+    ShipwrightRun(0, 0, 0);
+    const Package3AEvent* first = Package3AFindLast("S7");
+    const Package3AEvent* cost = Package3AFindLast("S8");
+    const Package3AEvent* combined = Package3AFindLast("S7+S8");
+    Require(first != NULL && first->formatted, "S7 offer prefix must format");
+    Require(cost != NULL && cost->formatted, "S8 cost fragment must append for an unaffordable upgrade");
+    Require(combined != NULL && combined->formatted, "S7+S8 message must publish after both fragments succeed");
+    Require(combined->text.find("Unfortunately, you need 0 gold.") != std::string::npos,
+            "S8 cost fragment is missing or out of order");
     RequireUtf8Events();
 }
 
@@ -341,6 +355,7 @@ int main(int argc, char** argv) {
         else if (name == "trade_tooltips") TradeTooltips();
         else if (name == "shipwright_standard") ShipwrightStandard();
         else if (name == "shipwright_owned_upgrade") ShipwrightOwnedUpgrade();
+        else if (name == "shipwright_unaffordable_cost") ShipwrightUnaffordableCost();
         else if (name == "shipwright_unaffordable_atomic") ShipwrightUnaffordableAtomic();
         else if (name == "shipwright_sale_both") ShipwrightSaleConfirmation(
             true, true,
