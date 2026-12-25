@@ -203,8 +203,9 @@ void ShipwrightStandard() {
     Setup();
     ShipwrightRun(0, 100000, (short)(1 << 2));
     Require(Package3AHas("@SHIPTYPE (@NUM tons)"), "S1 ship type/tonnage was not formatted");
-    Require(Package3AHas("@SHIPNAME"), "S2 ship name was not formatted");
-    Require(Package3AHas("cargo must be disposed"), "S3 cargo-disposal text was not formatted");
+    Require(Package3AHas("'@SHIPNAME'"), "S2 ship name was not formatted");
+    Require(Package3AHas("You will need to dispose of @NUM tons of cargo if you sell this ship.\n"),
+            "S3 cargo-disposal text was not formatted");
     Require(Package3AHas("Sail Damage: @NUM%"), "S4 sail damage was not formatted");
     Require(Package3AHas("Hull Damage: @NUM%"), "S5 hull damage was not formatted");
     Require(Package3AHas("S7"), "S7 offered upgrade was not formatted");
@@ -214,7 +215,7 @@ void ShipwrightStandard() {
     Require(Package3AHas("Repair\n@NUM gold"), "S12 repair button was not formatted");
     Require(Package3AHas("Sell\n@NUM gold"), "S13 sale button was not formatted");
     Require(Package3AHas("Upgrade: @UPGRADE\n@NUM gold"), "S14 upgrade button was not formatted");
-    Require(Package3AHas("Ship @NUM"), "S15 ship-number text was not formatted");
+    Require(Package3AHas("Ship #@NUM"), "S15 ship-number text was not formatted");
     const Package3AEvent* name = Package3AFindLast("@SHIPNAME");
     Require(name != NULL && name->text.find("Альбатрос") != std::string::npos,
             "S2 must decode the CP1251 ship name");
@@ -224,7 +225,8 @@ void ShipwrightStandard() {
 void ShipwrightOwnedUpgrade() {
     Setup();
     ShipwrightRun(0, 100000, (short)(1 << 0));
-    Require(Package3AHas("S6"), "S6 owned-upgrade text was not formatted");
+    Require(Package3AHas("The shipwright can upgrade your ships with @UPGRADE (@UPGRADED)."),
+            "S6 owned-upgrade text was not formatted");
     Require(!Package3AHas("S7"), "owned upgrade must not take the offered-upgrade path");
     RequireUtf8Events();
 }
@@ -232,7 +234,8 @@ void ShipwrightOwnedUpgrade() {
 void ShipwrightUnaffordableAtomic() {
     Setup();
     PrepareShipwright(0, 0);
-    const std::string longName(1005, 'Я');
+    std::string longName;
+    for (int i = 0; i < 1010; ++i) longName += "Я";
     // Keep both token values valid UTF-8 and make S7 fit, but force S8's append over 4095 bytes.
     auto setLongList = [&](const char* name) {
         TextVariable* variable = NULL;
@@ -242,8 +245,11 @@ void ShipwrightUnaffordableAtomic() {
                 break;
             }
         }
-        Require(variable != NULL && variable->values != NULL, "upgrade fixture variable missing");
-        for (int i = 0; i < 8; ++i) variable->values->SetAt(i, String(longName.c_str()));
+        Require(variable != NULL && variable->values != NULL && variable->values->GetSize() >= 1,
+                "upgrade fixture variable missing");
+        for (unsigned int i = 0; i < variable->values->GetSize(); ++i) {
+            variable->values->SetAt(i, String(longName.c_str()));
+        }
         variable->valuesAreUtf8 = true;
     };
     setLongList("UPGRADE");
@@ -336,9 +342,18 @@ int main(int argc, char** argv) {
         else if (name == "shipwright_standard") ShipwrightStandard();
         else if (name == "shipwright_owned_upgrade") ShipwrightOwnedUpgrade();
         else if (name == "shipwright_unaffordable_atomic") ShipwrightUnaffordableAtomic();
-        else if (name == "shipwright_sale_both") ShipwrightSaleConfirmation(true, true, "S16");
-        else if (name == "shipwright_sale_cargo_only") ShipwrightSaleConfirmation(true, false, "S17");
-        else if (name == "shipwright_sale_crew_only") ShipwrightSaleConfirmation(false, true, "S18");
+        else if (name == "shipwright_sale_both") ShipwrightSaleConfirmation(
+            true, true,
+            "Are you sure you want to sell this ship and dump @NUM tons of cargo and lose @NUM crew?\n "
+            "'Yes, I'm sure.'\n 'On second thought, no.'\n");
+        else if (name == "shipwright_sale_cargo_only") ShipwrightSaleConfirmation(
+            true, false,
+            "Are you sure you want to sell this ship and dump @NUM tons of cargo?\n "
+            "'Yes, I'm sure.'\n 'On second thought, no.'\n");
+        else if (name == "shipwright_sale_crew_only") ShipwrightSaleConfirmation(
+            false, true,
+            "Are you sure you want to sell this ship and lose @NUM crew?\n 'Yes, I'm sure.'\n "
+            "'On second thought, no.'\n");
         else if (name == "name_metadata") NameMetadata();
         else if (name == "utf8_wrap_truncate") Utf8WrapTruncate();
         else if (name == "legacy_behavior") LegacyPath();
