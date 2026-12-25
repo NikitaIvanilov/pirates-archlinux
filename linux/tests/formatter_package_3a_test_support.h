@@ -18,3 +18,8 @@ const Package3AEvent* Package3AFindLast(const char* source);
 void Package3ASetInput(const std::vector<int>& keys);
 extern int g_package3ATestShipIndex;
 extern int g_package3ATestHitRegion;
+
+void Package3AInitializeFormatter();
+void Package3ASetPlayerNames();
+void Package3AResetGameState();
+void Package3AAddNameMetadataTranslation(int gender, int plural, const char* translated);
