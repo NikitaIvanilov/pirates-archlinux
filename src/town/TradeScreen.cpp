@@ -1188,8 +1188,10 @@ void TradeScreen::Draw()
             DrawHudPanel(g_hudWidth / 8 - width / 2 + 4, upgradesTop + 3, width, 6, 2);
             for (int upgrade = 0; upgrade < s_tradeUpgradeCount; ++upgrade) {
                 if ((1 << upgrade) & g_ships[m_prizeShip].upgrades) {
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
                     DrawHudModel(&g_upgradeIconModels[upgrade], g_hudWidth / 8 - lastUpgrade * 16 / 2 + x + 4,
                               upgradesTop + 12, 50.0f, 0.0f);
+#endif
                     x += 16;
                 }
             }
