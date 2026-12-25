@@ -53,17 +53,29 @@
 
 #ifdef PIRATES_MODERN
 namespace {
+void RecordPackage3A(const char* source, bool formatted, bool utf8Formatted, const char* text) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+    Package3ARecord(source, formatted, utf8Formatted, text);
+#else
+    (void)source;
+    (void)formatted;
+    (void)utf8Formatted;
+    (void)text;
+#endif
+}
+
 template <typename LegacyFormat>
 bool TryPackage3ASetTokens(const char* source, std::initializer_list<Utf8FormatArgument> arguments,
                            LegacyFormat&& legacyFormat)
 {
     if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
-        const bool formatted = TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, arguments,
-                                                            g_strBuffer, sizeof(g_strBuffer));
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-        Package3ARecord(source, formatted, formatted ? g_strBuffer : "");
-#endif
-        return formatted;
+        const bool utf8Formatted = TryFormatUtf8TokensToBuffer(
+            g_textFormatter, LANGUAGE_RUSSIAN, source, arguments, g_strBuffer, sizeof(g_strBuffer));
+        if (!utf8Formatted) {
+            legacyFormat();
+        }
+        RecordPackage3A(source, true, utf8Formatted, g_strBuffer);
+        return true;
     }
     legacyFormat();
     return true;
@@ -74,13 +86,14 @@ bool TryPackage3ASetName(const char* source, const NameRecord& record, LegacyFor
 {
     if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
         const auto name = Utf8FormatName::TryCreate(record);
-        const bool formatted = name.has_value() &&
+        const bool utf8Formatted = name.has_value() &&
             TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, {*name},
                                         g_strBuffer, sizeof(g_strBuffer));
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-        Package3ARecord(source, formatted, formatted ? g_strBuffer : "");
-#endif
-        return formatted;
+        if (!utf8Formatted) {
+            legacyFormat();
+        }
+        RecordPackage3A(source, true, utf8Formatted, g_strBuffer);
+        return true;
     }
     legacyFormat();
     return true;
@@ -623,30 +636,34 @@ void Shipwright::Run()
 #ifdef PIRATES_MODERN
                 if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
                     char stagedText[sizeof(g_strBuffer)];
-                    upgradeDescriptionFormatted = TryFormatUtf8TokensToBuffer(
+                    bool utf8Formatted = TryFormatUtf8TokensToBuffer(
                         g_textFormatter, LANGUAGE_RUSSIAN,
                         "The shipwright offers to upgrade your ship with @UPGRADE (@UPGRADED). ",
                         {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(m_upgrade)),
                          Utf8FormatArgument::ListIndex(static_cast<std::size_t>(m_upgrade))},
                         stagedText, sizeof(stagedText));
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-                    Package3ARecord("S7", upgradeDescriptionFormatted, upgradeDescriptionFormatted ? stagedText : "");
-#endif
-                    if (upgradeDescriptionFormatted && !canUpgrade) {
-                        const bool costFormatted = TryAppendUtf8TokensToBuffer(
+                    if (utf8Formatted && !canUpgrade) {
+                        utf8Formatted = TryAppendUtf8TokensToBuffer(
                             g_textFormatter, LANGUAGE_RUSSIAN, "Unfortunately, you need @NUM gold.",
                             {Utf8FormatArgument::Number(upgradeCost)}, stagedText, sizeof(stagedText));
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-                        Package3ARecord("S8", costFormatted, costFormatted ? stagedText : "");
-#endif
-                        upgradeDescriptionFormatted = costFormatted;
                     }
-                    if (upgradeDescriptionFormatted) {
+                    if (utf8Formatted) {
                         memcpy(g_strBuffer, stagedText, strlen(stagedText) + 1);
+                    } else {
+                        // The whole chain is replayed through the legacy formatter; never publish a partial S7.
+                        g_textFormatter.SetText(
+                            "The shipwright offers to upgrade your ship with @UPGRADE (@UPGRADED). ",
+                            m_upgrade, m_upgrade);
+                        if (!canUpgrade) {
+                            g_textFormatter.AppendText("Unfortunately, you need @NUM gold.", upgradeCost);
+                        }
                     }
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-                    Package3ARecord("S7+S8", upgradeDescriptionFormatted, g_strBuffer);
-#endif
+                    upgradeDescriptionFormatted = true;
+                    RecordPackage3A("S7", true, utf8Formatted, g_strBuffer);
+                    if (!canUpgrade) {
+                        RecordPackage3A("S8", true, utf8Formatted, g_strBuffer);
+                    }
+                    RecordPackage3A("S7+S8", true, utf8Formatted, g_strBuffer);
                 } else {
                     g_textFormatter.SetText("The shipwright offers to upgrade your ship with @UPGRADE (@UPGRADED). ",
                                             m_upgrade, m_upgrade);
