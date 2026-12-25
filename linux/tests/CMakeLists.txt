@@ -134,6 +134,9 @@ add_executable(formatter_package_3a_check
   utf8_name_lifecycle_stubs.cpp
   ${ROOT}/src/town/TradeScreen.cpp
   ${ROOT}/src/town/Shipwright.cpp
+  ${ROOT}/src/core/FileStream.cpp
+  ${ROOT}/src/core/IniFile.cpp
+  ${ROOT}/src/core/TextFile.cpp
   ${ROOT}/src/core/String.cpp
   ${ROOT}/src/core/Utf8.cpp
   ${ROOT}/src/core/Utf8Text.cpp
@@ -151,7 +154,9 @@ target_include_directories(formatter_package_3a_check PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/../miles/include
   ${CMAKE_CURRENT_LIST_DIR}/../bink/include)
 target_compile_definitions(formatter_package_3a_check PRIVATE
-  PIRATES_MODERN PIRATES_BUGFIX PIRATES_FORMATTER_PACKAGE_3A_TEST PIRATES_LEGACY_CODEPAGE=1251)
+  PIRATES_MODERN PIRATES_BUGFIX PIRATES_FORMATTER_PACKAGE_3A_TEST PIRATES_LEGACY_CODEPAGE=1251
+  PIRATES_PACKAGE3A_RU_TEXT_INI=\"${ROOT}/localization/ru/text.ini\"
+  PIRATES_PACKAGE3A_RU_STRINGS_TSV=\"${ROOT}/localization/ru/strings.tsv\")
 target_compile_options(formatter_package_3a_check PRIVATE
   -ffunction-sections -fdata-sections -fno-rtti -fexceptions
   -Wno-everything -Werror=non-pod-varargs)
