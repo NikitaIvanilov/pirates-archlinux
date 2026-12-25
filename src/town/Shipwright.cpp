@@ -43,9 +43,7 @@
 #include "scene/CrewModels.h"
 #include "ui/FxWidgets.h"
 #include "ui/MessageBox.h"
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-#include "formatter_package_3a_test_support.h"
-#endif
+#include "core/FormatterPackage3ATestHooks.h"
 #ifdef PIRATES_MODERN
 #include "ui/PadGlyphs.h"
 #include "ui/PadLegend.h"
@@ -53,16 +51,6 @@
 
 #ifdef PIRATES_MODERN
 namespace {
-void RecordPackage3A(const char* source, bool formatted, bool utf8Formatted, const char* text) {
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-    Package3ARecord(source, formatted, utf8Formatted, text);
-#else
-    (void)source;
-    (void)formatted;
-    (void)utf8Formatted;
-    (void)text;
-#endif
-}
 
 template <typename LegacyFormat>
 bool TryPackage3ASetTokens(const char* source, std::initializer_list<Utf8FormatArgument> arguments,
@@ -74,7 +62,7 @@ bool TryPackage3ASetTokens(const char* source, std::initializer_list<Utf8FormatA
         if (!utf8Formatted) {
             legacyFormat();
         }
-        RecordPackage3A(source, true, utf8Formatted, g_strBuffer);
+        FormatterPackage3A::Record(source, true, utf8Formatted, g_strBuffer);
         return true;
     }
     legacyFormat();
@@ -92,7 +80,7 @@ bool TryPackage3ASetName(const char* source, const NameRecord& record, LegacyFor
         if (!utf8Formatted) {
             legacyFormat();
         }
-        RecordPackage3A(source, true, utf8Formatted, g_strBuffer);
+        FormatterPackage3A::Record(source, true, utf8Formatted, g_strBuffer);
         return true;
     }
     legacyFormat();
@@ -659,11 +647,11 @@ void Shipwright::Run()
                         }
                     }
                     upgradeDescriptionFormatted = true;
-                    RecordPackage3A("S7", true, utf8Formatted, g_strBuffer);
+                    FormatterPackage3A::Record("S7", true, utf8Formatted, g_strBuffer);
                     if (!canUpgrade) {
-                        RecordPackage3A("S8", true, utf8Formatted, g_strBuffer);
+                        FormatterPackage3A::Record("S8", true, utf8Formatted, g_strBuffer);
                     }
-                    RecordPackage3A("S7+S8", true, utf8Formatted, g_strBuffer);
+                    FormatterPackage3A::Record("S7+S8", true, utf8Formatted, g_strBuffer);
                 } else {
                     g_textFormatter.SetText("The shipwright offers to upgrade your ship with @UPGRADE (@UPGRADED). ",
                                             m_upgrade, m_upgrade);
