@@ -42,6 +42,7 @@ std::deque<int> s_input;
 
 int g_package3ATestShipIndex = 0;
 int g_package3ATestHitRegion = -1;
+int g_package3ATestMessageBoxCount = 0;
 
 // Globals normally owned by the engine/game initialisation.
 Mutex g_fileMutex;
@@ -99,6 +100,7 @@ void Package3AReset() {
     s_events.clear();
     s_input.clear();
     g_package3ATestHitRegion = -1;
+    g_package3ATestMessageBoxCount = 0;
 }
 
 const std::vector<Package3AEvent>& Package3AEvents() {
