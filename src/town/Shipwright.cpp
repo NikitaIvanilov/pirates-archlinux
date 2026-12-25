@@ -638,17 +638,20 @@ if constexpr (!FormatterPackage3A::Headless) {
                     }
                     if (utf8Formatted) {
                         memcpy(g_strBuffer, stagedText, strlen(stagedText) + 1);
-                    } else {
+                    String legacySequence;
+                    if (!utf8Formatted) {
                         // The whole chain is replayed through the legacy formatter; never publish a partial S7.
                         g_textFormatter.SetText(
                             "The shipwright offers to upgrade your ship with @UPGRADE (@UPGRADED). ",
                             m_upgrade, m_upgrade);
+                        legacySequence = g_textFormatter.m_text;
                         if (!canUpgrade) {
                             g_textFormatter.AppendText("Unfortunately, you need @NUM gold.", upgradeCost);
+                            legacySequence += g_textFormatter.m_text;
                         }
                     }
                     upgradeDescriptionFormatted = true;
-                    const char* observedText = utf8Formatted ? g_strBuffer : g_textFormatter.m_text.m_chars;
+                    const char* observedText = utf8Formatted ? g_strBuffer : legacySequence.m_chars;
                     FormatterPackage3A::Record("S7", true, utf8Formatted, observedText);
                     if (!canUpgrade) {
                         FormatterPackage3A::Record("S8", true, utf8Formatted, observedText);
