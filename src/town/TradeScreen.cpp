@@ -171,71 +171,70 @@ static const unsigned int s_tradeShade = 0x80000000;        // the plunder scene
 static const unsigned int s_tradeWarningColour = 0xffc00000; // the plundered gold, the prize's damage, fleet speed
 static const unsigned int s_tradeOverColour = 0xffff4040;    // a hold over its capacity
 
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-bool TradeScreenListener::OnEvent(FxWidget*, int, int, int) {
-    return true;
-}
-#else
 bool TradeScreenListener::OnEvent(FxWidget* widget, int event, int arg1, int arg2)
 {
-    TradeScreen* screen = m_screen;
-    int button = TRADE_BUTTON_NONE;
-    for (int i = 0; i < TRADE_BUTTON_COUNT; ++i) {
-        if (widget == screen->m_buttons[i] && widget != NULL) {
-            button = i;
-            break;
-        }
-    }
-    if (button == TRADE_BUTTON_NONE) {
+    if constexpr (FormatterPackage3A::Headless) {
         return true;
-    }
-    switch (event) {
-    case FXE_Click:
-        m_activeButton = button;
-        if (m_activeButton == TRADE_BUTTON_KEEP) {
-            screen->SetKeepPrize(true, false);
+    } else {
+    {
+        TradeScreen* screen = m_screen;
+        int button = TRADE_BUTTON_NONE;
+        for (int i = 0; i < TRADE_BUTTON_COUNT; ++i) {
+            if (widget == screen->m_buttons[i] && widget != NULL) {
+                button = i;
+                break;
+            }
         }
-        if (m_activeButton == TRADE_BUTTON_SINK) {
-            screen->SetKeepPrize(false, false);
-        }
-        break;
-    case FXE_Press:
-        if (m_activeButton != TRADE_BUTTON_KEEP && m_activeButton != TRADE_BUTTON_SINK) {
-            widget->m_animation->Play(FXB_Down, 1.0f, 0, 0, 1.0f);
+        if (button == TRADE_BUTTON_NONE) {
             return true;
         }
-        break;
-    case FXE_Release:
-        if (m_activeButton != TRADE_BUTTON_KEEP && m_activeButton != TRADE_BUTTON_SINK) {
-            widget->m_animation->Play(FXB_Normal, 1.0f, 0, 0, 1.0f);
-            return true;
-        }
-        break;
-    case FXE_Enter:
-        m_activeButton = button;
-        if (button != TRADE_BUTTON_KEEP && button != TRADE_BUTTON_SINK) {
-            screen->m_row = GetTradeButtonGood(button);
-            widget->m_animation->Play(FXB_Highlight, 1.0f, 0, 0, 1.0f);
-            return true;
-        }
-        break;
-    case FXE_Leave:
-        if (m_activeButton != TRADE_BUTTON_KEEP && m_activeButton != TRADE_BUTTON_SINK) {
+        switch (event) {
+        case FXE_Click:
+            m_activeButton = button;
+            if (m_activeButton == TRADE_BUTTON_KEEP) {
+                screen->SetKeepPrize(true, false);
+            }
+            if (m_activeButton == TRADE_BUTTON_SINK) {
+                screen->SetKeepPrize(false, false);
+            }
+            break;
+        case FXE_Press:
+            if (m_activeButton != TRADE_BUTTON_KEEP && m_activeButton != TRADE_BUTTON_SINK) {
+                widget->m_animation->Play(FXB_Down, 1.0f, 0, 0, 1.0f);
+                return true;
+            }
+            break;
+        case FXE_Release:
+            if (m_activeButton != TRADE_BUTTON_KEEP && m_activeButton != TRADE_BUTTON_SINK) {
+                widget->m_animation->Play(FXB_Normal, 1.0f, 0, 0, 1.0f);
+                return true;
+            }
+            break;
+        case FXE_Enter:
+            m_activeButton = button;
+            if (button != TRADE_BUTTON_KEEP && button != TRADE_BUTTON_SINK) {
+                screen->m_row = GetTradeButtonGood(button);
+                widget->m_animation->Play(FXB_Highlight, 1.0f, 0, 0, 1.0f);
+                return true;
+            }
+            break;
+        case FXE_Leave:
+            if (m_activeButton != TRADE_BUTTON_KEEP && m_activeButton != TRADE_BUTTON_SINK) {
+                if (m_activeButton == button) {
+                    m_activeButton = TRADE_BUTTON_NONE;
+                }
+                widget->m_animation->Play(FXB_Normal, 1.0f, 0, 0, 1.0f);
+                return true;
+            }
             if (m_activeButton == button) {
                 m_activeButton = TRADE_BUTTON_NONE;
             }
-            widget->m_animation->Play(FXB_Normal, 1.0f, 0, 0, 1.0f);
-            return true;
+            break;
         }
-        if (m_activeButton == button) {
-            m_activeButton = TRADE_BUTTON_NONE;
-        }
-        break;
+        return true;
     }
-    return true;
+    }
 }
-
-#endif
 
 TradeScreen::TradeScreen(bool prizeOffered, int cityIndex, int mode, int* stock, int* prices, int prizeShip)
 {
@@ -1311,25 +1310,22 @@ void TradeScreen::Buy(bool feedback, int good)
     }
 }
 
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-void TradeScreen::SetKeepPrize(bool keep, bool) {
-    m_keepPrize = keep;
-}
-#else
 void TradeScreen::SetKeepPrize(bool keep, bool playSound)
 {
-    m_keepPrize = keep;
-    if (playSound) {
-        QueuePlaySound2D(S2D_Generic_IFSelect, -1, -1, -1, NULL, -1.0f, -1);
-    }
-    NiDynamicCast(FxCheckBox, (FxWidget*)m_buttons[TRADE_BUTTON_KEEP])->SetChecked(keep);
-    NiDynamicCast(FxCheckBox, (FxWidget*)m_buttons[TRADE_BUTTON_SINK])->SetChecked(!keep);
-    if (!keep) {
-        DumpCargoToFit();
+    if constexpr (FormatterPackage3A::Headless) {
+        m_keepPrize = keep;
+    } else {
+        m_keepPrize = keep;
+        if (playSound) {
+            QueuePlaySound2D(S2D_Generic_IFSelect, -1, -1, -1, NULL, -1.0f, -1);
+        }
+        NiDynamicCast(FxCheckBox, (FxWidget*)m_buttons[TRADE_BUTTON_KEEP])->SetChecked(keep);
+        NiDynamicCast(FxCheckBox, (FxWidget*)m_buttons[TRADE_BUTTON_SINK])->SetChecked(!keep);
+        if (!keep) {
+            DumpCargoToFit();
+        }
     }
 }
-
-#endif
 
 void TradeScreen::NextRow()
 {
