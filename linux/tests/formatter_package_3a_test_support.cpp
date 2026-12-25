@@ -32,14 +32,6 @@
 #include "ui/MessageBox.h"
 
 
-int AssetStream::OpenWide(const wchar_t*, eFileMode, eFileFlags, int) { return FR_OpenFailed; }
-int AssetStream::Open(const char*, eFileMode, eFileFlags, int) { return FR_OpenFailed; }
-int AssetStream::Close() { m_archive = NULL; m_entry = NULL; return 0; }
-DWORD AssetStream::GetLength() { return 0; }
-bool AssetStream::IsOpen() { return false; }
-DWORD AssetStream::Seek(LONG, DWORD) { return 0; }
-DWORD AssetStream::Read(void*, DWORD) { return 0; }
-
 namespace {
 std::vector<Package3AEvent> s_events;
 std::deque<int> s_input;
