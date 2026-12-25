@@ -9,6 +9,10 @@
 #include "core/FrameTime.h"
 #endif
 #include "core/TextFormat.h"
+#ifdef PIRATES_MODERN
+#include "core/Utf8FormatBuffer.h"
+#include "core/Utf8FormatName.h"
+#endif
 #include "core/TextWrap.h"
 #include "game/CrewAllocation.h"
 #include "game/GameGlobals.h"
@@ -37,6 +41,47 @@
 #ifdef PIRATES_MODERN
 #include "ui/PadGlyphs.h"
 #include "ui/PadLegend.h"
+#endif
+
+#ifdef PIRATES_MODERN
+namespace {
+template <typename LegacyFormat>
+bool TryPackage3ASetTokens(const char* source, std::initializer_list<Utf8FormatArgument> arguments,
+                           LegacyFormat&& legacyFormat)
+{
+    if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
+        return TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, arguments, g_strBuffer,
+                                           sizeof(g_strBuffer));
+    }
+    legacyFormat();
+    return true;
+}
+
+template <typename LegacyFormat>
+bool TryPackage3ASetLiteral(const char* source, LegacyFormat&& legacyFormat)
+{
+    if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
+        return TryFormatUtf8LiteralToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, g_strBuffer,
+                                            sizeof(g_strBuffer));
+    }
+    legacyFormat();
+    return true;
+}
+
+template <typename LegacyFormat>
+bool TryPackage3ASetName(const char* source, const NameRecord& record, LegacyFormat&& legacyFormat)
+{
+    if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
+        const auto name = Utf8FormatName::TryCreate(record);
+        return name.has_value() &&
+               TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source,
+                                           {*name},
+                                           g_strBuffer, sizeof(g_strBuffer));
+    }
+    legacyFormat();
+    return true;
+}
+}  // namespace
 #endif
 
 static const char* s_tradeFontFiles[TRADE_FONT_COUNT] = {"capt kidd 30pt.fnt", "capt kidd 48pt.fnt", "piratesHand.fnt"};
@@ -457,26 +502,62 @@ void TradeScreen::Run()
             (active >= TRADE_BUTTON_SELL && active <= TRADE_BUTTON_SELL_LAST)) {
             if (active >= TRADE_BUTTON_BUY && active <= TRADE_BUTTON_BUY_LAST) {
                 int good = active - TRADE_BUTTON_BUY + GT_Food;
+                bool formatted = true;
                 if (m_prices[good] > 0) {
+#ifdef PIRATES_MODERN
+                    formatted = TryPackage3ASetTokens("Buy @ITEM for @NUM gold",
+                        {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(good)),
+                         Utf8FormatArgument::Number(m_prices[good])},
+                        [&] { g_textFormatter.SetText("Buy @ITEM for @NUM gold", good, m_prices[good]); });
+#else
                     g_textFormatter.SetText("Buy @ITEM for @NUM gold", good, m_prices[good]);
+#endif
                 } else {
+#ifdef PIRATES_MODERN
+                    formatted = TryPackage3ASetTokens("Take @ITEM",
+                        {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(good))},
+                        [&] { g_textFormatter.SetText("Take @ITEM", good); });
+#else
                     g_textFormatter.SetText("Take @ITEM", good);
+#endif
                 }
-                showTip = CanBuy(good);
+                showTip = formatted && CanBuy(good);
             } else {
                 int good = active - TRADE_BUTTON_SELL + GT_Food;
+                bool formatted = true;
                 if (m_prices[good] != 0) {
+#ifdef PIRATES_MODERN
+                    formatted = TryPackage3ASetTokens("Sell @ITEM for @NUM gold",
+                        {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(good)),
+                         Utf8FormatArgument::Number(m_prices[good])},
+                        [&] { g_textFormatter.SetText("Sell @ITEM for @NUM gold", good, m_prices[good]); });
+#else
                     g_textFormatter.SetText("Sell @ITEM for @NUM gold", good, m_prices[good]);
+#endif
                 } else {
+#ifdef PIRATES_MODERN
+                    formatted = TryPackage3ASetTokens("Drop @ITEM",
+                        {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(good))},
+                        [&] { g_textFormatter.SetText("Drop @ITEM", good); });
+#else
                     g_textFormatter.SetText("Drop @ITEM", good);
+#endif
                 }
-                showTip = CanSell(good);
+                showTip = formatted && CanSell(good);
             }
         }
         int sellAllValue = GetSellAllValue();
         if (m_row == TR_SellAll) {
-            showTip = HitTestClickRegions(g_cursorX, g_cursorY) == TR_SellAll;
+            const bool hitSellAll = HitTestClickRegions(g_cursorX, g_cursorY) == TR_SellAll;
+            bool formatted = true;
+#ifdef PIRATES_MODERN
+            formatted = TryPackage3ASetTokens("Sell all cargo for @NUM gold",
+                {Utf8FormatArgument::Number(sellAllValue)},
+                [&] { g_textFormatter.SetText("Sell all cargo for @NUM gold", sellAllValue); });
+#else
             g_textFormatter.SetText("Sell all cargo for @NUM gold", sellAllValue);
+#endif
+            showTip = hitSellAll && formatted;
         }
 #ifdef PIRATES_MODERN
         // The tips sit at the mouse: not where the mouse rests while the pad is the device in use.
@@ -687,38 +768,71 @@ void TradeScreen::Draw()
     }
 
     if (CanTakeAll()) {
+        bool formatted = true;
+#ifdef PIRATES_MODERN
+        formatted = TryPackage3ASetLiteral("Take All!", [&] { g_textFormatter.SetText("Take All!"); });
+#else
         g_textFormatter.SetText("Take All!");
-        g_hudTextSize = 100;
-        int width = (int)MeasureTextScaled(NULL, g_strBuffer);
-        int top = g_hudHeight * 7 / 14 - g_hudHeight / 56 + g_hudHeight / 8;
-        int x = g_hudWidth * 4 / 13 + g_hudWidth / 32;
-        int left = x - width / 2;
-        AddClickRegion(TR_TakeAll, left, top, left + width, top + g_hudHeight / 14);
-        DrawHudText(m_fonts[TRADE_FONT_TABLE], g_strBuffer, x, top, 100, s_tradeWhite, HUD_ALIGN_CENTRED, -1, 0);
-        m_takeAllWidth = width;
+#endif
+        if (formatted) {
+            g_hudTextSize = 100;
+            int width = (int)MeasureTextScaled(NULL, g_strBuffer);
+            int top = g_hudHeight * 7 / 14 - g_hudHeight / 56 + g_hudHeight / 8;
+            int x = g_hudWidth * 4 / 13 + g_hudWidth / 32;
+            int left = x - width / 2;
+            AddClickRegion(TR_TakeAll, left, top, left + width, top + g_hudHeight / 14);
+            DrawHudText(m_fonts[TRADE_FONT_TABLE], g_strBuffer, x, top, 100, s_tradeWhite, HUD_ALIGN_CENTRED, -1, 0);
+            m_takeAllWidth = width;
+        }
     }
     int sellAllValue = GetSellAllValue();
     if (m_mode == TM_Merchant && sellAllValue > 0) {
-        g_textFormatter.SetText("Sell All!", sellAllValue);
-        g_hudTextSize = 100;
-        int width = (int)MeasureTextScaled(NULL, g_strBuffer);
-        int top = g_hudHeight * 7 / 14 - g_hudHeight / 56 + g_hudHeight / 8;
-        int x = g_hudWidth * 4 / 13 + g_hudWidth / 32;
-        AddClickRegionSized(TR_SellAll, x - width / 2, top, width, g_hudHeight / 14);
-        DrawHudText(m_fonts[TRADE_FONT_TABLE], g_strBuffer, x, top, g_hudTextSize, s_tradeWhite, HUD_ALIGN_CENTRED, -1,
-                    0);
-        m_labelWidths[TRADE_LABEL_SELL_ALL] = width;
+        bool formatted = true;
+#ifdef PIRATES_MODERN
+        formatted = TryPackage3ASetLiteral("Sell All!", [&] { g_textFormatter.SetText("Sell All!"); });
+#else
+        g_textFormatter.SetText("Sell All!");
+#endif
+        if (formatted) {
+            g_hudTextSize = 100;
+            int width = (int)MeasureTextScaled(NULL, g_strBuffer);
+            int top = g_hudHeight * 7 / 14 - g_hudHeight / 56 + g_hudHeight / 8;
+            int x = g_hudWidth * 4 / 13 + g_hudWidth / 32;
+            AddClickRegionSized(TR_SellAll, x - width / 2, top, width, g_hudHeight / 14);
+            DrawHudText(m_fonts[TRADE_FONT_TABLE], g_strBuffer, x, top, g_hudTextSize, s_tradeWhite, HUD_ALIGN_CENTRED, -1,
+                        0);
+            m_labelWidths[TRADE_LABEL_SELL_ALL] = width;
+        }
     }
 
     // The headings: the player's name over his column, the trader's over the other.
+    bool playerNameFormatted = true;
+#ifdef PIRATES_MODERN
+    playerNameFormatted = TryPackage3ASetName("@PCNAME", g_playerName,
+        [&] { g_textFormatter.SetText("@PCNAME", g_playerName); });
+#else
     g_textFormatter.SetText("@PCNAME", g_playerName);
-    g_hudTextSize = 100;
-    TruncateTextToWidth(g_hudWidth * 4 / 11, m_fonts[TRADE_FONT_HEADING]);
-    DrawHudText(m_fonts[TRADE_FONT_HEADING], g_strBuffer, g_hudWidth / 16, -g_hudHeight / 56, 100, s_tradeWhite,
-                HUD_ALIGN_LEFT, -1, 0);
+#endif
+    if (playerNameFormatted) {
+        g_hudTextSize = 100;
+        TruncateTextToWidth(g_hudWidth * 4 / 11, m_fonts[TRADE_FONT_HEADING]);
+        DrawHudText(m_fonts[TRADE_FONT_HEADING], g_strBuffer, g_hudWidth / 16, -g_hudHeight / 56, 100, s_tradeWhite,
+                    HUD_ALIGN_LEFT, -1, 0);
+    }
+    bool traderNameFormatted = true;
+#ifdef PIRATES_MODERN
+    // Actual callers pass TM_Merchant (TownMenu) or TM_Loot (ShowCapturedLootScreen from BattleCannon).
+    // TM_Overboard and TM_RampartsLoot have no callers; text.ini [TRADER] has only three entries.
+    traderNameFormatted = TryPackage3ASetTokens("@TRADER",
+        {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(m_mode))},
+        [&] { g_textFormatter.SetText("@TRADER", m_mode); });
+#else
     g_textFormatter.SetText("@TRADER", m_mode);
-    DrawHudText(m_fonts[TRADE_FONT_HEADING], g_strBuffer, g_hudWidth * 2 / 5 + 32, -g_hudHeight / 56, 100, s_tradeWhite,
-                HUD_ALIGN_LEFT, -1, 0);
+#endif
+    if (traderNameFormatted) {
+        DrawHudText(m_fonts[TRADE_FONT_HEADING], g_strBuffer, g_hudWidth * 2 / 5 + 32, -g_hudHeight / 56, 100,
+                    s_tradeWhite, HUD_ALIGN_LEFT, -1, 0);
+    }
 
     {
         int sliderWidth = g_hudWidth * 4 / 7;
@@ -758,11 +872,19 @@ void TradeScreen::Draw()
                 format = "@NUM tons";
             }
         }
+        bool traderGoodsFormatted = true;
+#ifdef PIRATES_MODERN
+        traderGoodsFormatted = TryPackage3ASetTokens(format, {Utf8FormatArgument::Number(amount)},
+            [&] { g_textFormatter.SetText(format, amount); });
+#else
         g_textFormatter.SetText(format, amount);
-        int eighth = g_hudHeight / 8;
-        DrawHudText(NULL, g_strBuffer, g_hudWidth / 20 + 32 + g_hudWidth * 4 / 13 + eighth,
-                    good * g_hudHeight / 14 + g_hudHeight / 128 - g_hudHeight / 56 + eighth, 100,
-                    s_tradeWhite, HUD_ALIGN_LEFT, -1, 0);
+#endif
+        if (traderGoodsFormatted) {
+            int eighth = g_hudHeight / 8;
+            DrawHudText(NULL, g_strBuffer, g_hudWidth / 20 + 32 + g_hudWidth * 4 / 13 + eighth,
+                        good * g_hudHeight / 14 + g_hudHeight / 128 - g_hudHeight / 56 + eighth, 100,
+                        s_tradeWhite, HUD_ALIGN_LEFT, -1, 0);
+        }
 
         if (good == GT_Gold) {
             format = "@NUM gold";
@@ -774,23 +896,31 @@ void TradeScreen::Draw()
             format = "@NUM tons";
             amount = g_player.stock[good];
         }
+        bool playerGoodsFormatted = true;
+#ifdef PIRATES_MODERN
+        playerGoodsFormatted = TryPackage3ASetTokens(format, {Utf8FormatArgument::Number(amount)},
+            [&] { g_textFormatter.SetText(format, amount); });
+#else
         g_textFormatter.SetText(format, amount);
-        g_hudTextSize = 100;
-        int width = (int)MeasureTextScaled(NULL, g_strBuffer);
-        int column = g_hudWidth * 4 / 13;
-        int gap = g_hudWidth / 20;
-        int playerEighth = g_hudHeight / 8;
-        int x;
-        int align;
-        int top = good * g_hudHeight / 14 + g_hudHeight / 128 - g_hudHeight / 56;
-        if (column - width - playerEighth - gap < 5) {
-            align = HUD_ALIGN_LEFT;
-            x = 5;
-        } else {
-            align = HUD_ALIGN_RIGHT;
-            x = column - playerEighth - gap;
+#endif
+        if (playerGoodsFormatted) {
+            g_hudTextSize = 100;
+            int width = (int)MeasureTextScaled(NULL, g_strBuffer);
+            int column = g_hudWidth * 4 / 13;
+            int gap = g_hudWidth / 20;
+            int playerEighth = g_hudHeight / 8;
+            int x;
+            int align;
+            int top = good * g_hudHeight / 14 + g_hudHeight / 128 - g_hudHeight / 56;
+            if (column - width - playerEighth - gap < 5) {
+                align = HUD_ALIGN_LEFT;
+                x = 5;
+            } else {
+                align = HUD_ALIGN_RIGHT;
+                x = column - playerEighth - gap;
+            }
+            DrawHudText(NULL, g_strBuffer, x, playerEighth + top, 100, s_tradeWhite, align, -1, 0);
         }
-        DrawHudText(NULL, g_strBuffer, x, playerEighth + top, 100, s_tradeWhite, align, -1, 0);
 
         if (good == GT_Food) {
             // A ton feeds a crew of 20 (30 with a cooper) for a month, a third of a month per 10 tons... as written.
@@ -801,21 +931,44 @@ void TradeScreen::Draw()
             } else {
                 months = g_player.stock[GT_Food] * 10 / perMonth;
             }
+            bool monthsFormatted = true;
+#ifdef PIRATES_MODERN
+            monthsFormatted = TryPackage3ASetTokens("(@NUM months)", {Utf8FormatArgument::Number(months)},
+                [&] { g_textFormatter.SetText("(@NUM months)", months); });
+#else
             g_textFormatter.SetText("(@NUM months)", months);
-            int foodEighth = g_hudHeight / 8;
-            DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 - g_hudWidth / 20 - foodEighth,
-                        g_hudHeight / 14 + 18 + g_hudHeight / 128 - g_hudHeight / 56 + foodEighth, 51,
-                        s_tradeWhite, HUD_ALIGN_RIGHT, -1, 0);
+#endif
+            if (monthsFormatted) {
+                int foodEighth = g_hudHeight / 8;
+                DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 - g_hudWidth / 20 - foodEighth,
+                            g_hudHeight / 14 + 18 + g_hudHeight / 128 - g_hudHeight / 56 + foodEighth, 51,
+                            s_tradeWhite, HUD_ALIGN_RIGHT, -1, 0);
+            }
         }
         if (m_mode == TM_Merchant && good != GT_Gold) {
+            bool priceFormatted = true;
+#ifdef PIRATES_MODERN
+            priceFormatted = TryPackage3ASetTokens("@NUM gold", {Utf8FormatArgument::Number(m_prices[good])},
+                [&] { g_textFormatter.SetText("@NUM gold", m_prices[good]); });
+#else
             g_textFormatter.SetText("@NUM gold", m_prices[good]);
-            DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 + 16,
-                        good * g_hudHeight / 14 + g_hudHeight / 128 - g_hudHeight / 56 +
-                            g_hudHeight / 8,
-                        100, s_tradeWhite, HUD_ALIGN_CENTRED, -1, 0);
+#endif
+            if (priceFormatted) {
+                DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 + 16,
+                            good * g_hudHeight / 14 + g_hudHeight / 128 - g_hudHeight / 56 +
+                                g_hudHeight / 8,
+                            100, s_tradeWhite, HUD_ALIGN_CENTRED, -1, 0);
+            }
         }
+        bool itemFormatted = true;
+#ifdef PIRATES_MODERN
+        itemFormatted = TryPackage3ASetTokens("@ITEM",
+            {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(good))},
+            [&] { g_textFormatter.SetText("@ITEM", good); });
+#else
         g_textFormatter.SetText("@ITEM", good);
-        if (good != GT_Gold) {
+#endif
+        if (good != GT_Gold && itemFormatted) {
             DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 + 16,
                         good * g_hudHeight / 14 - (m_mode != TM_Merchant ? 0 : 8) + g_hudHeight / 128 -
                             g_hudHeight / 56 + g_hudHeight / 8,
@@ -825,21 +978,38 @@ void TradeScreen::Draw()
 
     // The totals under the two columns, red when over.
     int space = GetAvailableCargoSpace(m_prizeShip == TRADE_NO_PRIZE || m_keepPrize);
+    bool spaceFormatted = true;
+#ifdef PIRATES_MODERN
+    spaceFormatted = TryPackage3ASetTokens("Space in hold: @NUM tons", {Utf8FormatArgument::Number(space)},
+        [&] { g_textFormatter.SetText("Space in hold: @NUM tons", space); });
+#else
     g_textFormatter.SetText("Space in hold: @NUM tons", space);
-    WordWrap(24, 0);
+#endif
     int eighth = g_hudHeight / 8;
-    g_hudTextSize = 67;
-    DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 + g_hudWidth / 20 * -2 - eighth,
-                g_hudHeight / 32 + (g_hudHeight * 7 / 14 - g_hudHeight / 56) + eighth, 67,
-                space >= 0 ? s_tradeWhite : s_tradeOverColour, HUD_ALIGN_CENTRED, -1, 0);
+    if (spaceFormatted) {
+        WordWrap(24, 0);
+        g_hudTextSize = 67;
+        DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 + g_hudWidth / 20 * -2 - eighth,
+                    g_hudHeight / 32 + (g_hudHeight * 7 / 14 - g_hudHeight / 56) + eighth, 67,
+                    space >= 0 ? s_tradeWhite : s_tradeOverColour, HUD_ALIGN_CENTRED, -1, 0);
+    }
     int total = GetStockTotal();
+    bool totalFormatted = true;
+#ifdef PIRATES_MODERN
+    const char* totalFormat = m_mode == TM_Merchant ? "Total stock: @NUM tons" : "Total cargo: @NUM tons";
+    totalFormatted = TryPackage3ASetTokens(totalFormat, {Utf8FormatArgument::Number(total)},
+        [&] { g_textFormatter.SetText(totalFormat, total); });
+#else
     g_textFormatter.SetText(m_mode == TM_Merchant ? "Total stock: @NUM tons" : "Total cargo: @NUM tons", total);
-    WordWrap(24, 0);
-    eighth = g_hudHeight / 8;
-    g_hudTextSize = 67;
-    DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 + eighth + 32 + g_hudWidth / 20 * 2,
-                g_hudHeight / 32 + (g_hudHeight * 7 / 14 - g_hudHeight / 56) + eighth, 67,
-                total >= 0 ? s_tradeWhite : s_tradeOverColour, HUD_ALIGN_CENTRED, -1, 0);
+#endif
+    if (totalFormatted) {
+        WordWrap(24, 0);
+        eighth = g_hudHeight / 8;
+        g_hudTextSize = 67;
+        DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 + eighth + 32 + g_hudWidth / 20 * 2,
+                    g_hudHeight / 32 + (g_hudHeight * 7 / 14 - g_hudHeight / 56) + eighth, 67,
+                    total >= 0 ? s_tradeWhite : s_tradeOverColour, HUD_ALIGN_CENTRED, -1, 0);
+    }
     DrawContinueButton(g_hudHeight - 42, false, g_hudWidth - 42, TR_Exit);
 
     if (m_mode == TM_Merchant) {
@@ -872,13 +1042,22 @@ void TradeScreen::Draw()
         }
 #endif
         m_shownGold += step;
-        g_hudTextSize = 67;
+        bool plunderedGoldFormatted = true;
+#ifdef PIRATES_MODERN
+        plunderedGoldFormatted = TryPackage3ASetTokens("@NUM gold pieces plundered!",
+            {Utf8FormatArgument::Number(m_shownGold)},
+            [&] { g_textFormatter.SetText("@NUM gold pieces plundered!", m_shownGold); });
+#else
         g_textFormatter.SetText("@NUM gold pieces plundered!", m_shownGold);
-        DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 + 23, g_hudHeight / 8 - g_hudHeight / 56 - 7,
-                    g_hudTextSize, s_tradeBlack, HUD_ALIGN_CENTRED, -1, 0);
-        g_hudTextSize = 67;
-        DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 + 24, g_hudHeight / 8 - g_hudHeight / 56 - 8,
-                    g_hudTextSize, s_tradeWarningColour, HUD_ALIGN_CENTRED, -1, 0);
+#endif
+        if (plunderedGoldFormatted) {
+            g_hudTextSize = 67;
+            DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 + 23, g_hudHeight / 8 - g_hudHeight / 56 - 7,
+                        g_hudTextSize, s_tradeBlack, HUD_ALIGN_CENTRED, -1, 0);
+            g_hudTextSize = 67;
+            DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 13 + 24, g_hudHeight / 8 - g_hudHeight / 56 - 8,
+                        g_hudTextSize, s_tradeWarningColour, HUD_ALIGN_CENTRED, -1, 0);
+        }
     }
 
     // The prize: what she needs, keep or sink, her model, damage and upgrades.

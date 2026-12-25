@@ -12,6 +12,10 @@
 #include "core/FrameTime.h"
 #endif
 #include "core/TextFormat.h"
+#ifdef PIRATES_MODERN
+#include "core/Utf8FormatBuffer.h"
+#include "core/Utf8FormatName.h"
+#endif
 #include "core/TextWrap.h"
 #include "game/Challenge.h"
 #include "game/CrewAllocation.h"
@@ -42,6 +46,36 @@
 #ifdef PIRATES_MODERN
 #include "ui/PadGlyphs.h"
 #include "ui/PadLegend.h"
+#endif
+
+#ifdef PIRATES_MODERN
+namespace {
+template <typename LegacyFormat>
+bool TryPackage3ASetTokens(const char* source, std::initializer_list<Utf8FormatArgument> arguments,
+                           LegacyFormat&& legacyFormat)
+{
+    if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
+        return TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, arguments, g_strBuffer,
+                                           sizeof(g_strBuffer));
+    }
+    legacyFormat();
+    return true;
+}
+
+template <typename LegacyFormat>
+bool TryPackage3ASetName(const char* source, const NameRecord& record, LegacyFormat&& legacyFormat)
+{
+    if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
+        const auto name = Utf8FormatName::TryCreate(record);
+        return name.has_value() &&
+               TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source,
+                                           {*name},
+                                           g_strBuffer, sizeof(g_strBuffer));
+    }
+    legacyFormat();
+    return true;
+}
+}  // namespace
 #endif
 
 // The yard's models, made by Open and released by Close.
@@ -458,67 +492,176 @@ void Shipwright::Run()
 
         // The ship: her type, her name, her damage.
         int type = g_ships[s_shipwrightShip].type % s_shipwrightTypeCount;
+        bool shipTypeFormatted = true;
+#ifdef PIRATES_MODERN
+        shipTypeFormatted = TryPackage3ASetTokens("@SHIPTYPE (@NUM tons)",
+            {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(type)),
+             Utf8FormatArgument::Number(g_shipTypes[type].maxCargo)},
+            [&] { g_textFormatter.SetText("@SHIPTYPE (@NUM tons)", type, g_shipTypes[type].maxCargo); });
+#else
         g_textFormatter.SetText("@SHIPTYPE (@NUM tons)", type, g_shipTypes[type].maxCargo);
-        DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 32, ShipwrightTop() + 22, 65, s_shipwrightTextColour,
-                    HUD_ALIGN_LEFT, -1, 0);
+#endif
+        if (shipTypeFormatted) {
+            DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 32, ShipwrightTop() + 22, 65, s_shipwrightTextColour,
+                        HUD_ALIGN_LEFT, -1, 0);
+        }
+        bool shipNameFormatted = true;
+#ifdef PIRATES_MODERN
+        shipNameFormatted = TryPackage3ASetName("'@SHIPNAME'", g_playerShipNames[s_shipwrightShip % FLEET_SIZE],
+            [&] { g_textFormatter.SetText("'@SHIPNAME'", g_playerShipNames[s_shipwrightShip % FLEET_SIZE]); });
+#else
         g_textFormatter.SetText("'@SHIPNAME'", g_playerShipNames[s_shipwrightShip % FLEET_SIZE]);
-        TruncateTextToWidth(g_hudWidth / 2 - g_hudWidth / 16 + 64, NULL);
-        DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 32, ShipwrightTop(), 100, s_shipwrightNameColour,
-                    HUD_ALIGN_LEFT, -1, 0);
+#endif
+        if (shipNameFormatted) {
+            TruncateTextToWidth(g_hudWidth / 2 - g_hudWidth / 16 + 64, NULL);
+            DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 32, ShipwrightTop(), 100, s_shipwrightNameColour,
+                        HUD_ALIGN_LEFT, -1, 0);
+        }
         if (mustDumpCargo) {
+            bool cargoDisposalFormatted = true;
+#ifdef PIRATES_MODERN
+            const int cargoToDispose = abs(space - g_shipTypes[g_ships[s_shipwrightShip].type].maxCargo);
+            cargoDisposalFormatted = TryPackage3ASetTokens(
+                "You will need to dispose of @NUM tons of cargo if you sell this ship.\n",
+                {Utf8FormatArgument::Number(cargoToDispose)},
+                [&] { g_textFormatter.SetText("You will need to dispose of @NUM tons of cargo if you sell this ship.\n",
+                                              cargoToDispose); });
+#else
             g_textFormatter.SetText("You will need to dispose of @NUM tons of cargo if you sell this ship.\n",
-                              abs(space - g_shipTypes[g_ships[s_shipwrightShip].type].maxCargo));
-            WordWrap(38, 0);
-            DrawHudText(NULL, g_strBuffer, (g_hudWidth / 2 + 64) / 2 + ShipwrightLeft() + 32,
-                        ShipwrightTop() + 38, 55, s_shipwrightWarningColour, HUD_ALIGN_LEFT, -1, 0);
+                                    abs(space - g_shipTypes[g_ships[s_shipwrightShip].type].maxCargo));
+#endif
+            if (cargoDisposalFormatted) {
+                WordWrap(38, 0);
+                DrawHudText(NULL, g_strBuffer, (g_hudWidth / 2 + 64) / 2 + ShipwrightLeft() + 32,
+                            ShipwrightTop() + 38, 55, s_shipwrightWarningColour, HUD_ALIGN_LEFT, -1, 0);
+            }
         }
         int sailDamage = g_ships[s_shipwrightShip].sailDamage;
+        bool sailDamageFormatted = true;
+#ifdef PIRATES_MODERN
+        sailDamageFormatted = TryPackage3ASetTokens("Sail Damage: @NUM%", {Utf8FormatArgument::Number(sailDamage)},
+            [&] { g_textFormatter.SetText("Sail Damage: @NUM%", sailDamage); });
+#else
         g_textFormatter.SetText("Sail Damage: @NUM%", sailDamage);
-        DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 32, ShipwrightTop() + 38, 55,
-                    sailDamage > 0 ? s_shipwrightWarningColour : s_shipwrightTextColour, HUD_ALIGN_LEFT, -1, 0);
+#endif
+        if (sailDamageFormatted) {
+            DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 32, ShipwrightTop() + 38, 55,
+                        sailDamage > 0 ? s_shipwrightWarningColour : s_shipwrightTextColour, HUD_ALIGN_LEFT, -1, 0);
+        }
         int hullDamage = g_ships[s_shipwrightShip].hullDamage;
+        bool hullDamageFormatted = true;
+#ifdef PIRATES_MODERN
+        hullDamageFormatted = TryPackage3ASetTokens("Hull Damage: @NUM%", {Utf8FormatArgument::Number(hullDamage)},
+            [&] { g_textFormatter.SetText("Hull Damage: @NUM%", hullDamage); });
+#else
         g_textFormatter.SetText("Hull Damage: @NUM%", hullDamage);
-        DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 32, ShipwrightTop() + 50, 55,
-                    hullDamage > 0 ? s_shipwrightWarningColour : s_shipwrightTextColour, HUD_ALIGN_LEFT, -1, 0);
+#endif
+        if (hullDamageFormatted) {
+            DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 32, ShipwrightTop() + 50, 55,
+                        hullDamage > 0 ? s_shipwrightWarningColour : s_shipwrightTextColour, HUD_ALIGN_LEFT, -1, 0);
+        }
 
         // The city's upgrade.
         if (m_upgrade != SHIPWRIGHT_NO_UPGRADE) {
+            bool upgradeDescriptionFormatted = true;
             if (g_ships[s_shipwrightShip].upgrades & (1 << m_upgrade)) {
+#ifdef PIRATES_MODERN
+                upgradeDescriptionFormatted = TryPackage3ASetTokens(
+                    "The shipwright can upgrade your ships with @UPGRADE (@UPGRADED).",
+                    {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(m_upgrade)),
+                     Utf8FormatArgument::ListIndex(static_cast<std::size_t>(m_upgrade))},
+                    [&] { g_textFormatter.SetText("The shipwright can upgrade your ships with @UPGRADE (@UPGRADED).",
+                                                   m_upgrade, m_upgrade); });
+#else
                 g_textFormatter.SetText("The shipwright can upgrade your ships with @UPGRADE (@UPGRADED).", m_upgrade,
-                                  m_upgrade);
+                                        m_upgrade);
+#endif
             } else {
+#ifdef PIRATES_MODERN
+                if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
+                    char stagedText[sizeof(g_strBuffer)];
+                    upgradeDescriptionFormatted = TryFormatUtf8TokensToBuffer(
+                        g_textFormatter, LANGUAGE_RUSSIAN,
+                        "The shipwright offers to upgrade your ship with @UPGRADE (@UPGRADED). ",
+                        {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(m_upgrade)),
+                         Utf8FormatArgument::ListIndex(static_cast<std::size_t>(m_upgrade))},
+                        stagedText, sizeof(stagedText));
+                    if (upgradeDescriptionFormatted && !canUpgrade) {
+                        upgradeDescriptionFormatted = TryAppendUtf8TokensToBuffer(
+                            g_textFormatter, LANGUAGE_RUSSIAN, "Unfortunately, you need @NUM gold.",
+                            {Utf8FormatArgument::Number(upgradeCost)}, stagedText, sizeof(stagedText));
+                    }
+                    if (upgradeDescriptionFormatted) {
+                        memcpy(g_strBuffer, stagedText, strlen(stagedText) + 1);
+                    }
+                } else {
+                    g_textFormatter.SetText("The shipwright offers to upgrade your ship with @UPGRADE (@UPGRADED). ",
+                                            m_upgrade, m_upgrade);
+                    if (!canUpgrade) {
+                        g_textFormatter.AppendText("Unfortunately, you need @NUM gold.", upgradeCost);
+                    }
+                }
+#else
                 g_textFormatter.SetText("The shipwright offers to upgrade your ship with @UPGRADE (@UPGRADED). ",
-                                  m_upgrade, m_upgrade);
+                                        m_upgrade, m_upgrade);
                 if (!canUpgrade) {
                     g_textFormatter.AppendText("Unfortunately, you need @NUM gold.", upgradeCost);
                 }
+#endif
             }
-            WordWrap(50, 0);
-            g_hudTextSize = 51;
-            DrawHudText(NULL, g_strBuffer, g_hudWidth / 32 + g_hudWidth / 3 * 2 - 28, ShipwrightBottom() - 82,
-                        51, s_shipwrightTextColour, HUD_ALIGN_LEFT, -1, 0);
+            if (upgradeDescriptionFormatted) {
+                WordWrap(50, 0);
+                g_hudTextSize = 51;
+                DrawHudText(NULL, g_strBuffer, g_hudWidth / 32 + g_hudWidth / 3 * 2 - 28, ShipwrightBottom() - 82,
+                            51, s_shipwrightTextColour, HUD_ALIGN_LEFT, -1, 0);
+            }
         }
 
         // The player's gold and hold.
         DrawSceneModelScaled(&g_goodIcons[GT_Gold], ShipwrightLeft() + 32, ShipwrightBottom() - 90, 35.0f);
+        bool goldFormatted = true;
+#ifdef PIRATES_MODERN
+        goldFormatted = TryPackage3ASetTokens("Gold: @NUM", {Utf8FormatArgument::Number(g_player.stock[GT_Gold])},
+            [&] { g_textFormatter.SetText("Gold: @NUM", g_player.stock[GT_Gold]); });
+#else
         g_textFormatter.SetText("Gold: @NUM", g_player.stock[GT_Gold]);
-        DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 56, ShipwrightBottom() - 84, 65, s_shipwrightTextColour,
-                    HUD_ALIGN_LEFT, -1, 0);
+#endif
+        if (goldFormatted) {
+            DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 56, ShipwrightBottom() - 84, 65, s_shipwrightTextColour,
+                        HUD_ALIGN_LEFT, -1, 0);
+        }
         DrawSceneModelScaled(spShipIcon, ShipwrightLeft() + 40, ShipwrightBottom() - 58, 35.0f);
+        bool holdFormatted = true;
+#ifdef PIRATES_MODERN
+        holdFormatted = TryPackage3ASetTokens("Space in hold: @NUM tons", {Utf8FormatArgument::Number(space)},
+            [&] { g_textFormatter.SetText("Space in hold: @NUM tons", space); });
+#else
         g_textFormatter.SetText("Space in hold: @NUM tons", space);
-        WordWrap(30, 0);
-        DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 56, ShipwrightBottom() - 66, 65, s_shipwrightTextColour,
-                    HUD_ALIGN_LEFT, -1, 0);
+#endif
+        if (holdFormatted) {
+            WordWrap(30, 0);
+            DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 56, ShipwrightBottom() - 66, 65, s_shipwrightTextColour,
+                        HUD_ALIGN_LEFT, -1, 0);
+        }
 
         // The ship's upgrades, one under the other.
         int upgradeY = 121;
         for (int upgrade = 0; upgrade < s_shipwrightUpgradeCount; ++upgrade) {
             if (g_ships[s_shipwrightShip].upgrades & (1 << upgrade)) {
+                bool upgradeNameFormatted = true;
+#ifdef PIRATES_MODERN
+                upgradeNameFormatted = TryPackage3ASetTokens("@UPGRADE",
+                    {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(upgrade))},
+                    [&] { g_textFormatter.SetText("@UPGRADE", upgrade); });
+#else
                 g_textFormatter.SetText("@UPGRADE", upgrade);
-                DrawHudModel(&g_upgradeIconModels[upgrade],
-                          ShipwrightLeft() - g_hudWidth / 5 + g_hudWidth / 2 + 80, upgradeY + 8, 55.0f, 0.0f);
-                DrawHudText(NULL, g_strBuffer, ShipwrightLeft() - g_hudWidth / 5 + g_hudWidth / 2 + 88,
-                            upgradeY, 55, s_shipwrightTextColour, HUD_ALIGN_LEFT, -1, 0);
+#endif
+                if (upgradeNameFormatted) {
+                    DrawHudModel(&g_upgradeIconModels[upgrade],
+                              ShipwrightLeft() - g_hudWidth / 5 + g_hudWidth / 2 + 80, upgradeY + 8, 55.0f, 0.0f);
+                    DrawHudText(NULL, g_strBuffer, ShipwrightLeft() - g_hudWidth / 5 + g_hudWidth / 2 + 88,
+                                upgradeY, 55, s_shipwrightTextColour, HUD_ALIGN_LEFT, -1, 0);
+                }
                 upgradeY += 16;
             }
         }
@@ -545,22 +688,31 @@ void Shipwright::Run()
             }
         } else {
             m_buttons[SA_Repair]->SetAppCulled(false);
+            bool repairButtonFormatted = true;
+#ifdef PIRATES_MODERN
+            repairButtonFormatted = TryPackage3ASetTokens("Repair\n@NUM gold",
+                {Utf8FormatArgument::Number(repairCost)},
+                [&] { g_textFormatter.SetText("Repair\n@NUM gold", repairCost); });
+#else
             g_textFormatter.SetText("Repair\n@NUM gold", repairCost);
-            g_hudTextSize = 60;
-            int width = (int)MeasureTextScaled(NULL, g_strBuffer);
-            if (m_selected == SA_Repair) {
-                g_hudModelCount += s_shipwrightBarDepth;
-                g_bHudDepthReversed = true;
-                DrawHudQuad(NULL, 0, 0, 0, 0, ShipwrightLeft(), ShipwrightTop() + 28, width + 96, 64,
-                            s_shipwrightSelectedColour, 0xa0);
-                g_hudModelCount -= s_shipwrightBarDepth;
-                g_bHudDepthReversed = false;
-            }
-            DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 74, ShipwrightTop() + 86, 60,
-                        canRepair ? s_shipwrightTextColour : s_shipwrightDisabledColour, HUD_ALIGN_LEFT, -1, 0);
-            if (canRepair) {
-                AddClickRegion(SA_Repair, ShipwrightLeft() + 24, ShipwrightTop() + 78, ShipwrightLeft() + 72 + width,
-                               ShipwrightTop() + 120);
+#endif
+            if (repairButtonFormatted) {
+                g_hudTextSize = 60;
+                int width = (int)MeasureTextScaled(NULL, g_strBuffer);
+                if (m_selected == SA_Repair) {
+                    g_hudModelCount += s_shipwrightBarDepth;
+                    g_bHudDepthReversed = true;
+                    DrawHudQuad(NULL, 0, 0, 0, 0, ShipwrightLeft(), ShipwrightTop() + 28, width + 96, 64,
+                                s_shipwrightSelectedColour, 0xa0);
+                    g_hudModelCount -= s_shipwrightBarDepth;
+                    g_bHudDepthReversed = false;
+                }
+                DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 74, ShipwrightTop() + 86, 60,
+                            canRepair ? s_shipwrightTextColour : s_shipwrightDisabledColour, HUD_ALIGN_LEFT, -1, 0);
+                if (canRepair) {
+                    AddClickRegion(SA_Repair, ShipwrightLeft() + 24, ShipwrightTop() + 78,
+                                   ShipwrightLeft() + 72 + width, ShipwrightTop() + 120);
+                }
             }
         }
         if (!canSell) {
@@ -569,21 +721,30 @@ void Shipwright::Run()
             }
         } else {
             m_buttons[SA_Sell]->SetAppCulled(false);
+            bool saleButtonFormatted = true;
+#ifdef PIRATES_MODERN
+            saleButtonFormatted = TryPackage3ASetTokens("Sell\n@NUM gold",
+                {Utf8FormatArgument::Number(salePrice)},
+                [&] { g_textFormatter.SetText("Sell\n@NUM gold", salePrice); });
+#else
             g_textFormatter.SetText("Sell\n@NUM gold", salePrice);
-            g_hudTextSize = 60;
-            int width = (int)MeasureTextScaled(NULL, g_strBuffer);
-            if (m_selected == SA_Sell) {
-                g_hudModelCount += s_shipwrightBarDepth;
-                g_bHudDepthReversed = true;
-                DrawHudQuad(NULL, 0, 0, 0, 0, ShipwrightLeft(), ShipwrightTop() + 98, width + 96, 56,
-                            s_shipwrightSelectedColour, 0xa0);
-                g_hudModelCount -= s_shipwrightBarDepth;
-                g_bHudDepthReversed = false;
+#endif
+            if (saleButtonFormatted) {
+                g_hudTextSize = 60;
+                int width = (int)MeasureTextScaled(NULL, g_strBuffer);
+                if (m_selected == SA_Sell) {
+                    g_hudModelCount += s_shipwrightBarDepth;
+                    g_bHudDepthReversed = true;
+                    DrawHudQuad(NULL, 0, 0, 0, 0, ShipwrightLeft(), ShipwrightTop() + 98, width + 96, 56,
+                                s_shipwrightSelectedColour, 0xa0);
+                    g_hudModelCount -= s_shipwrightBarDepth;
+                    g_bHudDepthReversed = false;
+                }
+                DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 74, ShipwrightTop() + 136, 60, s_shipwrightTextColour,
+                            HUD_ALIGN_LEFT, -1, 0);
+                AddClickRegion(SA_Sell, ShipwrightLeft() + 24, ShipwrightTop() + 128,
+                               ShipwrightLeft() + 72 + width, ShipwrightTop() + 170);
             }
-            DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 74, ShipwrightTop() + 136, 60, s_shipwrightTextColour,
-                        HUD_ALIGN_LEFT, -1, 0);
-            AddClickRegion(SA_Sell, ShipwrightLeft() + 24, ShipwrightTop() + 128, ShipwrightLeft() + 72 + width,
-                           ShipwrightTop() + 170);
         }
         if (!canUpgrade) {
             if (m_buttons[SA_Upgrade] != NULL) {
@@ -591,22 +752,32 @@ void Shipwright::Run()
             }
         } else {
             m_buttons[SA_Upgrade]->SetAppCulled(false);
+            bool upgradeButtonFormatted = true;
+#ifdef PIRATES_MODERN
+            upgradeButtonFormatted = TryPackage3ASetTokens("Upgrade: @UPGRADE\n@NUM gold",
+                {Utf8FormatArgument::ListIndex(static_cast<std::size_t>(m_upgrade)),
+                 Utf8FormatArgument::Number(upgradeCost)},
+                [&] { g_textFormatter.SetText("Upgrade: @UPGRADE\n@NUM gold", m_upgrade, upgradeCost); });
+#else
             g_textFormatter.SetText("Upgrade: @UPGRADE\n@NUM gold", m_upgrade, upgradeCost);
-            WordWrap(35, 0);
-            g_hudTextSize = 60;
-            int width = (int)MeasureTextScaled(NULL, g_strBuffer);
-            if (m_selected == SA_Upgrade) {
-                g_hudModelCount += s_shipwrightBarDepth;
-                g_bHudDepthReversed = true;
-                DrawHudQuad(NULL, 0, 0, 0, 0, ShipwrightLeft(), ShipwrightTop() + 168, width + 96, 56,
-                            s_shipwrightSelectedColour, 0xa0);
-                g_hudModelCount -= s_shipwrightBarDepth;
-                g_bHudDepthReversed = false;
+#endif
+            if (upgradeButtonFormatted) {
+                WordWrap(35, 0);
+                g_hudTextSize = 60;
+                int width = (int)MeasureTextScaled(NULL, g_strBuffer);
+                if (m_selected == SA_Upgrade) {
+                    g_hudModelCount += s_shipwrightBarDepth;
+                    g_bHudDepthReversed = true;
+                    DrawHudQuad(NULL, 0, 0, 0, 0, ShipwrightLeft(), ShipwrightTop() + 168, width + 96, 56,
+                                s_shipwrightSelectedColour, 0xa0);
+                    g_hudModelCount -= s_shipwrightBarDepth;
+                    g_bHudDepthReversed = false;
+                }
+                DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 74, ShipwrightTop() + 186, 60, s_shipwrightTextColour,
+                            HUD_ALIGN_LEFT, -1, 0);
+                AddClickRegion(SA_Upgrade, ShipwrightLeft() + 24, ShipwrightTop() + 178,
+                               ShipwrightLeft() + 72 + width, ShipwrightTop() + 220);
             }
-            DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 74, ShipwrightTop() + 186, 60, s_shipwrightTextColour,
-                        HUD_ALIGN_LEFT, -1, 0);
-            AddClickRegion(SA_Upgrade, ShipwrightLeft() + 24, ShipwrightTop() + 178, ShipwrightLeft() + 72 + width,
-                           ShipwrightTop() + 220);
         }
         for (int i = 0; i < FLEET_SIZE; ++i) {
             FxWidget* button = m_buttons[SHIPWRIGHT_BUTTON_SHIP + i];
@@ -657,9 +828,17 @@ void Shipwright::Run()
         int active = m_listener->m_activeButton;
         if (IsShipwrightShipButton(active)) {
             int slot = active - SHIPWRIGHT_BUTTON_SHIP;
+            bool shipNumberFormatted = true;
+#ifdef PIRATES_MODERN
+            shipNumberFormatted = TryPackage3ASetTokens("Ship #@NUM", {Utf8FormatArgument::Number(slot + 1)},
+                [&] { g_textFormatter.SetText("Ship #@NUM", slot + 1); });
+#else
             g_textFormatter.SetText("Ship #@NUM", slot + 1);
-            DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 56 + slot * 42, ShipwrightBottom() + 22, 51,
-                        s_shipwrightTextColour, HUD_ALIGN_CENTRED, -1, 0);
+#endif
+            if (shipNumberFormatted) {
+                DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 56 + slot * 42, ShipwrightBottom() + 22, 51,
+                            s_shipwrightTextColour, HUD_ALIGN_CENTRED, -1, 0);
+            }
         }
         DrawContinueButton(g_hudHeight - 90, false, g_hudWidth - 58, SHIPWRIGHT_REGION_EXIT);
         RenderFrame(false, 0.0f, NULL);
@@ -726,20 +905,57 @@ void Shipwright::Run()
             if (mustDumpCargo || losesCrew) {
                 int tons = abs(space - g_shipTypes[g_ships[s_shipwrightShip].type].maxCargo);
                 int crew = abs(g_shipTypes[g_ships[s_shipwrightShip].type].maxCrew - crewCapacity + g_player.crew);
+                bool saleConfirmationFormatted = true;
                 if (mustDumpCargo) {
                     if (losesCrew) {
-                        g_textFormatter.SetText("Are you sure you want to sell this ship and dump @NUM tons of cargo and "
-                                          "lose @NUM crew?\n 'Yes, I'm sure.'\n 'On second thought, no.'\n",
-                                          tons, crew);
+                        const char* confirmation =
+                            "Are you sure you want to sell this ship and dump @NUM tons of cargo and lose @NUM crew?\n "
+                            "'Yes, I'm sure.'\n 'On second thought, no.'\n";
+#ifdef PIRATES_MODERN
+                        saleConfirmationFormatted = TryPackage3ASetTokens(confirmation,
+                            {Utf8FormatArgument::Number(tons), Utf8FormatArgument::Number(crew)},
+                            [&] { g_textFormatter.SetText(
+                                "Are you sure you want to sell this ship and dump @NUM tons of cargo and "
+                                "lose @NUM crew?\n 'Yes, I'm sure.'\n 'On second thought, no.'\n", tons, crew); });
+#else
+                        g_textFormatter.SetText(
+                            "Are you sure you want to sell this ship and dump @NUM tons of cargo and "
+                            "lose @NUM crew?\n 'Yes, I'm sure.'\n 'On second thought, no.'\n", tons, crew);
+#endif
                     } else {
-                        g_textFormatter.SetText("Are you sure you want to sell this ship and dump @NUM tons of cargo?\n "
-                                          "'Yes, I'm sure.'\n 'On second thought, no.'\n",
-                                          tons);
+                        const char* confirmation =
+                            "Are you sure you want to sell this ship and dump @NUM tons of cargo?\n "
+                            "'Yes, I'm sure.'\n 'On second thought, no.'\n";
+#ifdef PIRATES_MODERN
+                        saleConfirmationFormatted = TryPackage3ASetTokens(confirmation,
+                            {Utf8FormatArgument::Number(tons)},
+                            [&] { g_textFormatter.SetText(
+                                "Are you sure you want to sell this ship and dump @NUM tons of cargo?\n "
+                                "'Yes, I'm sure.'\n 'On second thought, no.'\n", tons); });
+#else
+                        g_textFormatter.SetText(
+                            "Are you sure you want to sell this ship and dump @NUM tons of cargo?\n "
+                            "'Yes, I'm sure.'\n 'On second thought, no.'\n", tons);
+#endif
                     }
                 } else {
-                    g_textFormatter.SetText("Are you sure you want to sell this ship and lose @NUM crew?\n 'Yes, I'm "
-                                      "sure.'\n 'On second thought, no.'\n",
-                                      crew);
+                    const char* confirmation =
+                        "Are you sure you want to sell this ship and lose @NUM crew?\n 'Yes, I'm sure.'\n "
+                        "'On second thought, no.'\n";
+#ifdef PIRATES_MODERN
+                    saleConfirmationFormatted = TryPackage3ASetTokens(confirmation,
+                        {Utf8FormatArgument::Number(crew)},
+                        [&] { g_textFormatter.SetText(
+                            "Are you sure you want to sell this ship and lose @NUM crew?\n 'Yes, I'm "
+                            "sure.'\n 'On second thought, no.'\n", crew); });
+#else
+                    g_textFormatter.SetText(
+                        "Are you sure you want to sell this ship and lose @NUM crew?\n 'Yes, I'm "
+                        "sure.'\n 'On second thought, no.'\n", crew);
+#endif
+                }
+                if (!saleConfirmationFormatted) {
+                    break;
                 }
                 {
                     FxWidgetPtr spRoot = m_widgets->m_root;
