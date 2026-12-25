@@ -82,11 +82,20 @@ void TradeDrawMerchant() {
     Require(Package3AHas("Total stock: @NUM tons"), "T16 merchant stock total was not formatted");
 
     const Package3AEvent* trader = FindContaining("@TRADER");
-    Require(trader != NULL && trader->text.find("Купец") != std::string::npos,
+    Require(trader != NULL && trader->text.find("Торговец") != std::string::npos,
             "T9 TM_Merchant must map to the first trader entry");
     const Package3AEvent* name = Package3AFindLast("@PCNAME");
     Require(name != NULL && name->text.find("Иван") != std::string::npos,
             "T8 must decode the CP1251 player name through the UTF-8 name bridge");
+    const Package3AEvent* firstItem = NULL;
+    for (const Package3AEvent& event : Package3AEvents()) {
+        if (event.formatted && event.source == "@ITEM") {
+            firstItem = &event;
+            break;
+        }
+    }
+    Require(firstItem != NULL && firstItem->text == "Золото",
+            "T14 must format the gold item even though the row does not draw its item label");
     Require(CountSource("@NUM gold") == 8,
             "T10/T11 gold variants and all six T13 price values must use Number arguments");
     Require(CountSource("@NUM guns") == 2,
@@ -111,7 +120,7 @@ void TradeDrawLoot() {
     Require(Package3AHas("@NUM gold pieces plundered!"), "T17 plundered-gold text was not formatted");
     Require(Package3AHas("Total cargo: @NUM tons"), "T16 loot cargo total was not formatted");
     const Package3AEvent* trader = FindContaining("@TRADER");
-    Require(trader != NULL && trader->text.find("Добыча") != std::string::npos,
+    Require(trader != NULL && trader->text.find("Добыча!") != std::string::npos,
             "T9 TM_Loot must map to the second trader entry");
     RequireUtf8Events();
 }
@@ -127,7 +136,7 @@ void TradeTooltips() {
         screen.Run();
         Require(Package3AHas("Buy @ITEM for @NUM gold"), "T1 buy tooltip was not executed");
         const Package3AEvent* tip = Package3AFindLast("Buy @ITEM for @NUM gold");
-        Require(tip != NULL && tip->text == "Buy Еда for 8 gold",
+        Require(tip != NULL && tip->text == "Buy Провизия for 8 gold",
                 "T1 must keep the Food ListIndex and the Number price in order");
     }
 
@@ -141,7 +150,7 @@ void TradeTooltips() {
         screen.Run();
         Require(Package3AHas("Take @ITEM"), "T3 take tooltip was not executed");
         const Package3AEvent* tip = Package3AFindLast("Take @ITEM");
-        Require(tip != NULL && tip->text == "Take Еда",
+        Require(tip != NULL && tip->text == "Take Провизия",
                 "T3 must pass the Food ListIndex without a price argument");
     }
 
@@ -154,7 +163,7 @@ void TradeTooltips() {
         screen.Run();
         Require(Package3AHas("Sell @ITEM for @NUM gold"), "T2 sell tooltip was not executed");
         const Package3AEvent* tip = Package3AFindLast("Sell @ITEM for @NUM gold");
-        Require(tip != NULL && tip->text == "Sell Еда for 8 gold",
+        Require(tip != NULL && tip->text == "Sell Провизия for 8 gold",
                 "T2 must keep the Food ListIndex before the Number price");
     }
 
@@ -168,7 +177,7 @@ void TradeTooltips() {
         screen.Run();
         Require(Package3AHas("Drop @ITEM"), "T4 drop tooltip was not executed");
         const Package3AEvent* tip = Package3AFindLast("Drop @ITEM");
-        Require(tip != NULL && tip->text == "Drop Еда",
+        Require(tip != NULL && tip->text == "Drop Провизия",
                 "T4 must pass the Food ListIndex without a price argument");
     }
 
@@ -239,6 +248,16 @@ void ShipwrightStandard() {
     const Package3AEvent* name = Package3AFindLast("'@SHIPNAME'");
     Require(name != NULL && name->text.find("Альбатрос") != std::string::npos,
             "S2 must decode the CP1251 ship name");
+    const Package3AEvent* shipType = Package3AFindLast("@SHIPTYPE (@NUM tons)");
+    Require(shipType != NULL && shipType->text == "Шлюп (200 tons)",
+            "S1 must use the real SHIPTYPE ListIndex and the numeric tonnage argument");
+    const Package3AEvent* upgradeName = Package3AFindLast("@UPGRADE");
+    Require(upgradeName != NULL && upgradeName->text == "Тройные гамаки",
+            "S11 must map the owned-upgrade ListIndex to its real Russian catalogue value");
+    const Package3AEvent* upgradeButton = Package3AFindLast("Upgrade: @UPGRADE\\n@NUM gold");
+    Require(upgradeButton != NULL &&
+                upgradeButton->text.find("Upgrade: Медная обшивка\\n") == 0,
+            "S14 must select the offered upgrade at the supplied ListIndex");
     RequireUtf8Events();
 }
 
@@ -273,6 +292,8 @@ void ShipwrightUnaffordableCost() {
     Require(combined->text.find("The shipwright offers to upgrade your ship with ") <
                 combined->text.find(expectedCostText),
             "S7 offer fragment must precede the S8 cost fragment");
+    Require(combined->text.find("Медная обшивка (быстрее поворачивать).") != std::string::npos,
+            "S7 must preserve distinct UPGRADE and linked UPGRADED values at the same ListIndex");
     RequireUtf8Events();
 }
 
