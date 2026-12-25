@@ -1,0 +1,352 @@
+#include "formatter_package_3a_test_support.h"
+#include "utf8_name_lifecycle_support.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "core/StringTable.h"
+#include "core/TextWrap.h"
+#include "core/Utf8FormatName.h"
+#include "core/Utf8Text.h"
+#include "game/GameGlobals.h"
+#include "input/Input.h"
+#include "town/TradeScreen.h"
+#include "town/Shipwright.h"
+
+namespace {
+void Require(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+const Package3AEvent* FindContaining(const char* fragment) {
+    for (const Package3AEvent& event : Package3AEvents()) {
+        if (event.source.find(fragment) != std::string::npos) return &event;
+    }
+    return NULL;
+}
+
+int CountSource(const char* source) {
+    int count = 0;
+    for (const Package3AEvent& event : Package3AEvents()) {
+        if (event.source == source) ++count;
+    }
+    return count;
+}
+
+void RequireUtf8Events() {
+    for (const Package3AEvent& event : Package3AEvents()) {
+        if (!event.formatted) continue;
+        Utf8Text text;
+        Require(Utf8Text::TryCreate(event.text, text), "consumer emitted invalid UTF-8");
+    }
+}
+
+void Setup() {
+    Package3AReset();
+    Package3AResetGameState();
+    Package3AInitializeFormatter();
+    Package3ASetPlayerNames();
+}
+
+void FillMerchant(int* stock, int* prices) {
+    memset(stock, 0, sizeof(int) * GOOD_TYPE_COUNT);
+    memset(prices, 0, sizeof(int) * GOOD_TYPE_COUNT);
+    stock[GT_Gold] = 30000;
+    prices[GT_Gold] = 1; // Non-zero identifies the merchant path.
+    for (int good = GT_Food; good <= GT_Cannons; ++good) {
+        stock[good] = 10 + good;
+        prices[good] = 5 + good * 3;
+        g_player.stock[good] = 6 + good;
+    }
+    g_player.stock[GT_Gold] = 100000;
+    g_ships[0].stock.goods[0] = 0;
+}
+
+void TradeDrawMerchant() {
+    Setup();
+    int stock[GOOD_TYPE_COUNT], prices[GOOD_TYPE_COUNT];
+    FillMerchant(stock, prices);
+    TradeScreen screen(false, 0, TM_Merchant, stock, prices, TRADE_NO_PRIZE);
+    screen.Draw();
+
+    Require(Package3AHas("Sell All!"), "T7 Sell All literal was not executed");
+    Require(Package3AHas("@PCNAME"), "T8 player-name bridge was not executed");
+    Require(Package3AHas("@TRADER"), "T9 trader token was not executed");
+    Require(CountSource("@ITEM") == GOOD_TYPE_COUNT, "T14 must format every goods row, including gold");
+    Require(Package3AHas("(@NUM months)"), "T12 month count was not formatted");
+    Require(Package3AHas("Space in hold: @NUM tons"), "T15 hold-space text was not formatted");
+    Require(Package3AHas("Total stock: @NUM tons"), "T16 merchant stock total was not formatted");
+
+    const Package3AEvent* trader = FindContaining("@TRADER");
+    Require(trader != NULL && trader->text.find("Купец") != std::string::npos,
+            "T9 TM_Merchant must map to the first trader entry");
+    const Package3AEvent* name = Package3AFindLast("@PCNAME");
+    Require(name != NULL && name->text.find("Иван") != std::string::npos,
+            "T8 must decode the CP1251 player name through the UTF-8 name bridge");
+    Require(FindContaining("gold") != NULL && FindContaining("guns") != NULL && FindContaining("tons") != NULL,
+            "T10/T11 dynamic gold, guns and tons branches were not all exercised");
+    RequireUtf8Events();
+}
+
+void TradeDrawLoot() {
+    Setup();
+    int stock[GOOD_TYPE_COUNT] = {};
+    int prices[GOOD_TYPE_COUNT] = {};
+    stock[GT_Gold] = 1450;
+    for (int good = GT_Food; good <= GT_Cannons; ++good) stock[good] = 2 + good;
+    prices[GT_Gold] = 0; // Loot mode is determined by the zero gold price.
+    TradeScreen screen(false, 0, TM_Loot, stock, prices, TRADE_NO_PRIZE);
+    screen.Draw();
+
+    Require(Package3AHas("Take All!"), "T6 Take All literal was not executed");
+    Require(Package3AHas("@TRADER"), "T9 loot trader token was not executed");
+    Require(Package3AHas("@NUM gold pieces plundered!"), "T17 plundered-gold text was not formatted");
+    Require(Package3AHas("Total cargo: @NUM tons"), "T16 loot cargo total was not formatted");
+    const Package3AEvent* trader = FindContaining("@TRADER");
+    Require(trader != NULL && trader->text.find("Добыча") != std::string::npos,
+            "T9 TM_Loot must map to the second trader entry");
+    RequireUtf8Events();
+}
+
+void TradeTooltips() {
+    Setup();
+    int stock[GOOD_TYPE_COUNT], prices[GOOD_TYPE_COUNT];
+    FillMerchant(stock, prices);
+    Package3ASetInput({VK_ESCAPE});
+    {
+        TradeScreen screen(false, 0, TM_Merchant, stock, prices, TRADE_NO_PRIZE);
+        screen.m_listener->m_activeButton = TRADE_BUTTON_BUY + (GT_Food - GT_Food);
+        screen.Run();
+        Require(Package3AHas("Buy @ITEM for @NUM gold"), "T1 buy tooltip was not executed");
+    }
+
+    Setup();
+    FillMerchant(stock, prices);
+    prices[GT_Food] = 0;
+    Package3ASetInput({VK_ESCAPE});
+    {
+        TradeScreen screen(false, 0, TM_Loot, stock, prices, TRADE_NO_PRIZE);
+        screen.m_listener->m_activeButton = TRADE_BUTTON_BUY + (GT_Food - GT_Food);
+        screen.Run();
+        Require(Package3AHas("Take @ITEM"), "T3 take tooltip was not executed");
+    }
+
+    Setup();
+    FillMerchant(stock, prices);
+    Package3ASetInput({VK_ESCAPE});
+    {
+        TradeScreen screen(false, 0, TM_Merchant, stock, prices, TRADE_NO_PRIZE);
+        screen.m_listener->m_activeButton = TRADE_BUTTON_SELL + (GT_Food - GT_Food);
+        screen.Run();
+        Require(Package3AHas("Sell @ITEM for @NUM gold"), "T2 sell tooltip was not executed");
+    }
+
+    Setup();
+    FillMerchant(stock, prices);
+    prices[GT_Food] = 0;
+    Package3ASetInput({VK_ESCAPE});
+    {
+        TradeScreen screen(false, 0, TM_Loot, stock, prices, TRADE_NO_PRIZE);
+        screen.m_listener->m_activeButton = TRADE_BUTTON_SELL + (GT_Food - GT_Food);
+        screen.Run();
+        Require(Package3AHas("Drop @ITEM"), "T4 drop tooltip was not executed");
+    }
+
+    Setup();
+    FillMerchant(stock, prices);
+    g_package3ATestHitRegion = TR_SellAll;
+    Package3ASetInput({VK_ESCAPE});
+    {
+        TradeScreen screen(false, 0, TM_Merchant, stock, prices, TRADE_NO_PRIZE);
+        screen.Run();
+        Require(Package3AHas("Sell all cargo for @NUM gold"), "T5 sell-all tooltip was not executed");
+    }
+    RequireUtf8Events();
+}
+
+void PrepareShipwright(int gold, short upgrades) {
+    Package3AResetGameState();
+    Package3ASetPlayerNames();
+    g_player.nShips = 2;
+    g_ships[0].type = ST_Sloop;
+    g_ships[1].type = ST_Sloop;
+    g_shipTypes[ST_Sloop].size = 50;
+    g_shipTypes[ST_Sloop].maxCargo = 200;
+    g_shipTypes[ST_Sloop].maxCrew = 80;
+    g_shipTypes[ST_Sloop].maxCannons = 20;
+    g_ships[0].sailDamage = 25;
+    g_ships[0].hullDamage = 35;
+    g_ships[0].upgrades = upgrades;
+    g_ships[0].nameIndex = 0;
+    g_player.stock[GT_Gold] = gold;
+    g_player.crew = 20;
+    g_player.stock[GT_Food] = 0;
+    g_cityStats[0].nation = NAT_English;
+    g_cityStats[0].type = CT_EnglishCity;
+    g_package3ATestShipIndex = 0;
+}
+
+void ShipwrightRun(int upgrade, int gold, short ownedUpgrades) {
+    PrepareShipwright(gold, ownedUpgrades);
+    Package3ASetInput({VK_ESCAPE});
+    Shipwright screen(upgrade, 0);
+    screen.m_listener->m_activeButton = SHIPWRIGHT_BUTTON_SHIP;
+    screen.Run();
+}
+
+void ShipwrightStandard() {
+    Setup();
+    ShipwrightRun(0, 100000, (short)(1 << 2));
+    Require(Package3AHas("@SHIPTYPE (@NUM tons)"), "S1 ship type/tonnage was not formatted");
+    Require(Package3AHas("@SHIPNAME"), "S2 ship name was not formatted");
+    Require(Package3AHas("cargo must be disposed"), "S3 cargo-disposal text was not formatted");
+    Require(Package3AHas("Sail Damage: @NUM%"), "S4 sail damage was not formatted");
+    Require(Package3AHas("Hull Damage: @NUM%"), "S5 hull damage was not formatted");
+    Require(Package3AHas("S7"), "S7 offered upgrade was not formatted");
+    Require(Package3AHas("Gold: @NUM"), "S9 gold amount was not formatted");
+    Require(Package3AHas("Space in hold: @NUM tons"), "S10 hold-space text was not formatted");
+    Require(Package3AHas("@UPGRADE"), "S11 owned upgrade list was not formatted");
+    Require(Package3AHas("Repair\n@NUM gold"), "S12 repair button was not formatted");
+    Require(Package3AHas("Sell\n@NUM gold"), "S13 sale button was not formatted");
+    Require(Package3AHas("Upgrade: @UPGRADE\n@NUM gold"), "S14 upgrade button was not formatted");
+    Require(Package3AHas("Ship @NUM"), "S15 ship-number text was not formatted");
+    const Package3AEvent* name = Package3AFindLast("@SHIPNAME");
+    Require(name != NULL && name->text.find("Альбатрос") != std::string::npos,
+            "S2 must decode the CP1251 ship name");
+    RequireUtf8Events();
+}
+
+void ShipwrightOwnedUpgrade() {
+    Setup();
+    ShipwrightRun(0, 100000, (short)(1 << 0));
+    Require(Package3AHas("S6"), "S6 owned-upgrade text was not formatted");
+    Require(!Package3AHas("S7"), "owned upgrade must not take the offered-upgrade path");
+    RequireUtf8Events();
+}
+
+void ShipwrightUnaffordableAtomic() {
+    Setup();
+    PrepareShipwright(0, 0);
+    const std::string longName(1005, 'Я');
+    // Keep both token values valid UTF-8 and make S7 fit, but force S8's append over 4095 bytes.
+    auto setLongList = [&](const char* name) {
+        TextVariable* variable = NULL;
+        for (unsigned int i = 0; i < g_textFormatter.m_variables.GetSize(); ++i) {
+            if (_stricmp(g_textFormatter.m_variables.GetAt(i)->name.m_chars, name) == 0) {
+                variable = g_textFormatter.m_variables.GetAt(i);
+                break;
+            }
+        }
+        Require(variable != NULL && variable->values != NULL, "upgrade fixture variable missing");
+        for (int i = 0; i < 8; ++i) variable->values->SetAt(i, String(longName.c_str()));
+        variable->valuesAreUtf8 = true;
+    };
+    setLongList("UPGRADE");
+    setLongList("UPGRADED");
+
+    Package3ASetInput({VK_ESCAPE});
+    Shipwright screen(0, 0);
+    screen.m_listener->m_activeButton = SHIPWRIGHT_BUTTON_SHIP;
+    screen.Run();
+
+    const Package3AEvent* first = Package3AFindLast("S7");
+    const Package3AEvent* cost = Package3AFindLast("S8");
+    const Package3AEvent* combined = Package3AFindLast("S7+S8");
+    Require(first != NULL && first->formatted, "S7 prefix must fit in the staging buffer");
+    Require(cost != NULL && !cost->formatted, "S8 append must fail at the configured capacity");
+    Require(combined != NULL && !combined->formatted, "S7+S8 must report failure atomically");
+    Require(combined->text.find("Hull Damage:") != std::string::npos,
+            "failed S8 append must not publish the staged S7 prefix");
+}
+
+void ShipwrightSaleConfirmation(bool cargo, bool crew, const char* expectedSource) {
+    Setup();
+    PrepareShipwright(100000, 0);
+    g_shipTypes[ST_Sloop].maxCargo = 100;
+    g_shipTypes[ST_Sloop].maxCrew = 60;
+    if (cargo) g_player.stock[GT_Food] = 180;
+    if (crew) g_player.crew = 120;
+    Package3ASetInput({INPUT_KEY_REGION + SA_Sell, VK_ESCAPE});
+    Shipwright screen(SHIPWRIGHT_NO_UPGRADE, 0);
+    screen.m_listener->m_activeButton = SHIPWRIGHT_BUTTON_SHIP;
+    screen.Run();
+    Require(Package3AHas(expectedSource), "expected sale confirmation variant was not formatted");
+    RequireUtf8Events();
+}
+
+void NameMetadata() {
+    Setup();
+    NameRecord record;
+    LifecycleTest::SetRecord(record, std::string("\xCC\xE0\xF0\xE8\xFF", 5), NG_FEMALE, 1);
+    const auto name = Utf8FormatName::TryCreate(record);
+    Require(name.has_value(), "NameRecord bridge rejected a valid CP1251 female plural name");
+    Package3AAddNameMetadataTranslation(NG_FEMALE, 1, "Metadata: @GENERIC_TEST__FEMALE_PLURAL0");
+    Utf8Text output;
+    Require(g_textFormatter.FormatUtf8("@GENERIC_TEST", {*name}, &output),
+            "typed name token failed to format");
+    Require(output.Bytes().find("Metadata: Мария") != std::string::npos,
+            "name bridge did not preserve the female/plural metadata used by catalogue lookup");
+}
+
+void Utf8WrapTruncate() {
+    Setup();
+    std::string text;
+    for (int i = 0; i < 12; ++i) text += "Торговый корабль перевозит товары и припасы. ";
+    strcpy(g_strBuffer, text.c_str());
+    const int lines = WordWrap(28, 0);
+    Require(lines > 1, "WordWrap did not wrap the multibyte UTF-8 paragraph");
+    Utf8Text wrapped;
+    Require(Utf8Text::TryCreate(g_strBuffer, wrapped), "WordWrap corrupted a UTF-8 code point");
+
+    strcpy(g_strBuffer, text.c_str());
+    const bool truncated = TruncateTextToWidth(100, NULL);
+    Require(truncated, "TruncateTextToWidth did not truncate the long UTF-8 heading");
+    Utf8Text shortened;
+    Require(Utf8Text::TryCreate(g_strBuffer, shortened), "TruncateTextToWidth corrupted UTF-8");
+}
+
+void LegacyPath() {
+    Setup();
+    g_textFormatter.m_language = LANGUAGE_ENGLISH_US;
+    g_textFormatter.m_stringTable = NULL;
+    int stock[GOOD_TYPE_COUNT], prices[GOOD_TYPE_COUNT];
+    FillMerchant(stock, prices);
+    Package3ASetInput({VK_ESCAPE});
+    TradeScreen screen(false, 0, TM_Merchant, stock, prices, TRADE_NO_PRIZE);
+    screen.m_listener->m_activeButton = TRADE_BUTTON_BUY;
+    screen.Run();
+    const Package3AEvent* tip = Package3AFindLast("TradeScreen tooltip");
+    Require(tip != NULL && tip->text.find("Buy") != std::string::npos,
+            "non-Russian consumer path did not retain the legacy tooltip formatting");
+}
+}
+
+int main(int argc, char** argv) {
+    try {
+        if (argc != 2) throw std::runtime_error("expected one test case name");
+        const std::string name = argv[1];
+        if (name == "trade_merchant_draw") TradeDrawMerchant();
+        else if (name == "trade_loot_draw") TradeDrawLoot();
+        else if (name == "trade_tooltips") TradeTooltips();
+        else if (name == "shipwright_standard") ShipwrightStandard();
+        else if (name == "shipwright_owned_upgrade") ShipwrightOwnedUpgrade();
+        else if (name == "shipwright_unaffordable_atomic") ShipwrightUnaffordableAtomic();
+        else if (name == "shipwright_sale_both") ShipwrightSaleConfirmation(true, true, "S16");
+        else if (name == "shipwright_sale_cargo_only") ShipwrightSaleConfirmation(true, false, "S17");
+        else if (name == "shipwright_sale_crew_only") ShipwrightSaleConfirmation(false, true, "S18");
+        else if (name == "name_metadata") NameMetadata();
+        else if (name == "utf8_wrap_truncate") Utf8WrapTruncate();
+        else if (name == "legacy_behavior") LegacyPath();
+        else throw std::runtime_error("unknown test case: " + name);
+        std::cout << "PASS " << name << "\n";
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "FAIL: " << error.what() << "\n";
+        return 1;
+    }
+}
