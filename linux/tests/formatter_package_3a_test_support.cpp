@@ -57,7 +57,6 @@ Sound2D* g_menuHighlightSound = NULL;
 Sound2D* g_menuRefusedSound = NULL;
 Sound2D* g_tradeCoinSound = NULL;
 int g_leaderScenePlayingAnim = 0, g_leaderScenePrevAnim = 0, g_leaderSceneQueuedAnim = 0;
-SceneModel g_goodIcons[GOOD_TYPE_COUNT]; // Real GameState::DrawGoldPile consumes the gold model dimensions.
 
 short g_clickRegionY1[CLICK_REGION_MAX];
 short g_clickRegionX1[CLICK_REGION_MAX];
