@@ -247,7 +247,6 @@ NiTexture* LoadInterfaceTexture(const char*, int, int, int* width, int* height) 
     return NULL;
 }
 SceneModel* DrawHudModel(SceneModel*, int, int, float, float) { return NULL; }
-void DrawGoldPile(int, int, int, int) {}
 void DrawContinueButton(int, bool, int, int) {}
 void RenderFrame(bool, float, const NiPoint3*) {}
 void QueuePlayOrResume2D(Sound2D**, int, int, int, int, float, int) {}
