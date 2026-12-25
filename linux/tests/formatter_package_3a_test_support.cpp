@@ -44,6 +44,7 @@ int g_package3ATestHitRegion = -1;
 int g_interfaceWidth = 640, g_interfaceHeight = 480;
 int g_hudTextSize = 100, g_hudModelCount = 0;
 double g_elapsedScaledInputLogTimeMs = 0.0, g_currentScaledInputLogTimeMs = 0.0;
+double g_elapsedScaledInputLogTimeSecs = 0.0;
 bool g_bHudDepthReversed = false;
 int g_hudDrawShiftX = 0, g_hudDrawShiftY = 0;
 float g_hudDrawSubX = 0.0f, g_hudDrawSubY = 0.0f;
@@ -205,6 +206,7 @@ int GetRawInput(const char*) {
 
 bool WasRawInputFromGamepad() { return false; }
 int WithPlainPauseKey(const char*, int key) { return key; }
+bool UsePadPrompts() { return false; }
 bool IsLastInputGamepad() { return false; }
 bool IsLastButtonInputGamepad() { return false; }
 int GetInterfacePixelWidth() { return 1024; }
