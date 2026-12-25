@@ -125,6 +125,26 @@ inline bool TryGroupAUtf8SetLiteral(const char* source)
         source, g_strBuffer, sizeof(g_strBuffer));
 }
 
+inline void TrimUtf8PriceTitle(char* title)
+{
+    constexpr char kUtf8Ellipsis[] = "\xE2\x80\xA6";
+    constexpr std::size_t kUtf8EllipsisLength = sizeof(kUtf8Ellipsis) - 1;
+    std::size_t length = strlen(title);
+
+    for (;;) {
+        if (length >= kUtf8EllipsisLength &&
+            memcmp(title + length - kUtf8EllipsisLength, kUtf8Ellipsis, kUtf8EllipsisLength) == 0) {
+            length -= kUtf8EllipsisLength;
+        } else if (length > 0 && title[length - 1] == '.') {
+            --length;
+        } else {
+            break;
+        }
+    }
+
+    title[length] = '\0';
+}
+
 }  // namespace
 #endif  // PIRATES_MODERN
 
@@ -796,14 +816,26 @@ void DrawCityPrices(int cityIndex)
 #endif
         strcpy(savedText, g_strBuffer);
 #ifdef PIRATES_MODERN
-        if (!TryGroupAUtf8SetLiteral("Prices..."))
+        const bool utf8Title = TryGroupAUtf8SetLiteral("Prices...");
+        if (!utf8Title)
 #endif
         {
             g_textFormatter.SetText("Prices...");
         }
+#ifdef PIRATES_MODERN
+        if (utf8Title) {
+            // 0x85 is part of UTF-8 code points too; only remove complete ellipses or ASCII periods.
+            TrimUtf8PriceTitle(g_strBuffer);
+        }
+#endif
         String title;
         title = g_strBuffer;
-        title.TrimEnd(".\x85");
+#ifdef PIRATES_MODERN
+        if (!utf8Title)
+#endif
+        {
+            title.TrimEnd(".\x85");
+        }
         g_hudTextSize = s_pricesTitleSize;
         DrawHudText(NULL, title.m_chars, g_hudWidth * 7 / 10 - 32, g_hudHeight / 24 + 4,
                     g_hudTextSize, 0xffffffff, HUD_ALIGN_LEFT, -1, 0);
