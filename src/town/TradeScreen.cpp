@@ -21,9 +21,7 @@
 #ifdef PIRATES_MODERN
 #include "platform/Gamepad.h"
 #endif
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-#include "formatter_package_3a_test_support.h"
-#endif
+#include "core/FormatterPackage3ATestHooks.h"
 #include "render/FAnimation.h"
 #include "render/FrameRender.h"
 #include "render/HudDraw.h"
@@ -48,16 +46,6 @@
 
 #ifdef PIRATES_MODERN
 namespace {
-void RecordPackage3A(const char* source, bool formatted, bool utf8Formatted, const char* text) {
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-    Package3ARecord(source, formatted, utf8Formatted, text);
-#else
-    (void)source;
-    (void)formatted;
-    (void)utf8Formatted;
-    (void)text;
-#endif
-}
 
 template <typename LegacyFormat>
 bool TryPackage3ASetTokens(const char* source, std::initializer_list<Utf8FormatArgument> arguments,
@@ -69,7 +57,7 @@ bool TryPackage3ASetTokens(const char* source, std::initializer_list<Utf8FormatA
         if (!utf8Formatted) {
             legacyFormat();
         }
-        RecordPackage3A(source, true, utf8Formatted, g_strBuffer);
+        FormatterPackage3A::Record(source, true, utf8Formatted, g_strBuffer);
         return true;
     }
     legacyFormat();
@@ -85,7 +73,7 @@ bool TryPackage3ASetLiteral(const char* source, LegacyFormat&& legacyFormat)
         if (!utf8Formatted) {
             legacyFormat();
         }
-        RecordPackage3A(source, true, utf8Formatted, g_strBuffer);
+        FormatterPackage3A::Record(source, true, utf8Formatted, g_strBuffer);
         return true;
     }
     legacyFormat();
@@ -103,7 +91,7 @@ bool TryPackage3ASetName(const char* source, const NameRecord& record, LegacyFor
         if (!utf8Formatted) {
             legacyFormat();
         }
-        RecordPackage3A(source, true, utf8Formatted, g_strBuffer);
+        FormatterPackage3A::Record(source, true, utf8Formatted, g_strBuffer);
         return true;
     }
     legacyFormat();
@@ -625,7 +613,7 @@ void TradeScreen::Run()
         }
 #endif
 #ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-        if (showTip) RecordPackage3A("TradeScreen tooltip", true, false, g_strBuffer);
+        if (showTip) FormatterPackage3A::Record("TradeScreen tooltip", true, false, g_strBuffer);
 #else
         if (showTip) {
             spTip->SetText(g_strBuffer);
