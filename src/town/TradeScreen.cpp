@@ -48,17 +48,29 @@
 
 #ifdef PIRATES_MODERN
 namespace {
+void RecordPackage3A(const char* source, bool formatted, bool utf8Formatted, const char* text) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+    Package3ARecord(source, formatted, utf8Formatted, text);
+#else
+    (void)source;
+    (void)formatted;
+    (void)utf8Formatted;
+    (void)text;
+#endif
+}
+
 template <typename LegacyFormat>
 bool TryPackage3ASetTokens(const char* source, std::initializer_list<Utf8FormatArgument> arguments,
                            LegacyFormat&& legacyFormat)
 {
     if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
-        const bool formatted = TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, arguments,
-                                                            g_strBuffer, sizeof(g_strBuffer));
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-        Package3ARecord(source, formatted, formatted ? g_strBuffer : "");
-#endif
-        return formatted;
+        const bool utf8Formatted = TryFormatUtf8TokensToBuffer(
+            g_textFormatter, LANGUAGE_RUSSIAN, source, arguments, g_strBuffer, sizeof(g_strBuffer));
+        if (!utf8Formatted) {
+            legacyFormat();
+        }
+        RecordPackage3A(source, true, utf8Formatted, g_strBuffer);
+        return true;
     }
     legacyFormat();
     return true;
@@ -68,12 +80,13 @@ template <typename LegacyFormat>
 bool TryPackage3ASetLiteral(const char* source, LegacyFormat&& legacyFormat)
 {
     if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
-        const bool formatted = TryFormatUtf8LiteralToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, g_strBuffer,
-                                                             sizeof(g_strBuffer));
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-        Package3ARecord(source, formatted, formatted ? g_strBuffer : "");
-#endif
-        return formatted;
+        const bool utf8Formatted = TryFormatUtf8LiteralToBuffer(
+            g_textFormatter, LANGUAGE_RUSSIAN, source, g_strBuffer, sizeof(g_strBuffer));
+        if (!utf8Formatted) {
+            legacyFormat();
+        }
+        RecordPackage3A(source, true, utf8Formatted, g_strBuffer);
+        return true;
     }
     legacyFormat();
     return true;
@@ -84,13 +97,14 @@ bool TryPackage3ASetName(const char* source, const NameRecord& record, LegacyFor
 {
     if (g_textFormatter.m_language == LANGUAGE_RUSSIAN) {
         const auto name = Utf8FormatName::TryCreate(record);
-        const bool formatted = name.has_value() &&
+        const bool utf8Formatted = name.has_value() &&
             TryFormatUtf8TokensToBuffer(g_textFormatter, LANGUAGE_RUSSIAN, source, {*name},
                                         g_strBuffer, sizeof(g_strBuffer));
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-        Package3ARecord(source, formatted, formatted ? g_strBuffer : "");
-#endif
-        return formatted;
+        if (!utf8Formatted) {
+            legacyFormat();
+        }
+        RecordPackage3A(source, true, utf8Formatted, g_strBuffer);
+        return true;
     }
     legacyFormat();
     return true;
@@ -611,7 +625,8 @@ void TradeScreen::Run()
         }
 #endif
 #ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-        if (showTip) Package3ARecord("TradeScreen tooltip", true, g_strBuffer);
+        if (showTip) RecordPackage3A("TradeScreen tooltip", true,
+                                            g_textFormatter.m_language == LANGUAGE_RUSSIAN, g_strBuffer);
 #else
         if (showTip) {
             spTip->SetText(g_strBuffer);
