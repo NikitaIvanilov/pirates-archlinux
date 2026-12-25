@@ -238,7 +238,6 @@ bool ShipwrightListener::OnEvent(FxWidget* widget, int event, int arg1, int arg2
     if constexpr (FormatterPackage3A::Headless) {
         return true;
     } else {
-    {
         int button = SHIPWRIGHT_BUTTON_NONE;
         if (widget != NULL) {
             for (int i = 0; i < SHIPWRIGHT_BUTTON_COUNT; ++i) {
@@ -282,7 +281,6 @@ bool ShipwrightListener::OnEvent(FxWidget* widget, int event, int arg1, int arg2
             return true;
         }
         return true;
-    }
     }
 }
 
