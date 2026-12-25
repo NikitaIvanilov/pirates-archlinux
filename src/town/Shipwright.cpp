@@ -648,11 +648,12 @@ if constexpr (!FormatterPackage3A::Headless) {
                         }
                     }
                     upgradeDescriptionFormatted = true;
-                    FormatterPackage3A::Record("S7", true, utf8Formatted, g_strBuffer);
+                    const char* observedText = utf8Formatted ? g_strBuffer : g_textFormatter.m_text.m_chars;
+                    FormatterPackage3A::Record("S7", true, utf8Formatted, observedText);
                     if (!canUpgrade) {
-                        FormatterPackage3A::Record("S8", true, utf8Formatted, g_strBuffer);
+                        FormatterPackage3A::Record("S8", true, utf8Formatted, observedText);
                     }
-                    FormatterPackage3A::Record("S7+S8", true, utf8Formatted, g_strBuffer);
+                    FormatterPackage3A::Record("S7+S8", true, utf8Formatted, observedText);
                 } else {
                     g_textFormatter.SetText("The shipwright offers to upgrade your ship with @UPGRADE (@UPGRADED). ",
                                             m_upgrade, m_upgrade);
