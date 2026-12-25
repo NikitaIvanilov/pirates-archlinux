@@ -5,6 +5,10 @@
 #include "audio/AudioScripts.h"
 #include "audio/GameAudio.h"
 #include "core/TextFormat.h"
+#ifdef PIRATES_MODERN
+#include "core/Utf8FormatBuffer.h"
+#include "core/Utf8FormatName.h"
+#endif
 #include "core/TextWrap.h"
 #include "game/CrewAllocation.h"
 #include "game/GameGlobals.h"
@@ -24,6 +28,86 @@
 #include "render/SceneModel.h"
 #include "ui/FxWidgets.h"
 #include "ui/MessageBox.h"
+
+
+#ifdef PIRATES_MODERN
+namespace {
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetTokensToBuffer(
+    const char* source, char* destination, std::size_t capacity, Arguments... arguments)
+{
+    return TryFormatUtf8TokensToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source,
+        std::initializer_list<Utf8FormatArgument>{arguments...}, destination, capacity);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8AppendTokensToBuffer(
+    const char* source, char* destination, std::size_t capacity, Arguments... arguments)
+{
+    return TryAppendUtf8TokensToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source,
+        std::initializer_list<Utf8FormatArgument>{arguments...}, destination, capacity);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetTokens(const char* source, Arguments... arguments)
+{
+    return TryGroupAUtf8SetTokensToBuffer(
+        source, g_strBuffer, sizeof(g_strBuffer), arguments...);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetNameTokensToBuffer(
+    const char* source, const NameRecord& record,
+    char* destination, std::size_t capacity, Arguments... arguments)
+{
+    const auto name = Utf8FormatName::TryCreate(record);
+    return name.has_value() &&
+        TryGroupAUtf8SetTokensToBuffer(source, destination, capacity, *name, arguments...);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetNameTokens(
+    const char* source, const NameRecord& record, Arguments... arguments)
+{
+    return TryGroupAUtf8SetNameTokensToBuffer(
+        source, record, g_strBuffer, sizeof(g_strBuffer), arguments...);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8SetCharacterNameTokens(
+    const char* source, char character, const NameRecord& record)
+{
+    const auto name = Utf8FormatName::TryCreate(record);
+    return name.has_value() && TryGroupAUtf8SetTokens(
+        source,
+        Utf8FormatArgument::Character(static_cast<unsigned char>(character)),
+        *name);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8SetLiteralToBuffer(
+    const char* source, char* destination, std::size_t capacity)
+{
+    return TryFormatUtf8LiteralToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source, destination, capacity);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8AppendLiteralToBuffer(
+    const char* source, char* destination, std::size_t capacity)
+{
+    return TryAppendUtf8LiteralToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source, destination, capacity);
+}
+
+inline bool TryGroupAUtf8SetLiteral(const char* source)
+{
+    return TryGroupAUtf8SetLiteralToBuffer(
+        source, g_strBuffer, sizeof(g_strBuffer));
+}
+
+}  // namespace
+#endif  // PIRATES_MODERN
 
 static const int s_fleetShipIconCount = SHIP_KINDS;  // a ship type's icon is [type % SHIP_KINDS], as its model
 static const int s_fleetSpecialistCount = 8;
@@ -157,15 +241,30 @@ void ShowFleetScreen(bool editable)
         }
         DrawPauseMenuBackdrop(g_pPauseMenu, false);
         g_clickRegionCount = 0;
-        g_textFormatter.SetText("Ships");
+        #ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetLiteral("Ships"))
+#endif
+        {
+            g_textFormatter.SetText("Ships");
+        }
         g_hudTextSize = 100;
         DrawHudText(g_fonts[MENU_FONT_HEADING], g_strBuffer, 170, g_infoRowY[1] - 30, g_hudTextSize, s_fleetTextColour,
                     HUD_ALIGN_CENTRED, -1, 0);
-        g_textFormatter.SetText("Flagship");
+        #ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetLiteral("Flagship"))
+#endif
+        {
+            g_textFormatter.SetText("Flagship");
+        }
         g_hudTextSize = 50;
         DrawHudText(NULL, g_strBuffer, flagshipX, g_infoRowY[1] - 13, g_hudTextSize, s_fleetHeadingColour,
                     HUD_ALIGN_CENTRED, -1, 0);
-        g_textFormatter.SetText("Abandon");
+        #ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetLiteral("Abandon"))
+#endif
+        {
+            g_textFormatter.SetText("Abandon");
+        }
         int headingY;
         if (g_textFormatter.m_language < LANGUAGE_ENGLISH_US || g_textFormatter.m_language > s_fleetLastEnglish) {
             headingY = g_infoRowY[1] + 3;
@@ -175,7 +274,12 @@ void ShowFleetScreen(bool editable)
         g_hudTextSize = 50;
         DrawHudText(NULL, g_strBuffer, abandonX, headingY, g_hudTextSize, s_fleetHeadingColour,
                     HUD_ALIGN_CENTRED, -1, 0);
-        g_textFormatter.SetText("Rename");
+        #ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetLiteral("Rename"))
+#endif
+        {
+            g_textFormatter.SetText("Rename");
+        }
         g_hudTextSize = 50;
         DrawHudText(NULL, g_strBuffer, renameX, g_infoRowY[1] - 13, g_hudTextSize, s_fleetHeadingColour,
                     HUD_ALIGN_CENTRED, -1, 0);
@@ -194,18 +298,33 @@ void ShowFleetScreen(bool editable)
             }
             DrawSceneModelScaled(shipIcons[g_ships[ship].type % s_fleetShipIconCount], s_fleetIconX, y - 20, 40.0f);
             if (ship == 0) {
-                g_textFormatter.SetText("Your flagship...");
+                #ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral("Your flagship..."))
+#endif
+                {
+                    g_textFormatter.SetText("Your flagship...");
+                }
                 g_hudTextSize = 50;
                 DrawHudText(NULL, g_strBuffer, s_fleetTextX, y - 23, g_hudTextSize,
                             colour != 0 ? colour : s_fleetTextColour, HUD_ALIGN_LEFT, -1, 0);
             }
-            g_textFormatter.SetText("@SHIPTYPE: ", g_ships[ship].type);
+            #ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetTokens("@SHIPTYPE: ", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(g_ships[ship].type))))
+#endif
+            {
+                g_textFormatter.SetText("@SHIPTYPE: ", g_ships[ship].type);
+            }
             g_hudTextSize = 80;
             DrawHudText(NULL, g_strBuffer, s_fleetTextX, y - 13, g_hudTextSize,
                         colour != 0 ? colour : s_fleetTextColour, HUD_ALIGN_LEFT, -1, 0);
             g_hudTextSize = 80;
             int typeWidth = (int)MeasureTextScaled(NULL, g_strBuffer);
-            g_textFormatter.SetText("'@SHIPNAME'", g_playerShipNames[ship]);
+            #ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetNameTokens("'@SHIPNAME'", g_playerShipNames[ship]))
+#endif
+            {
+                g_textFormatter.SetText("'@SHIPNAME'", g_playerShipNames[ship]);
+            }
             g_hudTextSize = 50;
             DrawHudText(NULL, g_strBuffer, typeWidth + s_fleetTextX, y - 9, g_hudTextSize,
                         colour != 0 ? colour : s_fleetTextColour, HUD_ALIGN_LEFT, -1, 0);
@@ -213,7 +332,12 @@ void ShowFleetScreen(bool editable)
             int maxCrew = ((g_ships[ship].upgrades & SU_TripleHammocks | 8) >> 2) *
                           g_shipTypes[g_ships[ship].type].maxCrew / 2;
             if (g_ships[ship].sailDamage == 0 && g_ships[ship].hullDamage == 0) {
-                g_textFormatter.SetText("(@NUM crew, @NUM max)", g_ships[ship].crewCount, maxCrew);
+                #ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("(@NUM crew, @NUM max)", Utf8FormatArgument::Number(g_ships[ship].crewCount), Utf8FormatArgument::Number(maxCrew)))
+#endif
+                {
+                    g_textFormatter.SetText("(@NUM crew, @NUM max)", g_ships[ship].crewCount, maxCrew);
+                }
             } else {
                 int hull = g_ships[ship].hullDamage;
                 if (hull < 0) {
@@ -227,8 +351,13 @@ void ShowFleetScreen(bool editable)
                 } else if (sails > 100) {
                     sails = 100;
                 }
-                g_textFormatter.SetText("(@NUM crew, @NUM max; Damage Sails:@NUM% Hull:@NUM%)", g_ships[ship].crewCount,
-                                  maxCrew, sails, hull);
+                #ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("(@NUM crew, @NUM max; Damage Sails:@NUM% Hull:@NUM%)", Utf8FormatArgument::Number(g_ships[ship].crewCount), Utf8FormatArgument::Number(maxCrew), Utf8FormatArgument::Number(sails), Utf8FormatArgument::Number(hull)))
+#endif
+                {
+                    g_textFormatter.SetText("(@NUM crew, @NUM max; Damage Sails:@NUM% Hull:@NUM%)", g_ships[ship].crewCount,
+                                                      maxCrew, sails, hull);
+                }
             }
             g_hudTextSize = 50;
             DrawHudText(NULL, g_strBuffer, s_fleetTextX, y + 2, g_hudTextSize,
@@ -293,18 +422,33 @@ void ShowFleetScreen(bool editable)
             }
         }
 
-        g_textFormatter.SetText("Specialists");
+        #ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetLiteral("Specialists"))
+#endif
+        {
+            g_textFormatter.SetText("Specialists");
+        }
         g_hudTextSize = 100;
         DrawHudText(g_fonts[MENU_FONT_HEADING], g_strBuffer, specialistsTitleX, g_infoRowY[1] - 30, g_hudTextSize,
                     s_fleetTextColour, HUD_ALIGN_CENTRED, -1, 0);
         for (int specialist = 0, y = shipTop - 15; specialist < s_fleetSpecialistCount; ++specialist) {
             if ((1 << specialist) & g_player.specialists) {
-                g_textFormatter.SetText("@SPEC", specialist);
+                #ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@SPEC", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(specialist))))
+#endif
+                {
+                    g_textFormatter.SetText("@SPEC", specialist);
+                }
                 g_hudTextSize = 80;
                 DrawHudText(NULL, g_strBuffer, specialistX - 20, y + 2, g_hudTextSize, s_fleetSpecialistColour,
                             HUD_ALIGN_LEFT, -1, 0);
                 DrawHudModelAt(specialistIcons[specialist], specialistX - 60, y, 75);
-                g_textFormatter.SetText("A @SPEC can @SPECED.", specialist, specialist);
+                #ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("A @SPEC can @SPECED.", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(specialist)), Utf8FormatArgument::ListIndex(static_cast<std::size_t>(specialist))))
+#endif
+                {
+                    g_textFormatter.SetText("A @SPEC can @SPECED.", specialist, specialist);
+                }
                 g_hudTextSize = 50;
                 DrawHudText(NULL, g_strBuffer, specialistX - 20, y + 18, g_hudTextSize, s_fleetTextColour,
                             HUD_ALIGN_WRAP | HUD_ALIGN_LEFT, (g_hudWidth - specialistX) * DESIGN_WIDTH / LAYOUT_WIDTH, 0);
@@ -378,14 +522,26 @@ void ShowFleetScreen(bool editable)
                     int cargo = g_shipTypes[type].maxCargo;
                     g_clickRegionCount = 0;
                     if (cargo > GetAvailableCargoSpace(true)) {
-                        g_textFormatter.SetText("You will discard @NUM tons of cargo if you abandon this ship.\n Ooops, never "
-                                          "mind.\n No problem.\n",
-                                          cargo - GetAvailableCargoSpace(true));
+                        #ifdef PIRATES_MODERN
+                        if (!TryGroupAUtf8SetTokens("You will discard @NUM tons of cargo if you abandon this ship.\n Ooops, never "
+                                          "mind.\n No problem.\n", Utf8FormatArgument::Number(cargo - GetAvailableCargoSpace(true))))
+#endif
+                        {
+                            g_textFormatter.SetText("You will discard @NUM tons of cargo if you abandon this ship.\n Ooops, never "
+                                                                      "mind.\n No problem.\n",
+                                                                      cargo - GetAvailableCargoSpace(true));
+                        }
                         WordWrap(40, 0);
                     } else {
-                        g_textFormatter.SetText("Are you sure you want to abandon this @SHIPTYPE?\n Ooops, never mind.\n "
-                                          "Yes, abandon it.\n",
-                                          type);
+                        #ifdef PIRATES_MODERN
+                        if (!TryGroupAUtf8SetTokens("Are you sure you want to abandon this @SHIPTYPE?\n Ooops, never mind.\n "
+                                          "Yes, abandon it.\n", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(type))))
+#endif
+                        {
+                            g_textFormatter.SetText("Are you sure you want to abandon this @SHIPTYPE?\n Ooops, never mind.\n "
+                                                                      "Yes, abandon it.\n",
+                                                                      type);
+                        }
                         WordWrap(32, 0);
                     }
                     if (ShowMessageBox(g_hudWidth / 2, g_hudHeight / 3 | 1, "snapall", 0,

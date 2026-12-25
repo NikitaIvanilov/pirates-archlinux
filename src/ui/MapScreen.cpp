@@ -17,6 +17,10 @@
 #include "core/MathUtil.h"
 #include "core/String.h"
 #include "core/TextFormat.h"
+#ifdef PIRATES_MODERN
+#include "core/Utf8FormatBuffer.h"
+#include "core/Utf8FormatName.h"
+#endif
 #include "core/TextWrap.h"
 #include "game/CityEconomy.h"
 #include "game/EventLog.h"
@@ -43,6 +47,86 @@
 #include "ui/RegionFocus.h"
 #endif
 #include "ui/StatusScreen.h"
+
+
+#ifdef PIRATES_MODERN
+namespace {
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetTokensToBuffer(
+    const char* source, char* destination, std::size_t capacity, Arguments... arguments)
+{
+    return TryFormatUtf8TokensToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source,
+        std::initializer_list<Utf8FormatArgument>{arguments...}, destination, capacity);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8AppendTokensToBuffer(
+    const char* source, char* destination, std::size_t capacity, Arguments... arguments)
+{
+    return TryAppendUtf8TokensToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source,
+        std::initializer_list<Utf8FormatArgument>{arguments...}, destination, capacity);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetTokens(const char* source, Arguments... arguments)
+{
+    return TryGroupAUtf8SetTokensToBuffer(
+        source, g_strBuffer, sizeof(g_strBuffer), arguments...);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetNameTokensToBuffer(
+    const char* source, const NameRecord& record,
+    char* destination, std::size_t capacity, Arguments... arguments)
+{
+    const auto name = Utf8FormatName::TryCreate(record);
+    return name.has_value() &&
+        TryGroupAUtf8SetTokensToBuffer(source, destination, capacity, *name, arguments...);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetNameTokens(
+    const char* source, const NameRecord& record, Arguments... arguments)
+{
+    return TryGroupAUtf8SetNameTokensToBuffer(
+        source, record, g_strBuffer, sizeof(g_strBuffer), arguments...);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8SetCharacterNameTokens(
+    const char* source, char character, const NameRecord& record)
+{
+    const auto name = Utf8FormatName::TryCreate(record);
+    return name.has_value() && TryGroupAUtf8SetTokens(
+        source,
+        Utf8FormatArgument::Character(static_cast<unsigned char>(character)),
+        *name);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8SetLiteralToBuffer(
+    const char* source, char* destination, std::size_t capacity)
+{
+    return TryFormatUtf8LiteralToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source, destination, capacity);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8AppendLiteralToBuffer(
+    const char* source, char* destination, std::size_t capacity)
+{
+    return TryAppendUtf8LiteralToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source, destination, capacity);
+}
+
+inline bool TryGroupAUtf8SetLiteral(const char* source)
+{
+    return TryGroupAUtf8SetLiteralToBuffer(
+        source, g_strBuffer, sizeof(g_strBuffer));
+}
+
+}  // namespace
+#endif  // PIRATES_MODERN
 
 // The map image: the world (MAP_WIDTH x MAP_HEIGHT lo) is drawn s_mapImageWidth x s_mapImageHeight pixels at
 // (s_mapImageLeft, s_mapImageTop), north up.
@@ -197,8 +281,95 @@ bool IsMapPointUnderPauseMenu(int x, int y)
     return GetRoughDistanceFromComponents(y - 350, x - 473) < 30;
 }
 
+#ifdef PIRATES_MODERN
+static bool TryGetCityDescriptionUtf8(int cityIndex)
+{
+    char buffer[sizeof(g_strBuffer)] = {};
+    if ((g_cityStats[cityIndex].flags & (CF_DetailsKnown | CF_LocationKnown)) == 0 &&
+        (g_gameFlags & GF_DebugMode) == 0) {
+        if (!TryGroupAUtf8SetNameTokensToBuffer(
+                "@CITYNAME is @ANATIONALITY city. ", g_cityNames[cityIndex],
+                buffer, sizeof(buffer),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(g_cityStats[cityIndex].nation)))) {
+            return false;
+        }
+        if ((g_cityStats[cityIndex].flags & CF_ChangedHands) == 0) {
+            if (!TryGroupAUtf8AppendTokensToBuffer(
+                    "@UNIQUES", buffer, sizeof(buffer),
+                    Utf8FormatArgument::ListIndex(static_cast<std::size_t>(cityIndex))) ||
+                !TryGroupAUtf8AppendLiteralToBuffer(" ", buffer, sizeof(buffer))) {
+                return false;
+            }
+        }
+    } else {
+        const eCityRank rank = GetCityRank(cityIndex);
+        if (!TryGroupAUtf8SetNameTokensToBuffer(
+                "@CITYNAME is a @ECONOMY @NATIONALITY @CITYTYPE.", g_cityNames[cityIndex],
+                buffer, sizeof(buffer),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(g_cityStats[cityIndex].wealthLevel / 50)),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(g_cityStats[cityIndex].nation)),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(rank)))) {
+            return false;
+        }
+        if (!TryGroupAUtf8AppendTokensToBuffer(
+                " The town has a population of @NUM @URBAN.", buffer, sizeof(buffer),
+                Utf8FormatArgument::Number(g_cityStats[cityIndex].populationLevel * 200),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(
+                    g_cityStats[cityIndex].wealthLevel / 101 +
+                    g_cities[cityIndex].sophistication / 67 * 2)))) {
+            return false;
+        }
+        if (g_cityStats[cityIndex].garrisonLevel != 0) {
+            if (!TryGroupAUtf8AppendTokensToBuffer(
+                    " The town garrison consists of @NUM soldiers. ", buffer, sizeof(buffer),
+                    Utf8FormatArgument::Number(g_cityStats[cityIndex].garrisonLevel * 20))) {
+                return false;
+            }
+        } else if (!TryGroupAUtf8AppendLiteralToBuffer(
+                       " There are no soldiers guarding the town. ", buffer, sizeof(buffer))) {
+            return false;
+        }
+        if ((g_cityStats[cityIndex].flags & CF_ChangedHands) == 0) {
+            if (!TryGroupAUtf8AppendTokensToBuffer(
+                    "@UNIQUES", buffer, sizeof(buffer),
+                    Utf8FormatArgument::ListIndex(static_cast<std::size_t>(cityIndex)))) {
+                return false;
+            }
+        }
+
+        const int upgrade = (g_cities[cityIndex].daughterBeauty + cityIndex) % 8;
+        String text;
+        text = buffer;
+        text.TrimEnd();
+        strcpy(buffer, text.m_chars);
+        if (!TryGroupAUtf8AppendTokensToBuffer(
+                " The shipwright can supply @UPGRADE. ", buffer, sizeof(buffer),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(upgrade)))) {
+            return false;
+        }
+    }
+
+    if (g_cityStats[cityIndex].flags & CF_MetDaughter) {
+        if (!TryGroupAUtf8AppendTokensToBuffer(
+                "The governor's daughter is @BEAUTY. ", buffer, sizeof(buffer),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(g_cities[cityIndex].daughterBeauty & 3)))) {
+            return false;
+        }
+    }
+    if (!TryGroupAUtf8AppendLiteralToBuffer("\n", buffer, sizeof(buffer))) {
+        return false;
+    }
+
+    strcpy(g_strBuffer, buffer);
+    return true;
+}
+#endif
+
 void GetCityDescription(int cityIndex)
 {
+#ifdef PIRATES_MODERN
+ if(TryGetCityDescriptionUtf8(cityIndex))return;
+#endif
     if ((g_cityStats[cityIndex].flags & (CF_DetailsKnown | CF_LocationKnown)) == 0 && (g_gameFlags & GF_DebugMode) == 0) {
         g_textFormatter.SetText("@CITYNAME is @ANATIONALITY city. ", g_cityNames[cityIndex],
                           g_cityStats[cityIndex].nation);
@@ -361,13 +532,28 @@ int DrawShipRouteOverlay(const MapView* view)
             g_strBuffer[0] = '\0';
             break;
         case SRK_EvilSpaniard:
-            g_textFormatter.SetText("Evil Spaniard");
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetLiteral("Evil Spaniard"))
+#endif
+            {
+                g_textFormatter.SetText("Evil Spaniard");
+            }
             break;
         case SRK_Smuggler:
-            g_textFormatter.SetText("Smuggler");
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetLiteral("Smuggler"))
+#endif
+            {
+                g_textFormatter.SetText("Smuggler");
+            }
             break;
         case SRK_ShipName:
-            g_textFormatter.SetText("@SHIPNAME", s_mapRouteShipName);
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetNameTokens("@SHIPNAME", s_mapRouteShipName))
+#endif
+            {
+                g_textFormatter.SetText("@SHIPNAME", s_mapRouteShipName);
+            }
             break;
         }
         DrawHudText(NULL, g_strBuffer, x, y + 4, g_hudTextSize, s_routeLabelColour, HUD_ALIGN_CENTRED, -1,
@@ -609,7 +795,12 @@ void DrawCityPrices(int cityIndex)
         char savedText[1024];
 #endif
         strcpy(savedText, g_strBuffer);
-        g_textFormatter.SetText("Prices...");
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetLiteral("Prices..."))
+#endif
+        {
+            g_textFormatter.SetText("Prices...");
+        }
         String title;
         title = g_strBuffer;
         title.TrimEnd(".\x85");
@@ -617,7 +808,12 @@ void DrawCityPrices(int cityIndex)
         DrawHudText(NULL, title.m_chars, g_hudWidth * 7 / 10 - 32, g_hudHeight / 24 + 4,
                     g_hudTextSize, 0xffffffff, HUD_ALIGN_LEFT, -1, 0);
         for (int good = GT_Food; good < GT_Cannons; ++good) {
-            g_textFormatter.SetText("@ITEM: @NUM", good, g_cities[cityIndex].goodPrices[good]);
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetTokens("@ITEM: @NUM", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(good)), Utf8FormatArgument::Number(g_cities[cityIndex].goodPrices[good])))
+#endif
+            {
+                g_textFormatter.SetText("@ITEM: @NUM", good, g_cities[cityIndex].goodPrices[good]);
+            }
             g_hudTextSize = s_pricesSize;
             DrawHudText(NULL, g_strBuffer, g_hudWidth * 4 / 5 - 66,
                         g_hudHeight / 24 + 24 + good * s_pricesRowHeight, g_hudTextSize, 0xffffffff,
@@ -1198,7 +1394,12 @@ static void DrawMapCityList(const MapCityList& list)
     int shown = list.count - list.first < s_mapListLines ? list.count - list.first : s_mapListLines;
     int height = 58 + (s_mapListLines + 1) * s_mapListLineHeight;
     DrawDialogFrame(s_mapListWidth, height, s_mapListX - 8, s_mapListY - 8);
-    g_textFormatter.SetText("Select City");
+#ifdef PIRATES_MODERN
+    if (!TryGroupAUtf8SetLiteral("Select City"))
+#endif
+    {
+        g_textFormatter.SetText("Select City");
+    }
     DrawHudText(NULL, g_strBuffer, s_mapListX, s_mapListY, s_mapListTitleSize, 0xffffffff, HUD_ALIGN_LEFT, -1, 0);
     int x = s_mapListX;
     char selectedInitial = GetMapListInitial(list, list.selected);
@@ -1569,7 +1770,12 @@ void ShowMap(int xPosLo, int yPosLo, int zoom, int mode, MapOverlayFn overlay, b
                             colour = 0xffff0000;
                         }
                         FFont* font = GetMapLabelFont(labels.font);
-                        g_textFormatter.SetText("@CITYNAME", g_cityNames[city]);
+#ifdef PIRATES_MODERN
+                        if (!TryGroupAUtf8SetNameTokens("@CITYNAME", g_cityNames[city]))
+#endif
+                        {
+                            g_textFormatter.SetText("@CITYNAME", g_cityNames[city]);
+                        }
                         if (focus == city) {
                             DrawHudText(font, g_strBuffer, x, y - 72, 75, colour, HUD_ALIGN_CENTRED, -1, 0);
                             DrawHudModel(&g_nationFlagIcons[stats.nation], x, y - 24, (float)s_mapLabelFlagSize,
@@ -1606,13 +1812,23 @@ void ShowMap(int xPosLo, int yPosLo, int zoom, int mode, MapOverlayFn overlay, b
                         | s_mapLabels[0].blue;
                     g_hudTextSize = zoom / 2 * 8 + 10;
                     if (pass == MAP_PASS_ICONS) {
-                        g_textFormatter.SetText("@CITYNAME", g_cityNames[city]);
+#ifdef PIRATES_MODERN
+                        if (!TryGroupAUtf8SetNameTokens("@CITYNAME", g_cityNames[city]))
+#endif
+                        {
+                            g_textFormatter.SetText("@CITYNAME", g_cityNames[city]);
+                        }
                         int negativeHalfWidth = (int)-MeasureHudText(font, g_strBuffer, g_hudTextSize) / 2;
                         DrawHudModel(&g_nationFlagIcons[stats.nation], (zoom == 4 ? 3 : 5) - negativeHalfWidth + x,
                                   y - (zoom == 4 ? 8 : 10), (float)(zoom == 4 ? 35 : 45), s_routeFlagRotation);
                         DrawHudModel(cityMarker, x, y, 35.0f, 0.0f);
                     } else {
-                        g_textFormatter.SetText("@CITYNAME", g_cityNames[city]);
+#ifdef PIRATES_MODERN
+                        if (!TryGroupAUtf8SetNameTokens("@CITYNAME", g_cityNames[city]))
+#endif
+                        {
+                            g_textFormatter.SetText("@CITYNAME", g_cityNames[city]);
+                        }
                         DrawHudText(font, g_strBuffer, x - 5, y + (zoom == 4 ? 8 : 4) - 24, g_hudTextSize,
                                     colour, HUD_ALIGN_CENTRED, -1, 0);
                     }
@@ -1677,12 +1893,27 @@ void ShowMap(int xPosLo, int yPosLo, int zoom, int mode, MapOverlayFn overlay, b
                         }
                         char initial = (char)(quest.missionIndex % 26 + 'A');
                         if (quest.villain >= 40) {
-                            g_textFormatter.SetText("Home port of @EVILNAME", g_evilNames[quest.villain - 40]);
+#ifdef PIRATES_MODERN
+                            if (!TryGroupAUtf8SetNameTokens("Home port of @EVILNAME", g_evilNames[quest.villain - 40]))
+#endif
+                            {
+                                g_textFormatter.SetText("Home port of @EVILNAME", g_evilNames[quest.villain - 40]);
+                            }
                         } else if (quest.villain >= 30) {
-                            g_textFormatter.SetText("Home port of Mr. @CHAR. @NPCNAME", initial,
-                                              g_criminalNames[quest.villain - 30]);
+#ifdef PIRATES_MODERN
+                            if (!TryGroupAUtf8SetCharacterNameTokens("Home port of Mr. @CHAR. @NPCNAME", initial, g_criminalNames[quest.villain - 30]))
+#endif
+                            {
+                                g_textFormatter.SetText("Home port of Mr. @CHAR. @NPCNAME", initial,
+                                                                              g_criminalNames[quest.villain - 30]);
+                            }
                         } else {
-                            g_textFormatter.SetText("Home port of @TOP10", g_topPirateNames[quest.villain]);
+#ifdef PIRATES_MODERN
+                            if (!TryGroupAUtf8SetNameTokens("Home port of @TOP10", g_topPirateNames[quest.villain]))
+#endif
+                            {
+                                g_textFormatter.SetText("Home port of @TOP10", g_topPirateNames[quest.villain]);
+                            }
                         }
                     } else if ((quest.flags & VQF_LastLocationKnown) != 0 && quest.destinationCity != -1) {
                         if (!MapPositionToScreen(g_cityLocations[quest.destinationCity].xPosMed,
@@ -1693,19 +1924,49 @@ void ShowMap(int xPosLo, int yPosLo, int zoom, int mode, MapOverlayFn overlay, b
                         }
                         if (quest.startingCity == quest.destinationCity) {
                             if (quest.villain >= 40) {
-                                g_textFormatter.SetText("@EVILNAME last seen here.", g_evilNames[quest.villain - 40]);
+#ifdef PIRATES_MODERN
+                                if (!TryGroupAUtf8SetNameTokens("@EVILNAME last seen here.", g_evilNames[quest.villain - 40]))
+#endif
+                                {
+                                    g_textFormatter.SetText("@EVILNAME last seen here.", g_evilNames[quest.villain - 40]);
+                                }
                             } else if (quest.villain >= 30) {
-                                g_textFormatter.SetText("Mr. @NPCNAME last seen here.", g_criminalNames[quest.villain - 30]);
+#ifdef PIRATES_MODERN
+                                if (!TryGroupAUtf8SetNameTokens("Mr. @NPCNAME last seen here.", g_criminalNames[quest.villain - 30]))
+#endif
+                                {
+                                    g_textFormatter.SetText("Mr. @NPCNAME last seen here.", g_criminalNames[quest.villain - 30]);
+                                }
                             } else {
-                                g_textFormatter.SetText("@TOP10 last seen here.", g_topPirateNames[quest.villain]);
+#ifdef PIRATES_MODERN
+                                if (!TryGroupAUtf8SetNameTokens("@TOP10 last seen here.", g_topPirateNames[quest.villain]))
+#endif
+                                {
+                                    g_textFormatter.SetText("@TOP10 last seen here.", g_topPirateNames[quest.villain]);
+                                }
                             }
                         } else {
                             if (quest.villain >= 40) {
-                                g_textFormatter.SetText("@EVILNAME traveling here.", g_evilNames[quest.villain - 40]);
+#ifdef PIRATES_MODERN
+                                if (!TryGroupAUtf8SetNameTokens("@EVILNAME traveling here.", g_evilNames[quest.villain - 40]))
+#endif
+                                {
+                                    g_textFormatter.SetText("@EVILNAME traveling here.", g_evilNames[quest.villain - 40]);
+                                }
                             } else if (quest.villain >= 30) {
-                                g_textFormatter.SetText("Mr. @NPCNAME traveling here.", g_criminalNames[quest.villain - 30]);
+#ifdef PIRATES_MODERN
+                                if (!TryGroupAUtf8SetNameTokens("Mr. @NPCNAME traveling here.", g_criminalNames[quest.villain - 30]))
+#endif
+                                {
+                                    g_textFormatter.SetText("Mr. @NPCNAME traveling here.", g_criminalNames[quest.villain - 30]);
+                                }
                             } else {
-                                g_textFormatter.SetText("@TOP10 traveling here.", g_topPirateNames[quest.villain]);
+#ifdef PIRATES_MODERN
+                                if (!TryGroupAUtf8SetNameTokens("@TOP10 traveling here.", g_topPirateNames[quest.villain]))
+#endif
+                                {
+                                    g_textFormatter.SetText("@TOP10 traveling here.", g_topPirateNames[quest.villain]);
+                                }
                             }
                         }
                     } else {
@@ -1739,7 +2000,12 @@ void ShowMap(int xPosLo, int yPosLo, int zoom, int mode, MapOverlayFn overlay, b
                 if (pass == MAP_PASS_ICONS) {
                     DrawHudModel(xMark, x, y, (float)(zoom * 5 + 30), 0.0f);
                 } else {
-                    g_textFormatter.SetText((g_gameFlags & GF_InLandingParty) != 0 ? "Your ship is here." : "You are here.");
+#ifdef PIRATES_MODERN
+                    if (!TryGroupAUtf8SetLiteral((g_gameFlags & GF_InLandingParty) != 0 ? "Your ship is here." : "You are here."))
+#endif
+                    {
+                        g_textFormatter.SetText((g_gameFlags & GF_InLandingParty) != 0 ? "Your ship is here." : "You are here.");
+                    }
                     g_hudTextSize = zoom * 5 / 2 + 55;
                     DrawHudText(g_fonts[MENU_FONT_HEADING], g_strBuffer, x, y, g_hudTextSize, 0xff000000, HUD_ALIGN_CENTRED,
                                 -1, 0);
@@ -1861,7 +2127,12 @@ void ShowMap(int xPosLo, int yPosLo, int zoom, int mode, MapOverlayFn overlay, b
             int align = HUD_ALIGN_LEFT;
             switch (region) {
             case MAP_REGION_ZOOM_IN:
-                g_textFormatter.SetText("Zoom In");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral("Zoom In"))
+#endif
+                {
+                    g_textFormatter.SetText("Zoom In");
+                }
                 screenX = g_hudWidth * 4 / 5;
                 screenY = g_hudHeight * 2 / 3 + 68;
                 align = HUD_ALIGN_RIGHT;
@@ -1869,50 +2140,95 @@ void ShowMap(int xPosLo, int yPosLo, int zoom, int mode, MapOverlayFn overlay, b
             case MAP_REGION_ZOOM_OUT:
                 screenX = g_hudWidth * 4 / 5 + 82;
                 screenY = g_hudHeight * 2 / 3 + 68;
-                g_textFormatter.SetText("Zoom Out");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral("Zoom Out"))
+#endif
+                {
+                    g_textFormatter.SetText("Zoom Out");
+                }
                 break;
             case MAP_REGION_UP:
                 screenY = g_hudHeight * 2 / 3 - 20;
                 screenX = g_hudWidth * 4 / 5 + 42;
-                g_textFormatter.SetText("Up");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral("Up"))
+#endif
+                {
+                    g_textFormatter.SetText("Up");
+                }
                 align = HUD_ALIGN_CENTRED;
                 break;
             case MAP_REGION_DOWN:
                 screenY = g_hudHeight * 2 / 3 + 84;
                 screenX = g_hudWidth * 4 / 5 + 42;
-                g_textFormatter.SetText("Down");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral("Down"))
+#endif
+                {
+                    g_textFormatter.SetText("Down");
+                }
                 align = HUD_ALIGN_CENTRED;
                 break;
             case MAP_REGION_LEFT:
                 screenX = g_hudWidth * 4 / 5 + 12;
                 screenY = g_hudHeight * 2 / 3 + 45;
-                g_textFormatter.SetText("Left");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral("Left"))
+#endif
+                {
+                    g_textFormatter.SetText("Left");
+                }
                 break;
             case MAP_REGION_RIGHT:
                 screenX = g_hudWidth * 4 / 5 + 74;
                 screenY = g_hudHeight * 2 / 3 + 45;
-                g_textFormatter.SetText("Right");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral("Right"))
+#endif
+                {
+                    g_textFormatter.SetText("Right");
+                }
                 align = HUD_ALIGN_RIGHT;
                 break;
             case MAP_REGION_EVENTS:
-                g_textFormatter.SetText(filters[MAP_FILTER_EVENTS]->m_checked == 1 ? "Hide\nEvents" : "Show\nEvents");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral(filters[MAP_FILTER_EVENTS]->m_checked == 1 ? "Hide\nEvents" : "Show\nEvents"))
+#endif
+                {
+                    g_textFormatter.SetText(filters[MAP_FILTER_EVENTS]->m_checked == 1 ? "Hide\nEvents" : "Show\nEvents");
+                }
                 screenX = g_hudWidth * 4 / 5 + 16;
                 screenY = g_hudHeight * 2 / 3 - 18;
                 align = HUD_ALIGN_RIGHT;
                 break;
             case MAP_REGION_ROMANCE:
-                g_textFormatter.SetText(filters[MAP_FILTER_ROMANCE]->m_checked == 1 ? "Hide\nRomance" : "Show\nRomance");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral(filters[MAP_FILTER_ROMANCE]->m_checked == 1 ? "Hide\nRomance" : "Show\nRomance"))
+#endif
+                {
+                    g_textFormatter.SetText(filters[MAP_FILTER_ROMANCE]->m_checked == 1 ? "Hide\nRomance" : "Show\nRomance");
+                }
                 screenX = g_hudWidth * 4 / 5 + 68;
                 screenY = g_hudHeight * 2 / 3 - 18;
                 break;
             case MAP_REGION_SOLDIERS:
-                g_textFormatter.SetText(filters[MAP_FILTER_SOLDIERS]->m_checked == 1 ? "Hide\nSoldiers" : "Show\nSoldiers");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral(filters[MAP_FILTER_SOLDIERS]->m_checked == 1 ? "Hide\nSoldiers" : "Show\nSoldiers"))
+#endif
+                {
+                    g_textFormatter.SetText(filters[MAP_FILTER_SOLDIERS]->m_checked == 1 ? "Hide\nSoldiers" : "Show\nSoldiers");
+                }
                 screenX = g_hudWidth * 4 / 5 + 20;
                 screenY = g_hudHeight * 2 / 3 + 78;
                 align = HUD_ALIGN_RIGHT;
                 break;
             case MAP_REGION_WEALTH:
-                g_textFormatter.SetText(filters[MAP_FILTER_WEALTH]->m_checked == 1 ? "Hide\nWealth" : "Show\nWealth");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral(filters[MAP_FILTER_WEALTH]->m_checked == 1 ? "Hide\nWealth" : "Show\nWealth"))
+#endif
+                {
+                    g_textFormatter.SetText(filters[MAP_FILTER_WEALTH]->m_checked == 1 ? "Hide\nWealth" : "Show\nWealth");
+                }
                 screenX = g_hudWidth * 4 / 5 + 64;
                 screenY = g_hudHeight * 2 / 3 + 78;
                 break;
@@ -1936,7 +2252,12 @@ void ShowMap(int xPosLo, int yPosLo, int zoom, int mode, MapOverlayFn overlay, b
             WordWrap(70, 0);
             DrawHudText(NULL, g_strBuffer, g_hudWidth / 16, g_hudHeight / 8, 60, 0xffffffff, HUD_ALIGN_LEFT,
                         -1, 0);
-            g_textFormatter.SetText("@CITYNAME Information", g_cityNames[focus]);
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetNameTokens("@CITYNAME Information", g_cityNames[focus]))
+#endif
+            {
+                g_textFormatter.SetText("@CITYNAME Information", g_cityNames[focus]);
+            }
             DrawHudText(NULL, g_strBuffer, g_hudWidth / 16, g_hudHeight / 24 + 4, 95, 0xffffffff,
                         HUD_ALIGN_LEFT, -1, 0);
             DrawCityPrices(focus);

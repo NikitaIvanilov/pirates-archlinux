@@ -1,9 +1,15 @@
 #include "ui/StatusScreen.h"
 
+#include <string.h>
+
 #include "audio/AudioScripts.h"
 #include "audio/GameAudio.h"
 #include "core/String.h"
 #include "core/TextFormat.h"
+#ifdef PIRATES_MODERN
+#include "core/Utf8FormatBuffer.h"
+#include "core/Utf8FormatName.h"
+#endif
 #include "core/TextWrap.h"
 #include "game/GameGlobals.h"
 #include "game/GameState.h"
@@ -19,6 +25,86 @@
 #ifdef PIRATES_MODERN
 #include "ui/PadLegend.h"
 #endif
+
+
+#ifdef PIRATES_MODERN
+namespace {
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetTokensToBuffer(
+    const char* source, char* destination, std::size_t capacity, Arguments... arguments)
+{
+    return TryFormatUtf8TokensToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source,
+        std::initializer_list<Utf8FormatArgument>{arguments...}, destination, capacity);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8AppendTokensToBuffer(
+    const char* source, char* destination, std::size_t capacity, Arguments... arguments)
+{
+    return TryAppendUtf8TokensToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source,
+        std::initializer_list<Utf8FormatArgument>{arguments...}, destination, capacity);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetTokens(const char* source, Arguments... arguments)
+{
+    return TryGroupAUtf8SetTokensToBuffer(
+        source, g_strBuffer, sizeof(g_strBuffer), arguments...);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetNameTokensToBuffer(
+    const char* source, const NameRecord& record,
+    char* destination, std::size_t capacity, Arguments... arguments)
+{
+    const auto name = Utf8FormatName::TryCreate(record);
+    return name.has_value() &&
+        TryGroupAUtf8SetTokensToBuffer(source, destination, capacity, *name, arguments...);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetNameTokens(
+    const char* source, const NameRecord& record, Arguments... arguments)
+{
+    return TryGroupAUtf8SetNameTokensToBuffer(
+        source, record, g_strBuffer, sizeof(g_strBuffer), arguments...);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8SetCharacterNameTokens(
+    const char* source, char character, const NameRecord& record)
+{
+    const auto name = Utf8FormatName::TryCreate(record);
+    return name.has_value() && TryGroupAUtf8SetTokens(
+        source,
+        Utf8FormatArgument::Character(static_cast<unsigned char>(character)),
+        *name);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8SetLiteralToBuffer(
+    const char* source, char* destination, std::size_t capacity)
+{
+    return TryFormatUtf8LiteralToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source, destination, capacity);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8AppendLiteralToBuffer(
+    const char* source, char* destination, std::size_t capacity)
+{
+    return TryAppendUtf8LiteralToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source, destination, capacity);
+}
+
+inline bool TryGroupAUtf8SetLiteral(const char* source)
+{
+    return TryGroupAUtf8SetLiteralToBuffer(
+        source, g_strBuffer, sizeof(g_strBuffer));
+}
+
+}  // namespace
+#endif  // PIRATES_MODERN
 
 // Special items listed at once; with more, the page gets a scrollbar.
 static const int s_statusVisibleItems = 5;
@@ -91,32 +177,91 @@ void ShowStatusScreen()
             scroller->SetStep(first);
         }
 
-        g_textFormatter.SetText("The Illustrious Captain @PCNAME", g_playerName);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetNameTokens("The Illustrious Captain @PCNAME", g_playerName))
+#endif
+        {
+            g_textFormatter.SetText("The Illustrious Captain @PCNAME", g_playerName);
+        }
         g_hudTextSize = 100;
         DrawHudText(g_fonts[MENU_FONT_HEADING], g_strBuffer, g_infoColumnX[0], g_infoRowY[1] - 30, g_hudTextSize,
                     s_statusTextColour, HUD_ALIGN_LEFT, -1, 0);
-        g_textFormatter.SetText("You started your career in @ERAS as @ANATIONALITY captain. ",
-                          (g_eraStartYear - s_statusEraYearOrigin) / s_statusYearsPerEra, g_player.allegiance);
-        g_textFormatter.AppendText("You are currently @ADIFFICULTY captain with @SPECIALSKILL. ", g_difficulty,
-                             g_playerSkill);
-        g_textFormatter.AppendText("You are now @NUM years old and in @HEALTH health. ",
-                             g_elapsedYears + s_statusStartingAge, GetAgeLevel());
-        if (g_player.monthsAtSea > 1) {
-            g_textFormatter.AppendText("You've been at sea for @NUM months. ", g_player.monthsAtSea);
+        bool utf8StatusReady = false;
+#ifdef PIRATES_MODERN
+        // Build the complete paragraph off-buffer so a failed fragment cannot leave a mixed-encoding prefix.
+        char utf8StatusBuffer[sizeof(g_strBuffer)] = {};
+        utf8StatusReady = TryGroupAUtf8SetTokensToBuffer(
+            "You started your career in @ERAS as @ANATIONALITY captain. ",
+            utf8StatusBuffer, sizeof(utf8StatusBuffer),
+            Utf8FormatArgument::ListIndex(static_cast<std::size_t>(
+                (g_eraStartYear - s_statusEraYearOrigin) / s_statusYearsPerEra)),
+            Utf8FormatArgument::ListIndex(static_cast<std::size_t>(g_player.allegiance)));
+        if (utf8StatusReady) {
+            utf8StatusReady = TryGroupAUtf8AppendTokensToBuffer(
+                "You are currently @ADIFFICULTY captain with @SPECIALSKILL. ",
+                utf8StatusBuffer, sizeof(utf8StatusBuffer),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(g_difficulty)),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(g_playerSkill)));
         }
-        g_textFormatter.AppendText("Your crew of @NUM is @HAPPY.", g_player.crew, GetCrewHappiness());
+        if (utf8StatusReady) {
+            utf8StatusReady = TryGroupAUtf8AppendTokensToBuffer(
+                "You are now @NUM years old and in @HEALTH health. ",
+                utf8StatusBuffer, sizeof(utf8StatusBuffer),
+                Utf8FormatArgument::Number(g_elapsedYears + s_statusStartingAge),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(GetAgeLevel())));
+        }
+        if (utf8StatusReady && g_player.monthsAtSea > 1) {
+            utf8StatusReady = TryGroupAUtf8AppendTokensToBuffer(
+                "You've been at sea for @NUM months. ",
+                utf8StatusBuffer, sizeof(utf8StatusBuffer),
+                Utf8FormatArgument::Number(g_player.monthsAtSea));
+        }
+        if (utf8StatusReady) {
+            utf8StatusReady = TryGroupAUtf8AppendTokensToBuffer(
+                "Your crew of @NUM is @HAPPY.",
+                utf8StatusBuffer, sizeof(utf8StatusBuffer),
+                Utf8FormatArgument::Number(g_player.crew),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(GetCrewHappiness())));
+        }
+        if (utf8StatusReady) {
+            strcpy(g_strBuffer, utf8StatusBuffer);
+        }
+#endif
+        if (!utf8StatusReady) {
+            g_textFormatter.SetText("You started your career in @ERAS as @ANATIONALITY captain. ",
+                                    (g_eraStartYear - s_statusEraYearOrigin) / s_statusYearsPerEra,
+                                    g_player.allegiance);
+            g_textFormatter.AppendText("You are currently @ADIFFICULTY captain with @SPECIALSKILL. ",
+                                       g_difficulty, g_playerSkill);
+            g_textFormatter.AppendText("You are now @NUM years old and in @HEALTH health. ",
+                                       g_elapsedYears + s_statusStartingAge, GetAgeLevel());
+            if (g_player.monthsAtSea > 1) {
+                g_textFormatter.AppendText("You've been at sea for @NUM months. ", g_player.monthsAtSea);
+            }
+            g_textFormatter.AppendText("Your crew of @NUM is @HAPPY.", g_player.crew, GetCrewHappiness());
+        }
         WordWrap(100, 0);
         DrawHudText(NULL, g_strBuffer, g_infoColumnX[0], g_infoRowY[1], 67, s_statusTextColour, HUD_ALIGN_LEFT, -1,
                     0);
 
         int x = g_infoColumnX[0];
         int y = g_infoRowY[2];
-        g_textFormatter.SetText("Fleet stores");
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetLiteral("Fleet stores"))
+#endif
+        {
+            g_textFormatter.SetText("Fleet stores");
+        }
         g_hudTextSize = 80;
         DrawHudText(NULL, g_strBuffer, x, y - 2, g_hudTextSize, s_statusTextColour, HUD_ALIGN_LEFT, -1, 0);
         y += 29;
         for (int good = 0; good < GOOD_TYPE_COUNT; ++good) {
-            g_textFormatter.SetText("@ITEM: @NUM", good, g_player.stock[good]);
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetTokens("@ITEM: @NUM", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(good)), Utf8FormatArgument::Number(g_player.stock[good])))
+#endif
+            {
+                g_textFormatter.SetText("@ITEM: @NUM", good, g_player.stock[good]);
+            }
             g_hudTextSize = 80;
             DrawHudText(NULL, g_strBuffer, x + 64, y, g_hudTextSize, s_statusTextColour, HUD_ALIGN_LEFT, -1,
                         0);
@@ -125,7 +270,12 @@ void ShowStatusScreen()
                 int eaters = (g_player.crew + 1) / (((g_player.specialists & SP_Cooper) | 8) >> 2);
                 int months = eaters != 0 ? (g_nFoodTenthTonsExtra + g_player.stock[GT_Food] * 10) / eaters
                                          : s_statusMonthsWithoutEaters;
-                g_textFormatter.SetText("(@NUM months)", months);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("(@NUM months)", Utf8FormatArgument::Number(months)))
+#endif
+                {
+                    g_textFormatter.SetText("(@NUM months)", months);
+                }
                 g_hudTextSize = 50;
                 DrawHudText(NULL, g_strBuffer, x + 64, y + 16, g_hudTextSize, s_statusTextColour,
                             HUD_ALIGN_LEFT, -1, 0);
@@ -139,7 +289,12 @@ void ShowStatusScreen()
         x = g_infoColumnX[1];
         y = g_infoRowY[2];
         WordWrap(40, 0);
-        g_textFormatter.SetText("Special items");
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetLiteral("Special items"))
+#endif
+        {
+            g_textFormatter.SetText("Special items");
+        }
         g_hudTextSize = 80;
         DrawHudText(NULL, g_strBuffer, x + 12, y - 2, g_hudTextSize, s_statusTextColour, HUD_ALIGN_LEFT, -1,
                     0);
@@ -153,12 +308,22 @@ void ShowStatusScreen()
                 continue;
             }
             if (g_player.specialItems[item] == 1 && listed++ >= first) {
-                g_textFormatter.SetText("@PROP1", item);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@PROP1", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(item))))
+#endif
+                {
+                    g_textFormatter.SetText("@PROP1", item);
+                }
                 g_hudTextSize = 80;
                 DrawHudText(NULL, g_strBuffer, x + 70, y, g_hudTextSize, s_statusTextColour,
                             HUD_ALIGN_LEFT, -1, 0);
                 y += 17;
-                g_textFormatter.SetText("@PROP3", item);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@PROP3", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(item))))
+#endif
+                {
+                    g_textFormatter.SetText("@PROP3", item);
+                }
                 g_hudTextSize = 50;
                 DrawHudText(NULL, g_strBuffer, x + 70, y, g_hudTextSize, s_statusTextColour,
                             HUD_ALIGN_WRAP | HUD_ALIGN_LEFT, s_statusDescriptionWidth, 0);
@@ -168,14 +333,24 @@ void ShowStatusScreen()
                 ++shown;
             }
             if (g_player.specialItems[item] >= 2 && listed++ >= first && shown < s_statusVisibleItems) {
-                g_textFormatter.SetText("@PROP2.\n ", item);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@PROP2.\n ", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(item))))
+#endif
+                {
+                    g_textFormatter.SetText("@PROP2.\n ", item);
+                }
                 String name(g_strBuffer);
                 name.TrimEnd(".\n ");
                 g_hudTextSize = 80;
                 DrawHudText(NULL, name.m_chars, x + 70, y, g_hudTextSize, s_statusTextColour,
                             HUD_ALIGN_LEFT, -1, 0);
                 y += 17;
-                g_textFormatter.SetText("@PROP3", item);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@PROP3", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(item))))
+#endif
+                {
+                    g_textFormatter.SetText("@PROP3", item);
+                }
                 g_hudTextSize = 50;
                 DrawHudText(NULL, g_strBuffer, x + 70, y, g_hudTextSize, s_statusTextColour,
                             HUD_ALIGN_WRAP | HUD_ALIGN_LEFT, s_statusDescriptionWidth, 0);
@@ -188,7 +363,12 @@ void ShowStatusScreen()
             }
         }
         if (shown == 0) {
-            g_textFormatter.SetText("none");
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetLiteral("none"))
+#endif
+            {
+                g_textFormatter.SetText("none");
+            }
             g_hudTextSize = 80;
             DrawHudText(NULL, g_strBuffer, x + 62, y, g_hudTextSize, s_statusTextColour, HUD_ALIGN_LEFT, -1,
                         0);

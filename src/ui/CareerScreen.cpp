@@ -12,6 +12,10 @@
 #include "battle/BattleSetup.h"
 #include "core/String.h"
 #include "core/TextFormat.h"
+#ifdef PIRATES_MODERN
+#include "core/Utf8FormatBuffer.h"
+#include "core/Utf8FormatName.h"
+#endif
 #include "core/TextWrap.h"
 #include "duel/Duel.h"
 #include "duel/DuelIntro.h"
@@ -39,6 +43,86 @@
 #ifdef PIRATES_MODERN
 #include "ui/RegionFocus.h"
 #endif
+
+
+#ifdef PIRATES_MODERN
+namespace {
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetTokensToBuffer(
+    const char* source, char* destination, std::size_t capacity, Arguments... arguments)
+{
+    return TryFormatUtf8TokensToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source,
+        std::initializer_list<Utf8FormatArgument>{arguments...}, destination, capacity);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8AppendTokensToBuffer(
+    const char* source, char* destination, std::size_t capacity, Arguments... arguments)
+{
+    return TryAppendUtf8TokensToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source,
+        std::initializer_list<Utf8FormatArgument>{arguments...}, destination, capacity);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetTokens(const char* source, Arguments... arguments)
+{
+    return TryGroupAUtf8SetTokensToBuffer(
+        source, g_strBuffer, sizeof(g_strBuffer), arguments...);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetNameTokensToBuffer(
+    const char* source, const NameRecord& record,
+    char* destination, std::size_t capacity, Arguments... arguments)
+{
+    const auto name = Utf8FormatName::TryCreate(record);
+    return name.has_value() &&
+        TryGroupAUtf8SetTokensToBuffer(source, destination, capacity, *name, arguments...);
+}
+
+template <typename... Arguments>
+bool TryGroupAUtf8SetNameTokens(
+    const char* source, const NameRecord& record, Arguments... arguments)
+{
+    return TryGroupAUtf8SetNameTokensToBuffer(
+        source, record, g_strBuffer, sizeof(g_strBuffer), arguments...);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8SetCharacterNameTokens(
+    const char* source, char character, const NameRecord& record)
+{
+    const auto name = Utf8FormatName::TryCreate(record);
+    return name.has_value() && TryGroupAUtf8SetTokens(
+        source,
+        Utf8FormatArgument::Character(static_cast<unsigned char>(character)),
+        *name);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8SetLiteralToBuffer(
+    const char* source, char* destination, std::size_t capacity)
+{
+    return TryFormatUtf8LiteralToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source, destination, capacity);
+}
+
+[[maybe_unused]] inline bool TryGroupAUtf8AppendLiteralToBuffer(
+    const char* source, char* destination, std::size_t capacity)
+{
+    return TryAppendUtf8LiteralToBuffer(
+        g_textFormatter, LANGUAGE_RUSSIAN, source, destination, capacity);
+}
+
+inline bool TryGroupAUtf8SetLiteral(const char* source)
+{
+    return TryGroupAUtf8SetLiteralToBuffer(
+        source, g_strBuffer, sizeof(g_strBuffer));
+}
+
+}  // namespace
+#endif  // PIRATES_MODERN
 
 // The points of each achievement: the most there are (the page shows "(points/most)").
 static const int s_careerMostWealthPoints = 24;
@@ -295,29 +379,59 @@ void ShowCareerScreen()
         g_clickRegionCount = 0;
         DrawPauseMenuBackdrop(g_pPauseMenu, false);
 
-        g_textFormatter.SetText("The Illustrious Captain @PCNAME", g_playerName);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetNameTokens("The Illustrious Captain @PCNAME", g_playerName))
+#endif
+        {
+            g_textFormatter.SetText("The Illustrious Captain @PCNAME", g_playerName);
+        }
         TruncateTextToWidth(g_hudWidth / 2 + 40, g_fonts[MENU_FONT_HEADING]);
         g_hudTextSize = 100;
         DrawHudText(g_fonts[MENU_FONT_HEADING], g_strBuffer, g_infoColumnX[0] - 32, g_infoRowY[1] - 30, g_hudTextSize,
                     s_careerTextColour, HUD_ALIGN_LEFT, -1, 0);
-        g_textFormatter.SetText("Achievement Points: @NUM", fame);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetTokens("Achievement Points: @NUM", Utf8FormatArgument::Number(fame)))
+#endif
+        {
+            g_textFormatter.SetText("Achievement Points: @NUM", fame);
+        }
         TruncateTextToWidth(g_hudWidth / 4 + 50, g_fonts[MENU_FONT_HEADING]);
         g_hudTextSize = 100;
         DrawHudText(g_fonts[MENU_FONT_HEADING], g_strBuffer, g_hudWidth - 32, g_infoRowY[1] - 30, g_hudTextSize,
                     s_careerTextColour, HUD_ALIGN_RIGHT, -1, 0);
         if (fame > 1) {
-            g_textFormatter.SetText("(click an icon to relive your adventures)");
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetLiteral("(click an icon to relive your adventures)"))
+#endif
+            {
+                g_textFormatter.SetText("(click an icon to relive your adventures)");
+            }
             DrawHudText(NULL, g_strBuffer, g_hudWidth / 2, g_infoRowY[1] - 32, 50, s_careerTextColour,
                         HUD_ALIGN_CENTRED, -1, 0);
         }
 
-        g_textFormatter.SetText("Wealth: @NUM gold", g_player.bankedGold);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetTokens("Wealth: @NUM gold", Utf8FormatArgument::Number(g_player.bankedGold)))
+#endif
+        {
+            g_textFormatter.SetText("Wealth: @NUM gold", g_player.bankedGold);
+        }
         DrawHudText(NULL, g_strBuffer, g_infoColumnX[0] - 32, g_infoRowY[1] + 32, 55, s_careerTextColour,
                     HUD_ALIGN_LEFT, -1, 0);
-        g_textFormatter.SetText("Land: @NUM acres", estate * s_careerAcresPerEstate);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetTokens("Land: @NUM acres", Utf8FormatArgument::Number(estate * s_careerAcresPerEstate)))
+#endif
+        {
+            g_textFormatter.SetText("Land: @NUM acres", estate * s_careerAcresPerEstate);
+        }
         DrawHudText(NULL, g_strBuffer, g_infoColumnX[0] - 32, g_infoRowY[1] + 48, 55, s_careerTextColour,
                     HUD_ALIGN_LEFT, -1, 0);
-        g_textFormatter.SetText("Wealth Points: (@NUM/@NUM)", wealthPoints, s_careerMostWealthPoints);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetTokens("Wealth Points: (@NUM/@NUM)", Utf8FormatArgument::Number(wealthPoints), Utf8FormatArgument::Number(s_careerMostWealthPoints)))
+#endif
+        {
+            g_textFormatter.SetText("Wealth Points: (@NUM/@NUM)", wealthPoints, s_careerMostWealthPoints);
+        }
         DrawHudText(NULL, g_strBuffer, g_infoColumnX[0] - 32, g_infoRowY[1] + 8, 75, s_careerTextColour,
                     HUD_ALIGN_LEFT, -1, 0);
 
@@ -328,15 +442,30 @@ void ShowCareerScreen()
         for (int nation = 0; nation < NAT_Pirate; ++nation) {
             int rank = (unsigned char)g_player.promotions[nation];
             if (rank - 1 > 0) {
-                g_textFormatter.SetText("@NATIONALITY: @RANK (@NUM/@NUM)", nation, rank, rank - 1, s_careerMostRankPoints);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@NATIONALITY: @RANK (@NUM/@NUM)", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(nation)), Utf8FormatArgument::ListIndex(static_cast<std::size_t>(rank)), Utf8FormatArgument::Number(rank - 1), Utf8FormatArgument::Number(s_careerMostRankPoints)))
+#endif
+                {
+                    g_textFormatter.SetText("@NATIONALITY: @RANK (@NUM/@NUM)", nation, rank, rank - 1, s_careerMostRankPoints);
+                }
             } else {
-                g_textFormatter.SetText("@NATIONALITY: No Rank (@NUM/@NUM)", nation, 0, s_careerMostRankPoints);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@NATIONALITY: No Rank (@NUM/@NUM)", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(nation)), Utf8FormatArgument::Number(0), Utf8FormatArgument::Number(s_careerMostRankPoints)))
+#endif
+                {
+                    g_textFormatter.SetText("@NATIONALITY: No Rank (@NUM/@NUM)", nation, 0, s_careerMostRankPoints);
+                }
             }
             DrawHudText(NULL, g_strBuffer, g_infoColumnX[0] - 32, y - 16, 75, s_careerTextColour,
                         HUD_ALIGN_LEFT, -1, 0);
             if ((unsigned char)g_player.promotions[nation] == R_None) {
                 if (g_player.favorWithNations[nation] < 0) {
-                    g_textFormatter.SetText("@NUM,000 gold reward ", -g_player.favorWithNations[nation]);
+#ifdef PIRATES_MODERN
+                    if (!TryGroupAUtf8SetTokens("@NUM,000 gold reward ", Utf8FormatArgument::Number(-g_player.favorWithNations[nation])))
+#endif
+                    {
+                        g_textFormatter.SetText("@NUM,000 gold reward ", -g_player.favorWithNations[nation]);
+                    }
                     for (int icon = 0, left = 0; icon < ((3 - g_player.favorWithNations[nation]) / 4 >
                                                                  s_careerMostBountyIcons
                                                              ? s_careerMostBountyIcons
@@ -345,15 +474,30 @@ void ShowCareerScreen()
                         DrawSceneModelScaled(&g_goodIcons[GT_Gold], left + g_infoColumnX[0] - 28, y, 35.0f);
                     }
                 } else {
-                    g_textFormatter.SetText("No Rank");
+#ifdef PIRATES_MODERN
+                    if (!TryGroupAUtf8SetLiteral("No Rank"))
+#endif
+                    {
+                        g_textFormatter.SetText("No Rank");
+                    }
                     DrawSceneModelScaled(xMark, g_infoColumnX[0] - 28, y, 45.0f);
                 }
             } else if ((unsigned char)g_player.promotions[nation] == R_LetterOfMarque) {
-                g_textFormatter.SetText("Letter of Marque");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral("Letter of Marque"))
+#endif
+                {
+                    g_textFormatter.SetText("Letter of Marque");
+                }
                 DrawSceneModelScaled(&g_mapIcon, g_infoColumnX[0] - 32, y, 35.0f);
             } else {
                 if (g_player.favorWithNations[nation] < 0) {
-                    g_textFormatter.SetText("@NUM,000 gold reward ", -g_player.favorWithNations[nation]);
+#ifdef PIRATES_MODERN
+                    if (!TryGroupAUtf8SetTokens("@NUM,000 gold reward ", Utf8FormatArgument::Number(-g_player.favorWithNations[nation])))
+#endif
+                    {
+                        g_textFormatter.SetText("@NUM,000 gold reward ", -g_player.favorWithNations[nation]);
+                    }
                     DrawHudText(NULL, g_strBuffer, g_infoColumnX[0] - 32, y, 55, s_careerTextColour,
                                 HUD_ALIGN_LEFT, -1, 0);
                 }
@@ -374,7 +518,12 @@ void ShowCareerScreen()
         }
 
         // The pirates defeated, two to a row; a click replays the duel.
-        g_textFormatter.SetText("Pirates Defeated: (@NUM/@NUM)", piratesDefeated, s_careerMostPiratePoints);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetTokens("Pirates Defeated: (@NUM/@NUM)", Utf8FormatArgument::Number(piratesDefeated), Utf8FormatArgument::Number(s_careerMostPiratePoints)))
+#endif
+        {
+            g_textFormatter.SetText("Pirates Defeated: (@NUM/@NUM)", piratesDefeated, s_careerMostPiratePoints);
+        }
         DrawHudText(NULL, g_strBuffer, g_infoColumnX[1] - 16, g_infoRowY[1] + 8, 75, s_careerTextColour,
                     HUD_ALIGN_LEFT, -1, 0);
         int listed = 0;
@@ -383,7 +532,12 @@ void ShowCareerScreen()
                 int x = listed % 2 * 96 + g_infoColumnX[1] - 16;
                 int top = g_infoRowY[1] + listed / 2 * 24 + 22;
                 DrawSceneModelScaled(&g_questIcons[QI_FirstTopPirate + pirate], x, top, 55.0f);
-                g_textFormatter.SetText("@TOP10", g_topPirateNames[pirate]);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetNameTokens("@TOP10", g_topPirateNames[pirate]))
+#endif
+                {
+                    g_textFormatter.SetText("@TOP10", g_topPirateNames[pirate]);
+                }
                 g_hudTextSize = 51;
                 DrawHudText(NULL, g_strBuffer, x + 28, top + 10, g_hudTextSize, s_careerTextColour,
                             HUD_ALIGN_LEFT, -1, 0);
@@ -395,7 +549,12 @@ void ShowCareerScreen()
         }
 
         // Their treasures found; a click replays the dig.
-        g_textFormatter.SetText("Treasure Found: (@NUM/@NUM)", treasuresFound, s_careerMostPiratePoints);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetTokens("Treasure Found: (@NUM/@NUM)", Utf8FormatArgument::Number(treasuresFound), Utf8FormatArgument::Number(s_careerMostPiratePoints)))
+#endif
+        {
+            g_textFormatter.SetText("Treasure Found: (@NUM/@NUM)", treasuresFound, s_careerMostPiratePoints);
+        }
         DrawHudText(NULL, g_strBuffer, g_infoColumnX[1] - 16, g_hudHeight / 3 + g_infoRowY[1], 75,
                     s_careerTextColour, HUD_ALIGN_LEFT, -1, 0);
         listed = 0;
@@ -404,7 +563,12 @@ void ShowCareerScreen()
                 int x = listed % 2 * 96 + g_infoColumnX[1] - 6;
                 int top = g_hudHeight / 3 + g_infoRowY[1] + (listed / 2 + 1) * 24;
                 DrawSceneModelScaled(&g_pirateFlagIcons[pirate - 1], x, top, 55.0f);
-                g_textFormatter.SetText("@TOP10", g_topPirateNames[pirate]);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetNameTokens("@TOP10", g_topPirateNames[pirate]))
+#endif
+                {
+                    g_textFormatter.SetText("@TOP10", g_topPirateNames[pirate]);
+                }
                 g_hudTextSize = 51;
                 DrawHudText(NULL, g_strBuffer, x + 18, top + 2, g_hudTextSize, s_careerTextColour,
                             HUD_ALIGN_LEFT, -1, 0);
@@ -417,8 +581,13 @@ void ShowCareerScreen()
 
         // The lost relatives: the pieces of the current quest's map, and each relative found (a click replays the
         // rescue).
-        g_textFormatter.SetText("Lost Relatives Quest: (@NUM/@NUM)", relativePieces + g_player.nRelativesFound * 4,
-                          s_careerMostQuestPoints);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetTokens("Lost Relatives Quest: (@NUM/@NUM)", Utf8FormatArgument::Number(relativePieces + g_player.nRelativesFound * 4), Utf8FormatArgument::Number(s_careerMostQuestPoints)))
+#endif
+        {
+            g_textFormatter.SetText("Lost Relatives Quest: (@NUM/@NUM)", relativePieces + g_player.nRelativesFound * 4,
+                                      s_careerMostQuestPoints);
+        }
         g_hudTextSize = 75;
         int x = g_infoColumnX[2] + 16;
         if ((int)MeasureTextScaled(NULL, g_strBuffer) + x > g_hudWidth - 5) {
@@ -438,7 +607,12 @@ void ShowCareerScreen()
                 int iconX = left + g_infoColumnX[2] + 34;
                 int iconY = g_infoRowY[1] + 44;
                 DrawHudModel(&g_questIcons[QI_FirstRelative + found], iconX, iconY, 55.0f, 0.0f);
-                g_textFormatter.SetText("@RELATIVE", found);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@RELATIVE", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(found))))
+#endif
+                {
+                    g_textFormatter.SetText("@RELATIVE", found);
+                }
                 DrawHudText(NULL, g_strBuffer, iconX, iconY + 14, 50, s_careerTextColour, HUD_ALIGN_CENTRED, -1, 0);
                 AddClickRegion(found + s_careerRegionRelatives, iconX - 20, iconY - 17, iconX - 20 + 40,
                                iconY - 17 + 44);
@@ -446,8 +620,13 @@ void ShowCareerScreen()
         }
 
         // The lost cities, the same way (a click replays the search of the city).
-        g_textFormatter.SetText("Lost Cities Quest: (@NUM/@NUM)", lostCityPieces + g_player.nLostCitiesFound * 4,
-                          s_careerMostQuestPoints);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetTokens("Lost Cities Quest: (@NUM/@NUM)", Utf8FormatArgument::Number(lostCityPieces + g_player.nLostCitiesFound * 4), Utf8FormatArgument::Number(s_careerMostQuestPoints)))
+#endif
+        {
+            g_textFormatter.SetText("Lost Cities Quest: (@NUM/@NUM)", lostCityPieces + g_player.nLostCitiesFound * 4,
+                                      s_careerMostQuestPoints);
+        }
         g_hudTextSize = 75;
         x = g_infoColumnX[2] + 16;
         if ((int)MeasureTextScaled(NULL, g_strBuffer) + x > g_hudWidth - 5) {
@@ -469,7 +648,12 @@ void ShowCareerScreen()
                 int iconX = left + g_infoColumnX[2] + 34;
                 int iconY = g_hudHeight / 7 + g_infoRowY[1] + 44;
                 DrawHudModel(&g_questIcons[QI_LostCity], iconX, iconY, 55.0f, 0.0f);
-                g_textFormatter.SetText("@LOSTCITY", found);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@LOSTCITY", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(found))))
+#endif
+                {
+                    g_textFormatter.SetText("@LOSTCITY", found);
+                }
                 DrawHudText(NULL, g_strBuffer, iconX, iconY + 14, 50, s_careerTextColour, HUD_ALIGN_CENTRED, -1, 0);
                 AddClickRegion(found + s_careerRegionLostCities, iconX - 20, iconY - 17, iconX - 20 + 40,
                                iconY - 17 + 44);
@@ -478,19 +662,34 @@ void ShowCareerScreen()
 
         // The romance that went furthest: the daughter, her city, the hearts won and her looks (a click replays the
         // wedding).
-        g_textFormatter.SetText("Romance: (@NUM/@NUM)", romancePoints, s_careerMostRomancePoints);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetTokens("Romance: (@NUM/@NUM)", Utf8FormatArgument::Number(romancePoints), Utf8FormatArgument::Number(s_careerMostRomancePoints)))
+#endif
+        {
+            g_textFormatter.SetText("Romance: (@NUM/@NUM)", romancePoints, s_careerMostRomancePoints);
+        }
         DrawHudText(NULL, g_strBuffer, g_infoColumnX[2] + 16, g_hudHeight * 2 / 7 + g_infoRowY[1] + 8, 75,
                     s_careerTextColour, HUD_ALIGN_LEFT, -1, 0);
         if (bestCity != -1) {
             int left = g_infoColumnX[2] - 16;
             int top = g_hudHeight * 2 / 7 + g_infoRowY[1];
             DrawSceneModelScaled(daughter, left, top, 50.0f);
-            g_textFormatter.SetText("City: @CITYNAME", g_cityNames[bestCity]);
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetNameTokens("City: @CITYNAME", g_cityNames[bestCity]))
+#endif
+            {
+                g_textFormatter.SetText("City: @CITYNAME", g_cityNames[bestCity]);
+            }
             DrawHudText(NULL, g_strBuffer, g_infoColumnX[2] + 80, g_hudHeight * 2 / 7 + g_infoRowY[1] + 32, 50,
                         s_careerTextColour, HUD_ALIGN_LEFT, -1, 0);
             g_hudTextSize = 50;
             int width = (int)MeasureTextScaled(NULL, g_strBuffer);
-            g_textFormatter.SetText("Romance: ");
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetLiteral("Romance: "))
+#endif
+            {
+                g_textFormatter.SetText("Romance: ");
+            }
             g_hudTextSize = 50;
             int heartsLeft = (int)MeasureTextScaled(NULL, g_strBuffer);
             DrawHudText(NULL, g_strBuffer, g_infoColumnX[2] + 80, g_hudHeight * 2 / 7 + g_infoRowY[1] + 46, 50,
@@ -502,7 +701,12 @@ void ShowCareerScreen()
             if (heartsLeft + g_cities[bestCity].romanceProgress * 8 > width) {
                 width = heartsLeft + g_cities[bestCity].romanceProgress * 8;
             }
-            g_textFormatter.SetText("Attractiveness: @BEAUTY", g_cities[bestCity].daughterBeauty);
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetTokens("Attractiveness: @BEAUTY", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(g_cities[bestCity].daughterBeauty))))
+#endif
+            {
+                g_textFormatter.SetText("Attractiveness: @BEAUTY", g_cities[bestCity].daughterBeauty);
+            }
             g_hudTextSize = 50;
             DrawHudText(NULL, g_strBuffer, g_infoColumnX[2] + 80, g_hudHeight * 2 / 7 + g_infoRowY[1] + 60,
                         g_hudTextSize, s_careerTextColour, HUD_ALIGN_LEFT, -1, 0);
@@ -517,7 +721,12 @@ void ShowCareerScreen()
 #else
             if ((g_gameFlags & GF_Married) && (g_cities[bestCity].romanceFlags & s_careerCityMarried)) {
 #endif
-                g_textFormatter.SetText("(Married)");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral("(Married)"))
+#endif
+                {
+                    g_textFormatter.SetText("(Married)");
+                }
                 DrawHudText(NULL, g_strBuffer, g_infoColumnX[2] + 80, g_hudHeight * 2 / 7 + g_infoRowY[1] + 74,
                             50, s_careerTextColour, HUD_ALIGN_LEFT, -1, 0);
                 g_hudTextSize = 50;
@@ -531,7 +740,12 @@ void ShowCareerScreen()
 
         // The villains: the pieces of the map to Montalban's hideout, and Montalban once defeated (a click replays
         // the duel on the ramparts).
-        g_textFormatter.SetText("Villains Avenged: (@NUM/@NUM)", villainPoints, s_careerMostVillainPoints);
+#ifdef PIRATES_MODERN
+        if (!TryGroupAUtf8SetTokens("Villains Avenged: (@NUM/@NUM)", Utf8FormatArgument::Number(villainPoints), Utf8FormatArgument::Number(s_careerMostVillainPoints)))
+#endif
+        {
+            g_textFormatter.SetText("Villains Avenged: (@NUM/@NUM)", villainPoints, s_careerMostVillainPoints);
+        }
         DrawHudText(NULL, g_strBuffer, g_infoColumnX[2] + 16, g_hudHeight / 2 + g_infoRowY[1] + 8, 75,
                     s_careerTextColour, HUD_ALIGN_LEFT, -1, 0);
         for (int piece = 0; piece < s_careerMapPieces; ++piece) {
@@ -582,19 +796,34 @@ void ShowCareerScreen()
                 } else {
                     nation = (hover <= s_careerRegionRanks - 30) + 2;
                 }
-                g_textFormatter.SetText("@RANK", won);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@RANK", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(won))))
+#endif
+                {
+                    g_textFormatter.SetText("@RANK", won);
+                }
                 DrawHudText(NULL, g_strBuffer, won * 23 + g_infoColumnX[0] - 78 + 12,
                             (g_hudHeight / 9 + 5) * nation + 131 + g_infoRowY[1], 51, MENU_GOLD_COLOUR,
                             HUD_ALIGN_CENTRED, -1, 0);
             } else if (hover == s_careerRegionMontalban) {
-                g_textFormatter.SetText("@EVILNAME", g_evilNames[2]);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetNameTokens("@EVILNAME", g_evilNames[2]))
+#endif
+                {
+                    g_textFormatter.SetText("@EVILNAME", g_evilNames[2]);
+                }
                 DrawHudText(NULL, g_strBuffer, g_infoColumnX[2] + 82 + 26, g_hudHeight / 2 + g_infoRowY[1] + 26 + 43,
                             51, MENU_GOLD_COLOUR, HUD_ALIGN_CENTRED, -1, 0);
             } else if (hover >= s_careerRegionRelatives && hover <= s_careerRegionRelatives + 3) {
                 int relative = hover - s_careerRegionRelatives;
                 int iconX = relative * 48 + g_infoColumnX[2] + 34;
                 int iconY = g_infoRowY[1] + 44;
-                g_textFormatter.SetText("@RELATIVE", relative);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@RELATIVE", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(relative))))
+#endif
+                {
+                    g_textFormatter.SetText("@RELATIVE", relative);
+                }
                 g_hudTextSize = 50;
                 MeasureTextScaled(NULL, g_strBuffer);
                 g_pCurrentFont = g_pDefaultFont;
@@ -613,7 +842,12 @@ void ShowCareerScreen()
                 }
                 int x = listed % 2 * 96 + g_infoColumnX[1] - 16;
                 int top = g_infoRowY[1] + listed / 2 * 24 + 22;
-                g_textFormatter.SetText("@TOP10", g_topPirateNames[pirate + 1]);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetNameTokens("@TOP10", g_topPirateNames[pirate + 1]))
+#endif
+                {
+                    g_textFormatter.SetText("@TOP10", g_topPirateNames[pirate + 1]);
+                }
                 g_hudTextSize = 50;
                 MeasureTextScaled(NULL, g_strBuffer);
                 g_pCurrentFont = g_pDefaultFont;
@@ -632,7 +866,12 @@ void ShowCareerScreen()
                 }
                 int x = listed % 2 * 96 + g_infoColumnX[1] - 6;
                 int top = g_hudHeight / 3 + g_infoRowY[1] + (listed / 2 + 1) * 24;
-                g_textFormatter.SetText("@TOP10", g_topPirateNames[pirate + 1]);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetNameTokens("@TOP10", g_topPirateNames[pirate + 1]))
+#endif
+                {
+                    g_textFormatter.SetText("@TOP10", g_topPirateNames[pirate + 1]);
+                }
                 g_hudTextSize = 50;
                 MeasureTextScaled(NULL, g_strBuffer);
                 g_hudTextSize = 50;
@@ -642,7 +881,12 @@ void ShowCareerScreen()
                 int city = hover - s_careerRegionLostCities;
                 int iconX = city * 48 + g_infoColumnX[2] + 34;
                 int iconY = g_hudHeight / 7 + g_infoRowY[1] + 44;
-                g_textFormatter.SetText("@LOSTCITY", city);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("@LOSTCITY", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(city))))
+#endif
+                {
+                    g_textFormatter.SetText("@LOSTCITY", city);
+                }
                 g_hudTextSize = 50;
                 MeasureTextScaled(NULL, g_strBuffer);
                 g_hudTextSize = 50;
@@ -651,15 +895,30 @@ void ShowCareerScreen()
             } else if (hover == s_careerRegionRomance) {
                 int left = g_infoColumnX[2] - 16;
                 int top = g_hudHeight * 2 / 7 + g_infoRowY[1];
-                g_textFormatter.SetText("City: @CITYNAME", g_cityNames[bestCity]);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetNameTokens("City: @CITYNAME", g_cityNames[bestCity]))
+#endif
+                {
+                    g_textFormatter.SetText("City: @CITYNAME", g_cityNames[bestCity]);
+                }
                 DrawHudText(NULL, g_strBuffer, g_infoColumnX[2] + 80, g_hudHeight * 2 / 7 + g_infoRowY[1] + 32,
                             50, MENU_GOLD_COLOUR, HUD_ALIGN_LEFT, -1, 0);
-                g_textFormatter.SetText("Romance: ");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral("Romance: "))
+#endif
+                {
+                    g_textFormatter.SetText("Romance: ");
+                }
                 g_hudTextSize = 50;
                 MeasureTextScaled(NULL, g_strBuffer);
                 DrawHudText(NULL, g_strBuffer, g_infoColumnX[2] + 80, g_hudHeight * 2 / 7 + g_infoRowY[1] + 46,
                             50, MENU_GOLD_COLOUR, HUD_ALIGN_LEFT, -1, 0);
-                g_textFormatter.SetText("Attractiveness: @BEAUTY", g_cities[bestCity].daughterBeauty);
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetTokens("Attractiveness: @BEAUTY", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(g_cities[bestCity].daughterBeauty))))
+#endif
+                {
+                    g_textFormatter.SetText("Attractiveness: @BEAUTY", g_cities[bestCity].daughterBeauty);
+                }
                 DrawHudText(NULL, g_strBuffer, g_infoColumnX[2] + 80, g_hudHeight * 2 / 7 + g_infoRowY[1] + 60,
                             50, MENU_GOLD_COLOUR, HUD_ALIGN_LEFT, -1, 0);
 #ifdef PIRATES_BUGFIX
@@ -667,7 +926,12 @@ void ShowCareerScreen()
 #else
                 if ((g_gameFlags & GF_Married) && (g_cities[bestCity].romanceFlags & s_careerCityMarried)) {
 #endif
-                    g_textFormatter.SetText("(Married)");
+#ifdef PIRATES_MODERN
+                    if (!TryGroupAUtf8SetLiteral("(Married)"))
+#endif
+                    {
+                        g_textFormatter.SetText("(Married)");
+                    }
                     DrawHudText(NULL, g_strBuffer, g_infoColumnX[2] + 80,
                                 g_hudHeight * 2 / 7 + g_infoRowY[1] + 74, 50, MENU_GOLD_COLOUR,
                                 HUD_ALIGN_LEFT, -1, 0);
@@ -675,13 +939,33 @@ void ShowCareerScreen()
                 char nation = g_cityStats[bestCity].nation;
                 g_strBuffer[0] = '\0';
                 if (nation == NAT_Spanish) {
-                    g_textFormatter.SetText("Spanish Daughter");
+#ifdef PIRATES_MODERN
+                    if (!TryGroupAUtf8SetLiteral("Spanish Daughter"))
+#endif
+                    {
+                        g_textFormatter.SetText("Spanish Daughter");
+                    }
                 } else if (nation == NAT_French) {
-                    g_textFormatter.SetText("French Daughter");
+#ifdef PIRATES_MODERN
+                    if (!TryGroupAUtf8SetLiteral("French Daughter"))
+#endif
+                    {
+                        g_textFormatter.SetText("French Daughter");
+                    }
                 } else if (nation == NAT_English) {
-                    g_textFormatter.SetText("English Daughter");
+#ifdef PIRATES_MODERN
+                    if (!TryGroupAUtf8SetLiteral("English Daughter"))
+#endif
+                    {
+                        g_textFormatter.SetText("English Daughter");
+                    }
                 } else {
-                    g_textFormatter.SetText("Dutch Daughter");
+#ifdef PIRATES_MODERN
+                    if (!TryGroupAUtf8SetLiteral("Dutch Daughter"))
+#endif
+                    {
+                        g_textFormatter.SetText("Dutch Daughter");
+                    }
                 }
                 g_hudTextSize = 51;
                 MeasureTextScaled(NULL, g_strBuffer);
@@ -734,11 +1018,39 @@ void ShowCareerScreen()
             g_townSceneTextPending = 1;
             BeginTownScene(1, *city);
             PlayTownSceneAnimation(s_careerPromotionAnimation);
-            g_textFormatter.SetText("In recognition of your service to the @NATIONALITY crown, I am pleased to promote you to "
-                              "the rank of @RANK, Congratulations! ",
-                              nation, (unsigned char)*rank);
+            bool utf8PromotionReady = false;
+#ifdef PIRATES_MODERN
+            // Stage both fragments first. A failed append must restart the whole paragraph in CP1251.
+            char utf8PromotionPrefix[sizeof(g_strBuffer)] = {};
+            char utf8PromotionComplete[sizeof(g_strBuffer)] = {};
+            utf8PromotionReady = TryGroupAUtf8SetTokensToBuffer(
+                "In recognition of your service to the @NATIONALITY crown, I am pleased to promote you to "
+                "the rank of @RANK, Congratulations! ",
+                utf8PromotionComplete, sizeof(utf8PromotionComplete),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>(nation)),
+                Utf8FormatArgument::ListIndex(static_cast<std::size_t>((unsigned char)*rank)));
+            if (utf8PromotionReady) {
+                strcpy(utf8PromotionPrefix, utf8PromotionComplete);
+                utf8PromotionReady = TryGroupAUtf8AppendTokensToBuffer(
+                    "(@RANKBONUS in @NATIONALITY ports)\n",
+                    utf8PromotionComplete, sizeof(utf8PromotionComplete),
+                    Utf8FormatArgument::ListIndex(static_cast<std::size_t>((unsigned char)*rank)),
+                    Utf8FormatArgument::ListIndex(static_cast<std::size_t>(nation)));
+            }
+#endif
+            if (utf8PromotionReady) {
+                strcpy(g_strBuffer, utf8PromotionPrefix);
+            } else {
+                g_textFormatter.SetText("In recognition of your service to the @NATIONALITY crown, I am pleased to promote you to "
+                                        "the rank of @RANK, Congratulations! ",
+                                        nation, (unsigned char)*rank);
+            }
             RedressTownScenePlayer(*city, -1);
-            g_textFormatter.AppendText("(@RANKBONUS in @NATIONALITY ports)\n", (unsigned char)*rank, nation);
+            if (utf8PromotionReady) {
+                strcpy(g_strBuffer, utf8PromotionComplete);
+            } else {
+                g_textFormatter.AppendText("(@RANKBONUS in @NATIONALITY ports)\n", (unsigned char)*rank, nation);
+            }
             PlayTownSceneAnimation((unsigned char)*rank > R_LetterOfMarque ? s_careerPromotionTitleAnimation
                                                                            : s_careerPromotionBowAnimation);
             WordWrap(s_careerPromotionWrap, 0);
@@ -771,11 +1083,32 @@ void ShowCareerScreen()
             g_duelLocation = DST_Ramparts;
             g_duelIntro = DUEL_INTRO_RAMPARTS;
             g_duelOpponentLevel = s_careerReplayOpponentLevel;
-            g_textFormatter.SetText("'You are a master tactician, sir. Truly I have done your family a terrible injustice. ");
-            g_textFormatter.AppendText("I give you 100,000 gold pieces which are rightfully yours. ");
-            g_textFormatter.AppendText(
-                "Among my crew are eight specialists of extraordinary skill, henceforth they will serve you. ");
-            g_textFormatter.AppendText("I myself will serve as your cabin steward.'\n");
+            bool utf8MontalbanReady = false;
+#ifdef PIRATES_MODERN
+            // Keep the full multi-append reply private until every fragment has formatted successfully.
+            char utf8MontalbanBuffer[sizeof(g_strBuffer)] = {};
+            utf8MontalbanReady = TryGroupAUtf8SetLiteralToBuffer(
+                "'You are a master tactician, sir. Truly I have done your family a terrible injustice. ",
+                utf8MontalbanBuffer, sizeof(utf8MontalbanBuffer)) &&
+                TryGroupAUtf8AppendLiteralToBuffer(
+                    "I give you 100,000 gold pieces which are rightfully yours. ",
+                    utf8MontalbanBuffer, sizeof(utf8MontalbanBuffer)) &&
+                TryGroupAUtf8AppendLiteralToBuffer(
+                    "Among my crew are eight specialists of extraordinary skill, henceforth they will serve you. ",
+                    utf8MontalbanBuffer, sizeof(utf8MontalbanBuffer)) &&
+                TryGroupAUtf8AppendLiteralToBuffer(
+                    "I myself will serve as your cabin steward.'\n",
+                    utf8MontalbanBuffer, sizeof(utf8MontalbanBuffer));
+#endif
+            if (utf8MontalbanReady) {
+                strcpy(g_strBuffer, utf8MontalbanBuffer);
+            } else {
+                g_textFormatter.SetText("'You are a master tactician, sir. Truly I have done your family a terrible injustice. ");
+                g_textFormatter.AppendText("I give you 100,000 gold pieces which are rightfully yours. ");
+                g_textFormatter.AppendText(
+                    "Among my crew are eight specialists of extraordinary skill, henceforth they will serve you. ");
+                g_textFormatter.AppendText("I myself will serve as your cabin steward.'\n");
+            }
             WordWrapToThreeLines(s_careerMessageWidth);
             options.text0 = g_strBuffer;
             g_textFormatter.SetText("Marquis Montalban");
@@ -818,8 +1151,13 @@ void ShowCareerScreen()
         case INPUT_KEY_REGION + s_careerRegionRelatives + 2:
         case INPUT_KEY_REGION + s_careerRegionRelatives + 3:
             StopPreparedMusic(true, true, 0.0f);
-            g_textFormatter.SetText("You have rescued your long lost @RELATIVE! ",
-                              input - INPUT_KEY_REGION - s_careerRegionRelatives);
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetTokens("You have rescued your long lost @RELATIVE! ", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(input - INPUT_KEY_REGION - s_careerRegionRelatives))))
+#endif
+            {
+                g_textFormatter.SetText("You have rescued your long lost @RELATIVE! ",
+                                              input - INPUT_KEY_REGION - s_careerRegionRelatives);
+            }
             PlayFoundPersonAnimationAndUpdateState(input - INPUT_KEY_REGION - s_careerRegionRelatives, -1, false);
             break;
         case INPUT_KEY_REGION + s_careerRegionPirates:
@@ -960,8 +1298,13 @@ void ShowCareerScreen()
                 }
             }
             StopPreparedMusic(true, true, 0.0f);
-            g_textFormatter.SetText("A few hours of digging uncovers @TOP10's buried treasure worth @NUM gold pieces!\n",
-                              g_topPirateNames[index + 1], (10 - index) * s_careerTreasurePerPlace);
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetNameTokens("A few hours of digging uncovers @TOP10's buried treasure worth @NUM gold pieces!\n", g_topPirateNames[index + 1], Utf8FormatArgument::Number((10 - index) * s_careerTreasurePerPlace)))
+#endif
+            {
+                g_textFormatter.SetText("A few hours of digging uncovers @TOP10's buried treasure worth @NUM gold pieces!\n",
+                                              g_topPirateNames[index + 1], (10 - index) * s_careerTreasurePerPlace);
+            }
             WordWrapToThreeLines(s_careerDigMessageWidth);
             PlayTreasureDigScene();
             break;
@@ -969,7 +1312,12 @@ void ShowCareerScreen()
         case INPUT_KEY_REGION + s_careerRegionRomance:
             if (g_gameFlags & GF_Married) {
                 StopPreparedMusic(true, true, 0.0f);
-                g_textFormatter.SetText("'I now pronounce you man and wife - you may kiss the bride.'\n");
+#ifdef PIRATES_MODERN
+                if (!TryGroupAUtf8SetLiteral("'I now pronounce you man and wife - you may kiss the bride.'\n"))
+#endif
+                {
+                    g_textFormatter.SetText("'I now pronounce you man and wife - you may kiss the bride.'\n");
+                }
                 WordWrapToThreeLines(s_careerMessageWidth);
                 PlayWeddingScene(bestCity, NULL, NULL);
             }
@@ -979,9 +1327,15 @@ void ShowCareerScreen()
         case INPUT_KEY_REGION + s_careerRegionLostCities + 2:
         case INPUT_KEY_REGION + s_careerRegionLostCities + 3:
             StopPreparedMusic(true, true, 0.0f);
-            g_textFormatter.SetText("A thorough search of the legendary lost city of the @LOSTCITY reveals treasure worth "
-                              "over 50,000 gold pieces!\n",
-                              input - INPUT_KEY_REGION - s_careerRegionLostCities);
+#ifdef PIRATES_MODERN
+            if (!TryGroupAUtf8SetTokens("A thorough search of the legendary lost city of the @LOSTCITY reveals treasure worth "
+                              "over 50,000 gold pieces!\n", Utf8FormatArgument::ListIndex(static_cast<std::size_t>(input - INPUT_KEY_REGION - s_careerRegionLostCities))))
+#endif
+            {
+                g_textFormatter.SetText("A thorough search of the legendary lost city of the @LOSTCITY reveals treasure worth "
+                                              "over 50,000 gold pieces!\n",
+                                              input - INPUT_KEY_REGION - s_careerRegionLostCities);
+            }
             WordWrapToThreeLines(s_careerLostCityMessageWidth);
             PlayLostCityScene(NULL);
             break;
