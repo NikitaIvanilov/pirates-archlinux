@@ -844,7 +844,7 @@ void Shipwright::Run()
             }
         }
 
-#ifdef PIRATES_MODERN
+#if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
         if (UsePadPrompts()) {
             // While the pad is the device in use the mouse's resting place does not choose (a real mouse move makes
             // the mouse the device again), and an action the player can take is always selected, so A does what the
