@@ -502,7 +502,7 @@ if constexpr (!FormatterPackage3A::Headless) {
         }
         g_clickRegionCount = 0;
 if constexpr (FormatterPackage3A::Headless) {
-        s_shipwrightShip = g_package3ATestShipIndex;
+        s_shipwrightShip = FormatterPackage3A::TestShipIndex();
 } else {
         UpdateButtons();
         if (s_shipwrightShip == s_shipwrightNoShip) {
@@ -638,6 +638,7 @@ if constexpr (!FormatterPackage3A::Headless) {
                     }
                     if (utf8Formatted) {
                         memcpy(g_strBuffer, stagedText, strlen(stagedText) + 1);
+                    }
                     String legacySequence;
                     if (!utf8Formatted) {
                         // The whole chain is replayed through the legacy formatter; never publish a partial S7.
