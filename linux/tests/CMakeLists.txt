@@ -175,6 +175,8 @@ foreach(case_name IN ITEMS
     shipwright_sale_both
     shipwright_sale_cargo_only
     shipwright_sale_crew_only
+    shipwright_numeric_legacy_fallback
+    shipwright_sale_legacy_fallback
     name_metadata
     utf8_wrap_truncate
     legacy_behavior)
