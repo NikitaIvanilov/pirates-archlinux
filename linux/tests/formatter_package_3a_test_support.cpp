@@ -137,7 +137,7 @@ void Package3AInitializeFormatter() {
     String cataloguePath(PIRATES_PACKAGE3A_RU_STRINGS_TSV);
     StringTable* catalogue = new StringTable;
     const int opened = catalogue->Open(&cataloguePath, false, true);
-    if (opened != STE_OK) {
+    if (opened != STE_OK || !catalogue->IsUtf8Catalogue()) {
         delete catalogue;
         throw std::runtime_error("failed to load the real localization/ru/strings.tsv UTF-8 catalogue");
     }
