@@ -222,59 +222,58 @@ static __forceinline int GetShipwrightPriceLevel(int cityIndex)
     return g_cityStats[cityIndex].type >= CT_PirateHaven ? s_shipwrightOtherPriceLevel : s_shipwrightNationPriceLevel;
 }
 
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-bool ShipwrightListener::OnEvent(FxWidget*, int, int, int) {
-    return true;
-}
-#else
 bool ShipwrightListener::OnEvent(FxWidget* widget, int event, int arg1, int arg2)
 {
-    int button = SHIPWRIGHT_BUTTON_NONE;
-    if (widget != NULL) {
-        for (int i = 0; i < SHIPWRIGHT_BUTTON_COUNT; ++i) {
-            if (m_shipwright->m_buttons[i] == widget) {
-                button = i;
-                break;
+    if constexpr (FormatterPackage3A::Headless) {
+        return true;
+    } else {
+    {
+        int button = SHIPWRIGHT_BUTTON_NONE;
+        if (widget != NULL) {
+            for (int i = 0; i < SHIPWRIGHT_BUTTON_COUNT; ++i) {
+                if (m_shipwright->m_buttons[i] == widget) {
+                    button = i;
+                    break;
+                }
             }
         }
-    }
-    if (button == SHIPWRIGHT_BUTTON_NONE) {
-        if (m_activeButton != SHIPWRIGHT_BUTTON_NONE) {
-            m_shipwright->m_buttons[m_activeButton]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
+        if (button == SHIPWRIGHT_BUTTON_NONE) {
+            if (m_activeButton != SHIPWRIGHT_BUTTON_NONE) {
+                m_shipwright->m_buttons[m_activeButton]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
+            }
+            m_activeButton = SHIPWRIGHT_BUTTON_NONE;
+            return true;
         }
-        m_activeButton = SHIPWRIGHT_BUTTON_NONE;
+        if (!IsShipwrightShipButton(button)) {
+            return true;
+        }
+        switch (event) {
+        case FXE_Click:
+            m_activeButton = button;
+            m_shipwright->SelectShip(button - SHIPWRIGHT_BUTTON_SHIP);
+            return true;
+        case FXE_Enter:
+            if (m_activeButton != button && s_shipwrightShip != button - SHIPWRIGHT_BUTTON_SHIP) {
+                widget->m_animation->Play(FXB_Highlight, 1.0f, 0, 0.0f, 1.0f);
+                PlayMenuSound(MNS_MouseOver);
+            }
+            if (m_activeButton != SHIPWRIGHT_BUTTON_NONE &&
+                m_activeButton != s_shipwrightShip + button - SHIPWRIGHT_BUTTON_SHIP) {
+                m_shipwright->m_buttons[m_activeButton]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
+            }
+            m_activeButton = button;
+            return true;
+        case FXE_Leave:
+            if (m_activeButton != SHIPWRIGHT_BUTTON_NONE && s_shipwrightShip != button - SHIPWRIGHT_BUTTON_SHIP) {
+                m_shipwright->m_buttons[m_activeButton]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
+            }
+            m_activeButton = SHIPWRIGHT_BUTTON_NONE;
+            return true;
+        }
         return true;
     }
-    if (!IsShipwrightShipButton(button)) {
-        return true;
     }
-    switch (event) {
-    case FXE_Click:
-        m_activeButton = button;
-        m_shipwright->SelectShip(button - SHIPWRIGHT_BUTTON_SHIP);
-        return true;
-    case FXE_Enter:
-        if (m_activeButton != button && s_shipwrightShip != button - SHIPWRIGHT_BUTTON_SHIP) {
-            widget->m_animation->Play(FXB_Highlight, 1.0f, 0, 0.0f, 1.0f);
-            PlayMenuSound(MNS_MouseOver);
-        }
-        if (m_activeButton != SHIPWRIGHT_BUTTON_NONE &&
-            m_activeButton != s_shipwrightShip + button - SHIPWRIGHT_BUTTON_SHIP) {
-            m_shipwright->m_buttons[m_activeButton]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
-        }
-        m_activeButton = button;
-        return true;
-    case FXE_Leave:
-        if (m_activeButton != SHIPWRIGHT_BUTTON_NONE && s_shipwrightShip != button - SHIPWRIGHT_BUTTON_SHIP) {
-            m_shipwright->m_buttons[m_activeButton]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
-        }
-        m_activeButton = SHIPWRIGHT_BUTTON_NONE;
-        return true;
-    }
-    return true;
 }
-
-#endif
 
 Shipwright::Shipwright(int upgrade, int cityIndex)
 {
@@ -1178,124 +1177,110 @@ void Shipwright::MoveSelectionUp(bool canRepair, bool canSell, bool canUpgrade)
     }
 }
 
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-void Shipwright::Select(int action) {
-    m_selected = action;
-}
-#else
 void Shipwright::Select(int action)
 {
-    int previous = m_selected;
-    if (previous != action) {
-        if (action != SA_None) {
-            PlayMenuSound(MNS_MouseOver);
+    if constexpr (FormatterPackage3A::Headless) {
+        m_selected = action;
+    } else {
+        const int previous = m_selected;
+        if (previous != action) {
+            if (action != SA_None) PlayMenuSound(MNS_MouseOver);
+            switch (action) {
+            case SA_Repair:
+                m_buttons[SA_Repair]->m_animation->Play(FXB_Highlight, 1.0f, 0, 0.0f, 1.0f);
+                break;
+            case SA_Sell:
+                m_buttons[SA_Sell]->m_animation->Play(FXB_Highlight, 1.0f, 0, 0.0f, 1.0f);
+                break;
+            case SA_Upgrade:
+                m_buttons[SA_Upgrade]->m_animation->Play(FXB_Highlight, 1.0f, 0, 0.0f, 1.0f);
+                break;
+            }
+            switch (previous) {
+            case SA_Repair:
+                m_buttons[SA_Repair]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
+                break;
+            case SA_Sell:
+                m_buttons[SA_Sell]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
+                break;
+            case SA_Upgrade:
+                m_buttons[SA_Upgrade]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
+                break;
+            }
         }
-        switch (action) {
-        case SA_Repair:
-            m_buttons[SA_Repair]->m_animation->Play(FXB_Highlight, 1.0f, 0, 0.0f, 1.0f);
-            break;
-        case SA_Sell:
-            m_buttons[SA_Sell]->m_animation->Play(FXB_Highlight, 1.0f, 0, 0.0f, 1.0f);
-            break;
-        case SA_Upgrade:
-            m_buttons[SA_Upgrade]->m_animation->Play(FXB_Highlight, 1.0f, 0, 0.0f, 1.0f);
-            break;
-        }
-        switch (previous) {
-        case SA_Repair:
-            m_buttons[SA_Repair]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
-            break;
-        case SA_Sell:
-            m_buttons[SA_Sell]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
-            break;
-        case SA_Upgrade:
-            m_buttons[SA_Upgrade]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
-            break;
-        }
-    }
-    m_selected = action;
-}
-
-#endif
-
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-void Shipwright::SelectShip(int shipIndex) {
-    if (shipIndex >= 0 && shipIndex < g_player.nShips && g_ships[shipIndex].type != ST_None) {
-        s_shipwrightShip = shipIndex;
-        m_spShipModel = NULL;
+        m_selected = action;
     }
 }
-#else
 void Shipwright::SelectShip(int shipIndex)
 {
-    if (shipIndex < g_player.nShips && g_ships[shipIndex].type != ST_None && shipIndex != s_shipwrightShip) {
-        // The ship shown before: its button back to normal; the new one's plays its selected sequence after.
+    if constexpr (FormatterPackage3A::Headless) {
+        if (shipIndex >= 0 && shipIndex < g_player.nShips && g_ships[shipIndex].type != ST_None) {
+            s_shipwrightShip = shipIndex;
+            m_spShipModel = NULL;
+        }
+    } else {
+        if (shipIndex < g_player.nShips && g_ships[shipIndex].type != ST_None && shipIndex != s_shipwrightShip) {
+            // The ship shown before: its button back to normal; the new one's plays its selected sequence after.
 #ifdef PIRATES_BUGFIX
-        // The test read the action buttons' slots (m_buttons[ship]) for the ship button it then uses.
-        if (s_shipwrightShip != s_shipwrightNoShip && m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip] != NULL) {
+            // The test read the action buttons' slots (m_buttons[ship]) for the ship button it then uses.
+            if (s_shipwrightShip != s_shipwrightNoShip &&
+                m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip] != NULL) {
 #else
-        if (s_shipwrightShip != s_shipwrightNoShip && m_buttons[s_shipwrightShip] != NULL) {
+            if (s_shipwrightShip != s_shipwrightNoShip && m_buttons[s_shipwrightShip] != NULL) {
 #endif
+                m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip]->m_animation->ClearQueue(0);
+                m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip]->m_animation->StopAll();
+                m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
+            }
+            s_shipwrightShip = shipIndex;
             m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip]->m_animation->ClearQueue(0);
             m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip]->m_animation->StopAll();
             m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
+            m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip]->m_animation->Queue(FXB_Down, 1.0f, 0, 0.0f, 1.0f);
+            PlayMenuSound(MNS_ButtonClick);
+            m_spShipModel = NULL;
+        } else {
+            PlayMenuSound(MNS_Back);
         }
-        s_shipwrightShip = shipIndex;
-        m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip]->m_animation->ClearQueue(0);
-        m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip]->m_animation->StopAll();
-        m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
-        m_buttons[SHIPWRIGHT_BUTTON_SHIP + s_shipwrightShip]->m_animation->Queue(FXB_Down, 1.0f, 0, 0.0f, 1.0f);
-        PlayMenuSound(MNS_ButtonClick);
-        m_spShipModel = NULL;
-    } else {
-        PlayMenuSound(MNS_Back);
     }
 }
-
-#endif
-
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-void Shipwright::UpdateButtons() {
-}
-#else
 void Shipwright::UpdateButtons()
 {
-    // The exit button's place is what the button before it left in these (GetShipwrightButtonPlace).
-    int x;
-    int y;
-    int scale;
-    for (int button = 0; button < SHIPWRIGHT_BUTTON_COUNT; ++button) {
-        bool changed = IsShipwrightShipButton(button) && g_ships[button - SHIPWRIGHT_BUTTON_SHIP].type != ST_None &&
-                       m_buttons[button] != NULL &&
-                       strcmp(GetShipwrightButtonName(button).m_chars, m_buttons[button]->GetName()) != 0;
-        if (m_buttons[button] == NULL || changed) {
-            String model = GetShipwrightButtonModel(button, m_upgrade);
-            String name = GetShipwrightButtonName(button);
-            if (m_buttons[button] != NULL) {
+    if constexpr (!FormatterPackage3A::Headless) {
+        // The exit button's place is what the button before it left in these (GetShipwrightButtonPlace).
+        int x;
+        int y;
+        int scale;
+        for (int button = 0; button < SHIPWRIGHT_BUTTON_COUNT; ++button) {
+            bool changed = IsShipwrightShipButton(button) && g_ships[button - SHIPWRIGHT_BUTTON_SHIP].type != ST_None &&
+                           m_buttons[button] != NULL &&
+                           strcmp(GetShipwrightButtonName(button).m_chars, m_buttons[button]->GetName()) != 0;
+            if (m_buttons[button] == NULL || changed) {
+                String model = GetShipwrightButtonModel(button, m_upgrade);
+                String name = GetShipwrightButtonName(button);
+                if (m_buttons[button] != NULL) {
 #ifdef PIRATES_BUGFIX
-                // The button was deleted under its references (the manager's root still had it as a child).
-                m_buttons[button]->Detach();
+                    // The button was deleted under its references (the manager's root still had it as a child).
+                    m_buttons[button]->Detach();
 #else
-                delete m_buttons[button];
+                    delete m_buttons[button];
 #endif
-                m_buttons[button] = NULL;
+                    m_buttons[button] = NULL;
+                }
+                GetShipwrightButtonPlace(button, &x, &y, &scale);
+                m_buttons[button] = new FxButton(name.m_chars, model.m_chars, (float)x, (float)y, -10.0f,
+                                                 scale * 0.01f, NULL);
+                FxWidget* widget = m_buttons[button];
+                FxWidgetManager* widgets = m_widgets;
+                widgets->AddWidget(widget);
+                widgets->m_root->AttachChild(widget, true);
+                widget->UpdateProperties();
+                widget->Update(0.0f, true);
+                m_buttons[button]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
             }
-            GetShipwrightButtonPlace(button, &x, &y, &scale);
-            m_buttons[button] = new FxButton(name.m_chars, model.m_chars, (float)x, (float)y, -10.0f, scale * 0.01f,
-                                             NULL);
-            FxWidget* widget = m_buttons[button];
-            FxWidgetManager* widgets = m_widgets;
-            widgets->AddWidget(widget);
-            widgets->m_root->AttachChild(widget, true);
-            widget->UpdateProperties();
-            widget->Update(0.0f, true);
-            m_buttons[button]->m_animation->Play(FXB_Normal, 1.0f, 0, 0.0f, 1.0f);
         }
     }
 }
-
-#endif
-
 int GetShipRepairCost(int cityIndex, int shipIndex)
 {
     const Ship& s = g_ships[shipIndex];
