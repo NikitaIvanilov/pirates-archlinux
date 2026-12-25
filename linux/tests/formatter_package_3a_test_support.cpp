@@ -54,6 +54,7 @@ NiTArray<StringTable*>* g_openStringTables = NULL;
 StringTable* g_pStringTable = NULL;
 NiTStringMap<int>* g_boundKeyToGameKey = NULL;
 Sound2D* g_menuHighlightSound = NULL;
+Sound2D* g_menuRefusedSound = NULL;
 Sound2D* g_tradeCoinSound = NULL;
 int g_leaderScenePlayingAnim = 0, g_leaderScenePrevAnim = 0, g_leaderSceneQueuedAnim = 0;
 
