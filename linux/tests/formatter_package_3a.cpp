@@ -25,7 +25,7 @@ void Require(bool condition, const char* message) {
 
 const Package3AEvent* FindContaining(const char* fragment) {
     for (const Package3AEvent& event : Package3AEvents()) {
-        if (event.source.find(fragment) != std::string::npos) return &event;
+        if (event.formatted && event.source.find(fragment) != std::string::npos) return &event;
     }
     return NULL;
 }
@@ -33,7 +33,7 @@ const Package3AEvent* FindContaining(const char* fragment) {
 int CountSource(const char* source) {
     int count = 0;
     for (const Package3AEvent& event : Package3AEvents()) {
-        if (event.source == source) ++count;
+        if (event.formatted && event.source == source) ++count;
     }
     return count;
 }
@@ -226,7 +226,7 @@ void ShipwrightOwnedUpgrade() {
     ShipwrightRun(0, 100000, (short)(1 << 0));
     Require(Package3AHas("The shipwright can upgrade your ships with @UPGRADE (@UPGRADED)."),
             "S6 owned-upgrade text was not formatted");
-    Require(!Package3AHas("S7"), "owned upgrade must not take the offered-upgrade path");
+    Require(Package3AFindLast("S7") == NULL, "owned upgrade must not take the offered-upgrade path");
     RequireUtf8Events();
 }
 
