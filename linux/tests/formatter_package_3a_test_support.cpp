@@ -165,6 +165,7 @@ void Package3AResetGameState() {
     g_cityStats[0].type = CT_EnglishCity;
     g_player.stock[GT_Gold] = 100000;
     g_player.crew = 20;
+    g_bQuitting = 0;
     g_strBuffer[0] = '\0';
     g_hudTextSize = 100;
     g_hudModelCount = 0;
