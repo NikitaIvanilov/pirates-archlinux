@@ -147,6 +147,7 @@ bool ReadUtf8TextAsset(const char* path, Utf8Text& output) {
 }
 
 // Only formatter/UI presentation is stubbed. Lifecycle wrappers and game/save code are production-linked.
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
 TextFormatter::TextFormatter() {
     m_language = LANGUAGE_ENGLISH_US;
     m_stringTable = nullptr;
@@ -200,6 +201,7 @@ char* TextFormatter::AppendTextArgs(const char* format, ...) {
 void ParseNameRecord(const String* line, NameRecord* name) {
     if (line && name) name->text = line->m_chars;
 }
+#endif  // !PIRATES_FORMATTER_PACKAGE_3A_TEST
 
 // Non-name UI/world queries are stub boundaries for the production save calls.
 bool DoesPathExist(const char*) { return fileExists; }
@@ -209,7 +211,9 @@ void ResetInputLogTime(double) {}
 void ShowTransientPopupMessage() {}
 int ShowMessageBox(int, int, const char*, unsigned int, unsigned int, MessageBoxSceneFn,
                    MessageBoxFrameFn, int, bool, bool) { return 0; }
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
 int WordWrap(int, int) { return 0; }
+#endif
 void InitializeMinDistFromCoastMap() {}
 void QueuePlaySound2D(int, int, int, int, Sound2D**, float, int) {}
 ShipWake::~ShipWake() {}
