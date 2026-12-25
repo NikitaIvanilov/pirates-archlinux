@@ -221,6 +221,11 @@ static __forceinline int GetShipwrightPriceLevel(int cityIndex)
     return g_cityStats[cityIndex].type >= CT_PirateHaven ? s_shipwrightOtherPriceLevel : s_shipwrightNationPriceLevel;
 }
 
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+bool ShipwrightListener::OnEvent(FxWidget*, int, int, int) {
+    return true;
+}
+#else
 bool ShipwrightListener::OnEvent(FxWidget* widget, int event, int arg1, int arg2)
 {
     int button = SHIPWRIGHT_BUTTON_NONE;
@@ -268,6 +273,9 @@ bool ShipwrightListener::OnEvent(FxWidget* widget, int event, int arg1, int arg2
     return true;
 }
 
+#endif
+
+Shipwright::Shipwright(
 Shipwright::Shipwright(int upgrade, int cityIndex)
 {
     s_shipwrightShip = s_shipwrightNoShip;
@@ -839,12 +847,14 @@ void Shipwright::Run()
                                ShipwrightLeft() + 72 + width, ShipwrightTop() + 220);
             }
         }
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
         for (int i = 0; i < FLEET_SIZE; ++i) {
             FxWidget* button = m_buttons[SHIPWRIGHT_BUTTON_SHIP + i];
             if (button != NULL) {
                 button->SetAppCulled(g_ships[i].type == -1);
             }
         }
+#endif
 
 #if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
         if (UsePadPrompts()) {
@@ -951,8 +961,10 @@ void Shipwright::Run()
             PlayMenuSound(MNS_ButtonClick);
 #ifdef PIRATES_BUGFIX
             // The fleet model took the damage of g_ships[FLEET_SIZE], the first ship outside the fleet.
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
             s_shipwrightFleetModels[s_shipwrightShip]->SetHullDamage(g_ships[s_shipwrightShip].hullDamage);
             s_shipwrightFleetModels[s_shipwrightShip]->SetSailDamage(g_ships[s_shipwrightShip].sailDamage);
+#endif
 #else
             s_shipwrightFleetModels[s_shipwrightShip]->SetHullDamage(g_ships[FLEET_SIZE].hullDamage);
             s_shipwrightFleetModels[s_shipwrightShip]->SetSailDamage(g_ships[FLEET_SIZE].sailDamage);
@@ -1052,7 +1064,9 @@ void Shipwright::Run()
             for (int i = 0; i < FLEET_SIZE; ++i) {
                 FxWidgetPtr& button = m_buttons[SHIPWRIGHT_BUTTON_SHIP + i];
                 if (button != NULL) {
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
                     button->Detach();
+#endif
                     button = NULL;
                 }
             }
@@ -1077,7 +1091,9 @@ void Shipwright::Run()
             PlayMenuSound(MNS_ButtonClick);
             m_selected = SA_None;
             if ((1 << m_upgrade) == SU_CopperPlating) {
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
                 s_shipwrightFleetModels[s_shipwrightShip]->SetCopperPlating(1);
+#endif
                 m_spShipModel = NULL;
             }
             StartShipwrightPlayerAnimation(SPA_Upgrade);
@@ -1158,6 +1174,11 @@ void Shipwright::MoveSelectionUp(bool canRepair, bool canSell, bool canUpgrade)
     }
 }
 
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+void Shipwright::Select(int action) {
+    m_selected = action;
+}
+#else
 void Shipwright::Select(int action)
 {
     int previous = m_selected;
@@ -1191,6 +1212,17 @@ void Shipwright::Select(int action)
     m_selected = action;
 }
 
+#endif
+
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+void Shipwright::SelectShip(int shipIndex) {
+    if (shipIndex >= 0 && shipIndex < g_player.nShips && g_ships[shipIndex].type != ST_None) {
+        s_shipwrightShip = shipIndex;
+        m_spShipModel = NULL;
+    }
+}
+#else
+void Shipwright::SelectShip(int shipIndex)
 void Shipwright::SelectShip(int shipIndex)
 {
     if (shipIndex < g_player.nShips && g_ships[shipIndex].type != ST_None && shipIndex != s_shipwrightShip) {
@@ -1217,6 +1249,13 @@ void Shipwright::SelectShip(int shipIndex)
     }
 }
 
+#endif
+
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+void Shipwright::UpdateButtons() {
+}
+#else
+void Shipwright::UpdateButtons()
 void Shipwright::UpdateButtons()
 {
     // The exit button's place is what the button before it left in these (GetShipwrightButtonPlace).
@@ -1253,6 +1292,9 @@ void Shipwright::UpdateButtons()
     }
 }
 
+#endif
+
+int GetShipRepairCost(int cityIndex, int shipIndex)
 int GetShipRepairCost(int cityIndex, int shipIndex)
 {
     const Ship& s = g_ships[shipIndex];
