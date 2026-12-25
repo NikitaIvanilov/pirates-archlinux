@@ -115,7 +115,7 @@ Notes:
 | **R1** | Windows legacy-editor reseeding overwrites UTF-8 via lossy mirror | **Out of scope** (Windows-only; project is Linux/Arch) | Ledger §21.4; #110 |
 | **R2** | Ensure/Reconcile failure silently omits tag-4 payload | **Fixed by merged PR #109** — verified in production call chain | `SaveGame.cpp:482–488` guard before `FM_Write:490`; `LoadOrSaveExtension:184`; `P64XSaveExtension::Write:95–102` encode-before-MAGIC; visible popup `:484`. Dynamic store tests + static order assertions exist (see §5) |
 | **R3** | New-career reset precedes name-table load; city UTF-8 slots repaired only at save | **Confirmed in source; latent (no runtime consumer yet); no save data loss under validated tables** | `BeginSignupSheet:1182` resets before `LoadCityNames`; `PublishCityNames` writes `g_cityNames` only; `ReconcileFromLegacy:143–149` repairs cities at save. Tables are validated CP1251-representable (`NameTableText::DecodeUtf8Lines`), so repair is lossless. QuickStart path is *not* stale (lazy Ensure runs after city load) |
-| **R4** | Reconcile matches moved ship slots by legacy projection; distinct UTF-8 names with equal projection can swap | **Confirmed in source (algorithmic); production reachability unverified** | `Utf8NamesStore.cpp:165–182` first-unused-match by byte equality. Under current input constraints all names are CP1251-representable → projections injective → collision not producible in normal play. Requires exotic tag-4 names (cross-codepage/crafted save) + a legacy-only slot change |
+| **R4** | Reconcile matches moved ship slots by legacy projection; distinct UTF-8 names with equal projection can swap | **Historical source-audit status; current wrapper paths regression-tested by PR #129** | `Utf8NamesStore.cpp:165–182` still uses byte equality for reconciliation. PR #129 creates two distinct UTF-8 names with the same CP1251 projection and executes real `RemoveShipFromFleet(0)` and `MakeFlagship(2)` paths; the production wrappers preserve identities and metadata before reconciliation. The residual requirement is that all future fleet mutations must use the corresponding UTF-8 wrapper. |
 | **R5** | `|` in player name truncates legacy mirror on load | **Confirmed at the f5ee0c5 audit baseline; new-entry route fixed by PR #114** | At the historical baseline `InsertNameText` accepted `|`, while `SaveGame:491` writes `@PCNAME|` and `LoadSavedGame:563` tokenizes on `|`. PR #114 now rejects U+007C for new player-name keyboard input and paste, and `SetUtf8PlayerName` rejects it again at the store boundary. Existing P64X names containing `|` remain readable in the tag-4 store; full `SaveGame.cpp` legacy-description/load integration for those old saves is not covered by the new regression. |
 | **R6** | gender/plural zeroed/stale across renames and second career | **Confirmed in source; partly inherited legacy behavior** | 3-arg `SetUtf8PlayerShipName` zeroes gender/plural (`Utf8Names.cpp:146–148`), matching legacy `EnterShipName:1168–1169` (intentional for user names). `NamePlayerShipsRevenge:368–378` sets `.text` only, leaves gender/plural from prior career. `MakeFlagship` gives promoted slot resource metadata while keeping its user UTF-8 name. Store carries no metadata |
 | **R7** | Hall of Fame legacy-byte-only; non-legacy player name not preserved | **Confirmed limitation; unreachable via normal play** | `RetirementScreen:643` passes `&g_playerName` (legacy); `AddChampion:159`/`SaveChampions`→`LoadOrSaveStrings`. Input restricts player names to legacy repertoire → champion name always representable. Exotic loaded name → champion stores its lossy projection |
@@ -141,11 +141,11 @@ Notes:
 
 ## 6. Missing test coverage
 
-1. **`Utf8Names.cpp` wrappers are never compiled** — snapshot bookkeeping (`CaptureLegacySnapshots`, per-slot snapshot updates in `MoveUtf8PlayerShipName`, `SetUtf8PlayerName`/`SetUtf8PlayerShipName` mirror writes) is exercised only by simulation.
-2. **`GameState.cpp` fleet operations are never compiled** — `CaptureShip`/`RemoveShipFromFleet`/`MakeFlagship` as written (incl. `GetShipName` interaction, `nShips` accounting, compaction over all 8 slots) are simulated, not executed.
+1. **Wrapper coverage remains partial.** At the original audit baseline, `Utf8Names.cpp` wrappers were not compiled. PR #129 now compiles and exercises `MoveUtf8PlayerShipName` and the relevant `Get/Set` paths during fleet removal and flagship promotion, including snapshot reconciliation. Other wrapper APIs and unrelated lifecycle call sequences are not all covered.
+2. **GameState fleet coverage remains partial.** PR #129 executes the real `RemoveShipFromFleet(0)` and `MakeFlagship(2)` functions; the existing harness also covers its declared capture/removal and flagship scenarios. It does not cover every ship index, every fleet permutation, or all possible `CaptureShip` / `GetShipName` interactions.
 3. **`SaveGame.cpp` call chain is never executed** — `SaveGame`/`LoadSavedGame`/`LoadOrSaveExtension`/`PrepareUtf8NamesForSave` only static-checked; the full `New career → rename → Save → Load → Save → Load` sequence is not driven through production code.
 4. **`NameTables.cpp` publish/sync timing** — `PublishCityNames` + `NamePlayerShipsRevenge` + `BeginSignupSheet` reset ordering (R3) not compiled/driven.
-5. **R4 collision** — no test with two distinct UTF-8 names sharing a legacy projection.
+5. **R4 collision — now covered by merged PR #129.** The historical gap was two distinct UTF-8 names sharing a legacy projection. The new cases execute production fleet removal and flagship promotion, then reconcile and verify identity preservation.
 6. **R5 pipe — input/store portion covered by PR #114.** `tests/test_player_name_pipe.py` tests typed-input policy, clipboard filtering, store rejection, preservation of previously imported tag-4 values and P64X round-trip under CP1251/CP1252. The test does not execute the full `SaveGame.cpp` description/load chain for a pre-existing pipe-containing save.
 7. **R6 metadata** — no second-career / rename / flagship gender-plural invariant test.
 8. **R7 champions** — no UTF-8 champion persistence test (none exists by design).
@@ -168,7 +168,7 @@ Harness rule (per project convention): **compile the real `.cpp`**, stub only en
 | T5 | Fleet capture/remove (R6) | `GameState.cpp`: `CaptureShip`,`RemoveShipFromFleet`,`AssignShipName`; `ShipSpawn.cpp`: `GetShipName`; `Utf8Names.cpp`: `SyncUtf8PlayerShipNameFromLegacy`,`MoveUtf8PlayerShipName` | Store/legacy/snapshots consistent after compaction over all 8 slots; gender/plural copied; trailing slot duplicate consistent |
 | T6 | Flagship promotion (R6/R8) | `GameState.cpp`: `MakeFlagship`; `Utf8Names.cpp`: `Get/SetUtf8PlayerShipName` | `MakeFlagship(k>0)`: promoted UTF-8 at slot 0, old flagship UTF-8+metadata at last; legacy mirror consistent |
 | T7 | `MakeFlagship(0)` guard (R8) | `GameState.cpp:MakeFlagship`; `GameGlobals` | Assert unreachable in current build (no writer of `g_hudClickAction`); if a guard is added, `MakeFlagship(0)` is a no-op or safely handled |
-| T8 | Projection collision (R4) | `Utf8NamesStore.cpp:ReconcileFromLegacy`,`MovePlayerShipName`; `Utf8Names.cpp:ReconcileUtf8NamesWithLegacy` | Construct two distinct UTF-8 names with identical CP1251 projection + reorder → demonstrate mis-association (red), then verify fix |
+| T8 | Projection collision (R4) | `Utf8NamesStore.cpp:ReconcileFromLegacy`,`MovePlayerShipName`; `Utf8Names.cpp:ReconcileUtf8NamesWithLegacy`; `GameState.cpp:RemoveShipFromFleet` | Distinct em-dash and ASCII-hyphen names share a CP1251 projection; execute real `RemoveShipFromFleet(0)` and verify `MoveUtf8PlayerShipName` preserves the moved UTF-8 identity through reconciliation |
 | T9 | Pipe in name (R5) | `NewGame.cpp`: `InsertNameText`,`HandleNameEditorKey`,`StoreUtf8PlayerName`; `Utf8NamesStore.cpp`; `P64XSaveExtension.cpp` | **Input/store acceptance covered by PR #114:** player keyboard and paste reject `|`; store boundary rejects it; old tag-4 values remain byte-exact. Full `SaveGame.cpp` description/load behavior for a legacy save already containing `|` remains untested. |
 | T10 | Second career metadata (R6) | `NameTables.cpp:NamePlayerShipsRevenge`; `NewGame.cpp:BeginSignupSheet`,`EnterShipName`; `GameState.cpp:InitializeGameData` | gender/plural invariant after second career defined and asserted (reset vs inherit) |
 | T11 | Champions (R7) | `HallOfFame.cpp`: `AddChampion`,`SaveChampions`,`LoadChampions`; `SaveGame.cpp:LoadOrSaveChampions`; `RetirementScreen.cpp:643` | Champion name = legacy projection; document limitation or verify additive UTF-8 chunk if adopted |
@@ -182,7 +182,7 @@ Harness rule (per project convention): **compile the real `.cpp`**, stub only en
 
 1. **R5 — new-entry path fixed by PR #114.** No further UI/store filter change is needed. Preserve the legacy save layout. The remaining characterization item is a full `SaveGame.cpp` load test for a pre-existing tag-4 player name containing `|`; do not expand scope to rewrite legacy descriptions without a demonstrated requirement.
 2. **R3 — city timing (demonstrated, latent).** Update UTF-8 city slots immediately after `PublishCityNames` (or reset the store after world/name-table init), keeping transactional publication. Acceptance: T1/T2 green; no reliance on save-time reconcile for runtime correctness. Fix only after the test fixes the intended contract.
-3. **R4 — collision (algorithmic defect demonstrated; production reachability unverified).** First land T8 as a red store-level test. Gate the fix (match by slot identity / move tracking instead of byte projection) on whether exotic non-CP1251 names are a supported scenario; do not change reconcile blindly.
+3. **R4 — current production wrappers verified by PR #129.** No change to byte-projection reconciliation was justified: the tested `RemoveShipFromFleet(0)` and `MakeFlagship(2)` paths preserve full UTF-8 identities through the synchronization wrappers. Keep this wrapper contract mandatory for future fleet mutations; add a corresponding production-linked regression for any new mutation path.
 4. **R8 — no fix required now (unreachable).** Document the dead path; optionally add a defensive guard/static assertion so a future HUD writer cannot invoke `MakeFlagship(0)`. Acceptance: T7.
 5. **R6 / R7 / R9 — decisions + tests, not blind fixes.** R6: define the gender/plural invariant for second career/flagship, then fix only what T5/T6/T10 prove. R7: explicit compatibility decision (documented limitation vs additive versioned UTF-8 champion chunk; legacy layout untouched). R9: audit callers + oracle the original exe before changing the documented "full load returns true" contract; prefer caller-side handling or an explicit out-param.
 
@@ -195,20 +195,20 @@ Harness rule (per project convention): **compile the real `.cpp`**, stub only en
 | Question | Confidence | Notes |
 |---|---|---|
 | Is `MakeFlagship(0)` truly unreachable? | **High** (dead-path comment + 2 callers found) | Cheap confirmation: full-source grep for writers of `g_hudClickAction`/`g_hudClickShip` and any other `MakeFlagship` caller. I inspected the HUD/render/menu/sailing files; a whole-`src` grep is the acceptance step |
-| Does R4 occur in any supported play scenario? | **Medium** | Requires exotic tag-4 names (cross-codepage/crafted save, or future input relaxation). Not producible under current input constraints |
+| Does R4 affect the audited production fleet mutations? | **Resolved for tested paths** | PR #129 exercises real `RemoveShipFromFleet(0)` and `MakeFlagship(2)` operations with equal CP1251 projections and verifies identities after reconciliation. It does not prove safety for future code that bypasses the wrappers. |
 | Should tag-4 city names survive a changed resource table? | **Low (design decision)** | T13 must fix the contract before any code change |
 | Original-exe behavior on failed load / tag-4 interop | **Unverified** | Oracle experiment required (ledger §19.4:1963); do not claim from Linux CI |
 | R6 intended gender/plural invariant | **Low (design decision)** | Partly inherited legacy behavior; fix only what tests demonstrate |
 | Resources submodule contents | **Not inspected** | Gitlink recorded (`9670b87…`); font/atlas coverage is Analyst 4 |
 
-**Overall confidence at the historical audit baseline:** high for R2 (fixed), R3/R5/R6/R7/R9 (source-confirmed), R8 (unreachable); R4 projection collision is confirmed by the CP1251 encoder and its normal editor path, while production loss is not established because fleet wrappers synchronize both representations. **Post-baseline update:** R5's new-entry portion is fixed by PR #114; a full old-save `SaveGame.cpp` delimiter round-trip remains untested. All original line references are against main `f5ee0c5a000a922c2d6a4d9f387b8c30fa2cca3d`.
+**Overall confidence at the historical audit baseline:** high for R2 (fixed), R3/R5/R6/R7/R9 (source-confirmed), R8 (unreachable); R4 projection collision is confirmed by the CP1251 encoder and its normal editor path, while production loss was not established at that time. **Post-baseline updates:** R5's new-entry portion is fixed by PR #114; R4's current fleet-removal and flagship-promotion wrapper paths are covered by merged PR #129; a full old-save `SaveGame.cpp` delimiter round-trip remains untested. All original line references are against main `f5ee0c5a000a922c2d6a4d9f387b8c30fa2cca3d`.
 
 ---
 
 ## 10. Production-linked test harness
 
-**Current main baseline:** `39882858b9fdd628bacb556cee4d414ae6fb234c`  
-**Harness implementation baseline:** `963d2ded1182cd4b2c9c94dad8fd938c42051680`  
+**Current main baseline:** `3633002de7babedabe6c00bdb3363a232d1f5a2e`  
+**Harness implementation baseline:** `963d2ded1182cd4b2c9c94dad8fd938c42051680` (extended by merged PR #129, commit `3633002de7babedabe6c00bdb3363a232d1f5a2e`)  
 **Source:** `linux/tests/utf8_name_lifecycle.cpp` and its support/stub files.  
 **CTest group:** `game.utf8_name_lifecycle.*`
 
@@ -220,7 +220,7 @@ The harness compiles production implementations of:
 
 **Substituted boundaries:** deterministic in-memory file/asset streams; UTF-8 asset fixture reader; TextFileStream I/O; formatter description/UI output; renderer, audio, SDL cursor, watchdog and debug services.
 
-**Seven separate-process CTest scenarios:**
+**Nine separate-process CTest scenarios:**
 
 | Scenario | Production path and principal assertion |
 |---|---|
@@ -231,8 +231,10 @@ The harness compiles production implementations of:
 | `save_load_roundtrip` | Executes production Save→Load→Save→Load and verifies all 137 UTF-8 names and tag-4 payload identity |
 | `failed_save_preparation` | Forces oversized legacy name validation failure; verifies SaveGame returns false without modifying the existing file |
 | `failed_reset` | Forces a failed legacy-only reset after a prior career; verifies previous UTF-8 names are cleared and the next save is refused |
+| `r4_collision_remove` | Executes production `RemoveShipFromFleet(0)` with two distinct UTF-8 names sharing a CP1251 projection; verifies moved identity and reconciliation |
+| `r4_collision_flagship` | Executes production `MakeFlagship(2)` with colliding projections; verifies promoted/old flagship identities, metadata and reconciliation |
 
-The harness does **not** execute the full `BeginSignupSheet`, `MMA_QuickStart`, complete `InitializeGameData` or full world-generation paths. T1 and T2 are boundary tests, not full gameplay journeys. T3 covers persistence of all 137 stored names but not an entire user-driven career creation/rename journey. `MakeFlagship(0)`, second-career metadata (T10), champions (T11), failed-load caller behavior (T12), changed city resources (T13), and R4 projection collisions are not covered by the seven existing scenarios. R3's final reconciliation is tested, not the absence of intermediate stale state.
+The harness does **not** execute the full `BeginSignupSheet`, `MMA_QuickStart`, complete `InitializeGameData` or full world-generation paths. T1 and T2 are boundary tests, not full gameplay journeys. T3 covers persistence of all 137 stored names but not an entire user-driven career creation/rename journey. `MakeFlagship(0)`, second-career metadata (T10), champions (T11), failed-load caller behavior (T12), and changed city resources (T13) remain outside the nine current scenarios. R4 collision coverage was added by PR #129.  R3's final reconciliation is tested, not the absence of intermediate stale state.
 
 **Run:**
 

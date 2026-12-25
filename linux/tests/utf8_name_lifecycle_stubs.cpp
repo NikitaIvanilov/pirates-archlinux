@@ -1,7 +1,13 @@
 #include "utf8_name_lifecycle_support.h"
 
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+#if defined(PIRATES_TOWNMENU_REAL_FORMATTER) || defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
 #include <fstream>
+#endif
+#if defined(PIRATES_TOWNMENU_REAL_FORMATTER)
+#include <iterator>
+#include <string>
+#endif
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
 #include "formatter_package_3a_test_support.h"
 #endif
 
@@ -13,7 +19,7 @@ NameRecord g_playerName, g_sTmpShipName;
 NameRecord g_topPirateNames[TOP_PIRATE_COUNT], g_evilNames[3], g_criminalNames[5];
 NameRecord g_shipNames[960], g_playerShipNames[FLEET_SIZE], g_cityNames[CITY_COUNT];
 NameRecord g_locationNames[7 * 20], g_nationalPirateNames[16][4];
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+#if !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST) && !defined(PIRATES_TOWNMENU_REAL_FORMATTER)
 PiratesTextFormatter g_textFormatter;
 #endif
 Ship g_ships[SHIP_COUNT];
@@ -116,18 +122,41 @@ DWORD FileStream::Write(const void* source, DWORD count) {
 
 #endif  // !PIRATES_FORMATTER_PACKAGE_3A_TEST
 
-// Asset streams use the real filesystem only in Package 3A, where the actual localization files are loaded.
+// Package 3A uses the production FileStream to read real localization files.
+// The TownMenu formatter target reads those assets from its explicit test source tree.
 int AssetStream::OpenWide(const wchar_t* path, eFileMode mode, eFileFlags flags, int bufferSize) {
 #ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
     return FileStream::OpenWide(path, mode, flags, bufferSize);
 #else
+    (void)path;
+    (void)mode;
+    (void)flags;
+    (void)bufferSize;
     return FR_OpenFailed;
 #endif
 }
 int AssetStream::Open(const char* path, eFileMode mode, eFileFlags flags, int bufferSize) {
 #ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
     return FileStream::Open(path, mode, flags, bufferSize);
+#elif defined(PIRATES_TOWNMENU_REAL_FORMATTER) && defined(PIRATES_TEST_SOURCE_DIR)
+    if (path == nullptr) return FR_OpenFailed;
+    const std::string fullPath = std::string(PIRATES_TEST_SOURCE_DIR) + "/" + path;
+    std::ifstream input(fullPath, std::ios::binary);
+    if (!input) return FR_OpenFailed;
+
+    const std::string bytes((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    disk.assign(bytes.begin(), bytes.end());
+    filePosition = 0;
+    m_mode = mode;
+    m_handle = reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(1));
+    m_length = static_cast<DWORD>(disk.size());
+    m_path = path;
+    return FR_Ok;
 #else
+    (void)path;
+    (void)mode;
+    (void)flags;
+    (void)bufferSize;
     return FR_OpenFailed;
 #endif
 }
@@ -136,7 +165,7 @@ DWORD AssetStream::GetLength() { return m_length; }
 bool AssetStream::IsOpen() { return FileStream::IsOpen(); }
 DWORD AssetStream::Seek(LONG d, DWORD m) { return FileStream::Seek(d, m); }
 DWORD AssetStream::Read(void* p, DWORD n) { return FileStream::Read(p, n); }
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+#if !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST) && !defined(PIRATES_TOWNMENU_REAL_FORMATTER)
 TextFileStream::~TextFileStream() {}
 int TextFileStream::Close() { return AssetStream::Close(); }
 DWORD TextFileStream::GetLength() { return 0; }
@@ -172,7 +201,7 @@ bool ReadUtf8TextAsset(const char* path, Utf8Text& output) {
 }
 
 // Only formatter/UI presentation is stubbed. Lifecycle wrappers and game/save code are production-linked.
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+#if !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST) && !defined(PIRATES_TOWNMENU_REAL_FORMATTER)
 TextFormatter::TextFormatter() {
     m_language = LANGUAGE_ENGLISH_US;
     m_stringTable = nullptr;
@@ -247,7 +276,7 @@ int ShowMessageBox(int, int, const char*, unsigned int, unsigned int, MessageBox
     return 0;
 #endif
 }
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+#if !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST) && !defined(PIRATES_TOWNMENU_REAL_WORDWRAP)
 int WordWrap(int, int) { return 0; }
 #endif
 void InitializeMinDistFromCoastMap() {}

@@ -13,6 +13,10 @@
 #include "core/Angles.h"
 #include "core/String.h"
 #include "core/TextFormat.h"
+#include "menu/IntroSceneText.h"
+#ifdef PIRATES_MODERN
+#include "core/StringTable.h"
+#endif
 #include "core/TextWrap.h"
 #include "game/GameGlobals.h"
 #include "game/GameState.h"
@@ -393,6 +397,50 @@ struct IntroTable {
     int height;
 };
 
+// Keep legacy STR catalogues on TextFormatter::SetText. Formatting and validation
+// failures retry the complete caption through SetText; capacity failures leave the
+// buffer empty rather than publishing a prefix or rendering a stale caption.
+#ifdef PIRATES_MODERN
+static bool IntroHasUtf8Catalogue()
+{
+    return g_textFormatter.m_stringTable != NULL &&
+           g_textFormatter.m_stringTable->IsUtf8Catalogue();
+}
+#endif
+
+static void SetIntroLiteralCaption(const char* source)
+{
+#ifdef PIRATES_MODERN
+    IntroSceneText::SetLiteralCaption(
+        g_textFormatter, g_pStringTable, IntroHasUtf8Catalogue(),
+        source, g_strBuffer, sizeof(g_strBuffer));
+#else
+    g_textFormatter.SetText(source);
+#endif
+}
+
+static void SetIntroNationalityCaption(int listIndex)
+{
+#ifdef PIRATES_MODERN
+    IntroSceneText::SetNationalityCaption(
+        g_textFormatter, g_pStringTable, IntroHasUtf8Catalogue(),
+        listIndex, g_strBuffer, sizeof(g_strBuffer));
+#else
+    g_textFormatter.SetText(IntroSceneText::kNationalityCaptionSource, listIndex);
+#endif
+}
+
+static void SetIntroWelcomeCaption(const NameRecord& playerName)
+{
+#ifdef PIRATES_MODERN
+    IntroSceneText::SetWelcomeCaption(
+        g_textFormatter, g_pStringTable, IntroHasUtf8Catalogue(),
+        playerName, g_strBuffer, sizeof(g_strBuffer));
+#else
+    g_textFormatter.SetText(IntroSceneText::kWelcomeCaptionSource, playerName);
+#endif
+}
+
 void PlayIntroTavern()
 {
     IntroTavernScene scene;
@@ -401,9 +449,9 @@ void PlayIntroTavern()
     g_playersInitialCity = -1;
     g_bUpdateEffects = 1;
     scene.tavern->SetLightSet(1);
-    g_textFormatter.SetText("Seeking passage to the New\nWorld, you inquire at a public house.");
+    SetIntroLiteralCaption("Seeking passage to the New\nWorld, you inquire at a public house.");
     if (!PlayIntroTavernShot(&scene, "intro_s.dds", s_introAnimArrival, -1)) {
-        g_textFormatter.SetText("If ye be lookin' for passage\nto the Americas, ye can sign up here.");
+        SetIntroLiteralCaption("If ye be lookin' for passage\nto the Americas, ye can sign up here.");
         PlayIntroTavernShot(&scene, "intro_s1.dds", s_introAnimBartender, -1);
     }
     if (g_bQuitting) {
@@ -420,7 +468,7 @@ void PlayIntroTavern()
     }
     SetCameraNearFar(g_spCamera, 0.01f, 100000.0f);
     g_spCamera->Update(0.0f, true);
-    g_textFormatter.SetText("Ye need to sign on as part of a crew.  The\ncaptains at yonder tables will gladly take ye aboard.");
+    SetIntroLiteralCaption("Ye need to sign on as part of a crew.  The\ncaptains at yonder tables will gladly take ye aboard.");
     if (!PlayIntroTavernShot(&scene, "intro_s1.dds", s_introAnimSignOn, -1)) {
         scene.animation = s_introAnimSignOnWait;
         float endSecs = (float)g_currentScaledInputLogTimeSecs + s_introSignOnWaitSecs;
@@ -493,7 +541,7 @@ void PlayIntroTavern()
         }
 #endif
         DrawIntroTavernScene();
-        g_textFormatter.SetText("There be French, Spanish, Dutch and English ships a'\nlookin' for able-bodied lads such as "
+        SetIntroLiteralCaption("There be French, Spanish, Dutch and English ships a'\nlookin' for able-bodied lads such as "
                           "yerself.  Take yer pick!");
         WordWrap(s_introCaptionLineLength, 0);
         DrawIntroCaption();
@@ -522,7 +570,7 @@ void PlayIntroTavern()
             }
         }
         if (selected != -1) {
-            g_textFormatter.SetText("Sign aboard with the @NATIONALITY.", tableNations[selected]);
+            SetIntroNationalityCaption(tableNations[selected]);
             WordWrap(s_introSignAboardLineLength, 0);
             g_hudTextSize = s_introCaptionSize;
             int textWidth = (int)MeasureTextScaled(NULL, g_strBuffer);
@@ -595,7 +643,7 @@ void PlayIntroTavern()
         }
     }
     if (!g_bQuitting) {
-        g_textFormatter.SetText("Welcome aboard Mr. @PCNAME.  We sail with the tide.", g_playerName);
+        SetIntroWelcomeCaption(g_playerName);
         SceneModel* captain = scene.captains[selected];
         switch (tableNations[selected]) {
             case NAT_Spanish:

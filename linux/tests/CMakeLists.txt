@@ -55,6 +55,84 @@ add_test(NAME core.string_format COMMAND stringformatcheck)
 set_tests_properties(core.string_format PROPERTIES LABELS "linux;unit" TIMEOUT 30)
 
 
+
+
+# Production-linked TownMenu::VisitTown UTF-8 consumer tests. The test target
+# compiles the real town-menu consumer, formatter, StringTable, NameRecord
+# bridge, UTF-8 text and WordWrap; only engine/render/audio/world boundaries
+# are routed through the narrowly scoped test hooks.
+add_executable(townmenu_visit_utf8_check
+  townmenu_visit_utf8.cpp
+  townmenu_visit_stubs.cpp
+  utf8_name_lifecycle_stubs.cpp
+  ${ROOT}/src/town/TownMenu.cpp
+  ${ROOT}/src/core/String.cpp
+  ${ROOT}/src/core/Utf8.cpp
+  ${ROOT}/src/core/Utf8Text.cpp
+  ${ROOT}/src/core/Utf8FormatName.cpp
+  ${ROOT}/src/core/TextFormat.cpp
+  ${ROOT}/src/core/StringTable.cpp
+  ${ROOT}/src/core/IniFile.cpp
+  ${ROOT}/src/core/TextFile.cpp
+  ${ROOT}/src/core/TextWrap.cpp)
+target_include_directories(townmenu_visit_utf8_check PRIVATE
+  ${CMAKE_CURRENT_LIST_DIR}
+  ${ROOT}/src
+  ${CMAKE_BINARY_DIR}/generated
+  ${GAMEBRYO_INCLUDE_DIRS}
+  ${CMAKE_CURRENT_LIST_DIR}/../miles/include
+  ${CMAKE_CURRENT_LIST_DIR}/../bink/include)
+target_compile_definitions(townmenu_visit_utf8_check PRIVATE
+  PIRATES_MODERN PIRATES_BUGFIX PIRATES_TOWNMENU_VISIT_TESTING
+  PIRATES_TOWNMENU_REAL_FORMATTER PIRATES_TOWNMENU_REAL_WORDWRAP
+  PIRATES_TEST_SOURCE_DIR="${ROOT}")
+target_compile_options(townmenu_visit_utf8_check PRIVATE
+  -ffunction-sections -fdata-sections -fno-rtti -fexceptions
+  -Wno-everything -Werror=non-pod-varargs)
+target_link_options(townmenu_visit_utf8_check PRIVATE -Wl,--gc-sections)
+target_link_libraries(townmenu_visit_utf8_check PRIVATE
+  win_compat winshim SDL3::SDL3 pthread dl)
+
+foreach(case_name IN ITEMS
+    town_types
+    wealth_variants
+    pirate_haven
+    choice_remapping
+    divide_masks
+    leave_text
+    recruit_notification
+    governor_notification
+    merchant_notification
+    mutiny_singular
+    mutiny_multiple
+    notification_failure_fallback
+    real_russian_catalogue
+    non_russian_legacy_path
+    at_sea_side_effects)
+  add_test(NAME game.formatter_package_3b.visit_town.${case_name}
+    COMMAND townmenu_visit_utf8_check ${case_name})
+  set_tests_properties(game.formatter_package_3b.visit_town.${case_name} PROPERTIES
+    LABELS "linux;unit;utf8;game"
+    TIMEOUT 60)
+endforeach()
+
+
+# Compile the production VisitTown translation unit without PIRATES_MODERN.
+# The test wrapper supplies Miles 6 type aliases for the legacy header branch; the
+# production audio header remains untouched by this VisitTown PR.
+add_library(townmenu_visit_legacy_compile OBJECT townmenu_visit_legacy_compile.cpp)
+target_include_directories(townmenu_visit_legacy_compile PRIVATE
+  ${ROOT}/src
+  ${CMAKE_BINARY_DIR}/generated
+  ${GAMEBRYO_INCLUDE_DIRS}
+  ${CMAKE_CURRENT_LIST_DIR}/../miles/include
+  ${CMAKE_CURRENT_LIST_DIR}/../bink/include)
+target_compile_definitions(townmenu_visit_legacy_compile PRIVATE PIRATES_BUGFIX)
+target_compile_options(townmenu_visit_legacy_compile PRIVATE
+  -fno-rtti -fexceptions -Wno-everything -Werror=non-pod-varargs)
+target_link_libraries(townmenu_visit_legacy_compile PRIVATE win_compat)
+
+
 # Strict UTF-8 parsing and Unicode-aware Pedia title helpers.
 add_executable(pedia_utf8_check pedia_utf8.cpp ${ROOT}/src/core/Utf8.cpp ${ROOT}/src/core/Utf8Text.cpp)
 target_include_directories(pedia_utf8_check PRIVATE ${ROOT}/src)
@@ -115,13 +193,22 @@ foreach(case_name IN ITEMS
     flagship_promotion
     save_load_roundtrip
     failed_save_preparation
-    failed_reset)
+    failed_reset
+    r4_collision_remove
+    r4_collision_flagship)
   add_test(NAME game.utf8_name_lifecycle.${case_name}
     COMMAND utf8_name_lifecycle_check ${case_name})
   set_tests_properties(game.utf8_name_lifecycle.${case_name} PROPERTIES
     LABELS "linux;unit;utf8;save"
     TIMEOUT 60)
 endforeach()
+
+# Production-linked UTF-8 migration coverage for the six IntroScene narrative captions.
+add_test(NAME game.formatter_package_4a.intro_caption_formatter
+  COMMAND ${Python3_EXECUTABLE} ${ROOT}/tests/test_intro_scene_formatter.py)
+set_tests_properties(game.formatter_package_4a.intro_caption_formatter PROPERTIES
+  LABELS "linux;unit;utf8;formatter"
+  TIMEOUT 240)
 
 
 # Production-linked TradeScreen / Shipwright UTF-8 formatter consumer tests.

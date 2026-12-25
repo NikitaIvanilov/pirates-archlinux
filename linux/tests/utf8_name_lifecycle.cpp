@@ -1,4 +1,5 @@
 #include "utf8_name_lifecycle_support.h"
+#include "game/Utf8NameLegacyProjection.h"
 
 namespace LifecycleTest {
 void TestQuickStartInitializationOrder() {
@@ -241,6 +242,116 @@ void TestFailedResetDoesNotLeakPreviousCareerNames() {
             "save after failed reset unexpectedly serialized previous-career names");
     Require(disk == failedLoadFile, "refused post-reset save modified the legacy-only save file");
 }
+
+void TestR4ProjectionCollisionRemoveShip() {
+    g_textFormatter.m_language = LANGUAGE_RUSSIAN;
+    Require(LoadShipNames(), "production LoadShipNames failed before R4 remove test");
+    PrepareFleet();
+
+    g_player.nShips = 3;
+    g_ships[0].type = ST_Sloop;
+    g_ships[1].type = ST_Brig;
+    g_ships[2].type = ST_Frigate;
+
+    Names names = MakeNames("r4-remove");
+    names.playerShipNames[0] = "A\xe2\x80\x94" "B"; // U+2014 em dash
+    names.playerShipNames[1] = "A-B";                 // ASCII hyphen
+    names.playerShipNames[2] = "C";
+    InstallNames(names);
+
+    // Both different UTF-8 names have the same CP1251 byte projection.
+    SetRecord(g_playerShipNames[0], "A-B", NG_FEMALE, 1);
+    SetRecord(g_playerShipNames[1], "A-B", NG_MALE, 0);
+    SetRecord(g_playerShipNames[2], "C", NG_NEUTER, 0);
+    Require(SetUtf8Names(names), "could not publish colliding R4 names and snapshots");
+
+    const std::string emDash = "A\xe2\x80\x94" "B";
+    unsigned char emDashByte = 0;
+    unsigned char enDashByte = 0;
+    Require(Utf8NameLegacyProjection::TryEncodeCodePoint(0x2014, emDashByte) &&
+            emDashByte == static_cast<unsigned char>('-'),
+            "CP1251 production projection did not map U+2014 to ASCII hyphen");
+    Require(Utf8NameLegacyProjection::TryEncodeCodePoint(0x2013, enDashByte) &&
+            enDashByte == static_cast<unsigned char>('-'),
+            "CP1251 production projection did not map U+2013 to ASCII hyphen");
+    Require(Utf8NameLegacyProjection::ToBytes(emDash) == "A-B" &&
+            Utf8NameLegacyProjection::ToBytes("A-B") == "A-B",
+            "distinct UTF-8 strings did not produce the expected identical CP1251 projection");
+    Require(GetUtf8PlayerShipName(0) == emDash &&
+            GetUtf8PlayerShipName(1) == "A-B",
+            "R4 setup did not preserve distinct UTF-8 ship names");
+    Require(std::strcmp(g_playerShipNames[0].text.m_chars, "A-B") == 0 &&
+            std::strcmp(g_playerShipNames[1].text.m_chars, "A-B") == 0,
+            "R4 setup did not create equal legacy mirrors");
+
+    // Removing slot 0 compacts slot 1 into it. The legacy bytes remain "A-B",
+    // so only the production MoveUtf8PlayerShipName wrapper can preserve the
+    // new slot identity before reconciliation.
+    RemoveShipFromFleet(0);
+    Require(g_player.nShips == 2, "RemoveShipFromFleet(0) did not decrement fleet size");
+    Require(GetUtf8PlayerShipName(0) == "A-B",
+            "fleet compaction did not move the ASCII-hyphen UTF-8 identity into slot 0");
+    Require(GetUtf8PlayerShipName(1) == "C",
+            "fleet compaction did not move slot 2 into slot 1");
+    Require(g_playerShipNames[0].gender == NG_MALE && g_playerShipNames[0].plural == 0,
+            "fleet compaction did not copy the retained ship's legacy metadata");
+
+    ReconcileWithDiagnostics("R4 collision reconciliation failed after RemoveShipFromFleet(0)");
+    Require(GetUtf8PlayerShipName(0) == "A-B" &&
+            GetUtf8PlayerShipName(1) == "C",
+            "reconciliation changed the UTF-8 identities after wrapper-synchronized compaction");
+}
+
+void TestR4ProjectionCollisionFlagshipPromotion() {
+    g_textFormatter.m_language = LANGUAGE_RUSSIAN;
+    Require(LoadShipNames(), "production LoadShipNames failed before R4 flagship test");
+    PrepareFleet();
+
+    g_player.nShips = 3;
+    g_ships[0].type = ST_Sloop;
+    g_ships[1].type = ST_Brig;
+    g_ships[2].type = ST_Frigate;
+
+    Names names = MakeNames("r4-flagship");
+    names.playerShipNames[0] = "A\xe2\x80\x94" "B"; // old flagship, U+2014
+    names.playerShipNames[1] = "X";
+    names.playerShipNames[2] = "A-B";                 // promoted ship
+    InstallNames(names);
+
+    SetRecord(g_playerShipNames[0], "A-B", NG_FEMALE, 1);
+    SetRecord(g_playerShipNames[1], "X", NG_MALE, 0);
+    SetRecord(g_playerShipNames[2], "A-B", NG_NEUTER, 1);
+    Require(SetUtf8Names(names), "could not publish R4 flagship names and snapshots");
+
+    Require(GetUtf8PlayerShipName(0) == "A\xe2\x80\x94" "B" &&
+            GetUtf8PlayerShipName(2) == "A-B",
+            "R4 flagship setup did not preserve the colliding UTF-8 identities");
+    Require(std::strcmp(g_playerShipNames[0].text.m_chars, "A-B") == 0 &&
+            std::strcmp(g_playerShipNames[2].text.m_chars, "A-B") == 0,
+            "R4 flagship setup did not create equal legacy projections");
+
+    // The production function captures the promoted ship, compacts the fleet,
+    // then restores both full UTF-8 names through the production wrappers.
+    MakeFlagship(2);
+    Require(g_player.nShips == 3, "MakeFlagship(2) changed fleet size");
+    Require(GetUtf8PlayerShipName(0) == "A-B",
+            "MakeFlagship lost the promoted ship's ASCII-hyphen UTF-8 identity");
+    Require(GetUtf8PlayerShipName(1) == "X",
+            "MakeFlagship changed the middle ship's UTF-8 identity");
+    Require(GetUtf8PlayerShipName(2) == "A\xe2\x80\x94" "B",
+            "MakeFlagship lost the old flagship's em-dash UTF-8 identity");
+    Require(std::strcmp(g_playerShipNames[2].text.m_chars, "A-B") == 0 &&
+            g_playerShipNames[2].gender == NG_FEMALE &&
+            g_playerShipNames[2].plural == 1,
+            "MakeFlagship did not preserve the old flagship's legacy bytes and metadata");
+
+    ReconcileWithDiagnostics("R4 collision reconciliation failed after MakeFlagship(2)");
+    Require(GetUtf8PlayerShipName(0) == "A-B" &&
+            GetUtf8PlayerShipName(1) == "X" &&
+            GetUtf8PlayerShipName(2) == "A\xe2\x80\x94" "B",
+            "reconciliation changed UTF-8 identity after flagship promotion");
+}
+
 } // namespace LifecycleTest
 
 int main(int argc, char** argv) {
@@ -257,13 +368,15 @@ int main(int argc, char** argv) {
         {"save_load_roundtrip", LifecycleTest::TestSaveLoadSaveLoadAll137Names},
         {"failed_save_preparation", LifecycleTest::TestFailedPreparationDoesNotTruncateFile},
         {"failed_reset", LifecycleTest::TestFailedResetDoesNotLeakPreviousCareerNames},
+        {"r4_collision_remove", LifecycleTest::TestR4ProjectionCollisionRemoveShip},
+        {"r4_collision_flagship", LifecycleTest::TestR4ProjectionCollisionFlagshipPromotion},
     };
 
     if (argc != 2) {
         std::fprintf(stderr,
             "usage: utf8_name_lifecycle_check <case>\n"
             "cases: quick_start signup_reconciliation fleet_capture_remove "
-            "flagship_promotion save_load_roundtrip failed_save_preparation failed_reset\n");
+            "flagship_promotion save_load_roundtrip failed_save_preparation failed_reset r4_collision_remove r4_collision_flagship\n");
         return 2;
     }
 
