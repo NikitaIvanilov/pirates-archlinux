@@ -409,6 +409,23 @@ class FormatterPackage2GroupATest(unittest.TestCase):
         self.assertIn("WordWrap(", status)
         self.assertIn("WordWrap(", map_source)
 
+    def test_city_description_publishes_utf8_only_after_complete_success(self) -> None:
+        source = self.sources["src/ui/MapScreen.cpp"]
+        start = source.index("static bool TryGetCityDescriptionUtf8(int cityIndex)")
+        end = source.index("#endif", start)
+        helper = source[start:end]
+
+        # Every append writes into the private scratch buffer. The public HUD buffer
+        # is touched only once, after all possible formatting failures have returned.
+        self.assertIn("char buffer[sizeof(g_strBuffer)] = {};", helper)
+        self.assertEqual(helper.count("g_strBuffer"), 2)
+        self.assertIn("return false;", helper)
+        commit = helper.index("strcpy(g_strBuffer, buffer);")
+        self.assertGreater(commit, helper.rfind("TryGroupAUtf8AppendLiteralToBuffer"))
+        self.assertIn("if (TryGetCityDescriptionUtf8(cityIndex))", source)
+        self.assertIn("g_textFormatter.SetText(\"@CITYNAME is @ANATIONALITY city. \"", source)
+        self.assertIn("g_textFormatter.SetText(\"@CITYNAME is a @ECONOMY @NATIONALITY @CITYTYPE.\"", source)
+
     def test_literal_adapter_is_used_only_for_plain_ascii(self) -> None:
         for path, source in self.sources.items():
             helper_body = _without_helper_namespace(source)
