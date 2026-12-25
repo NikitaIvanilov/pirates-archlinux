@@ -7,6 +7,9 @@
 #include "formatter_package_3a_test_support.h"
 namespace FormatterPackage3A {
 inline constexpr bool Headless = true;
+inline int TestShipIndex() {
+    return g_package3ATestShipIndex;
+}
 inline void Record(const char* source, bool formatted, bool utf8Formatted, const char* text) {
     Package3ARecord(source, formatted, utf8Formatted, text);
 }
@@ -14,6 +17,9 @@ inline void Record(const char* source, bool formatted, bool utf8Formatted, const
 #else
 namespace FormatterPackage3A {
 inline constexpr bool Headless = false;
+inline int TestShipIndex() {
+    return 0;
+}
 inline void Record(const char*, bool, bool, const char*) {}
 } // namespace FormatterPackage3A
 #endif
