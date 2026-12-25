@@ -23,6 +23,13 @@ void Require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
 
+const Package3AEvent* FindFirstSource(const char* source) {
+    for (const Package3AEvent& event : Package3AEvents()) {
+        if (event.formatted && event.source == source) return &event;
+    }
+    return NULL;
+}
+
 const Package3AEvent* FindContaining(const char* fragment) {
     for (const Package3AEvent& event : Package3AEvents()) {
         if (event.formatted && event.source.find(fragment) != std::string::npos) return &event;
@@ -251,7 +258,7 @@ void ShipwrightStandard() {
     const Package3AEvent* shipType = Package3AFindLast("@SHIPTYPE (@NUM tons)");
     Require(shipType != NULL && shipType->text == "Шлюп (200 tons)",
             "S1 must use the real SHIPTYPE ListIndex and the numeric tonnage argument");
-    const Package3AEvent* upgradeName = Package3AFindLast("@UPGRADE");
+    const Package3AEvent* upgradeName = FindFirstSource("@UPGRADE");
     Require(upgradeName != NULL && upgradeName->text == "Тройные гамаки",
             "S11 must map the owned-upgrade ListIndex to its real Russian catalogue value");
     const Package3AEvent* upgradeButton = Package3AFindLast("Upgrade: @UPGRADE\\n@NUM gold");
@@ -264,8 +271,12 @@ void ShipwrightStandard() {
 void ShipwrightOwnedUpgrade() {
     Setup();
     ShipwrightRun(0, 100000, (short)(1 << 0));
-    Require(Package3AHas("The shipwright can upgrade your ships with @UPGRADE (@UPGRADED)."),
-            "S6 owned-upgrade text was not formatted");
+    const char* source = "The shipwright can upgrade your ships with @UPGRADE (@UPGRADED).";
+    Require(Package3AHas(source), "S6 owned-upgrade text was not formatted");
+    const Package3AEvent* owned = Package3AFindLast(source);
+    Require(owned != NULL &&
+                owned->text.find("Медная обшивка (быстрее поворачивать)") != std::string::npos,
+            "S6 must preserve the separate UPGRADE and linked UPGRADED ListIndex values");
     Require(Package3AFindLast("S7") == NULL, "owned upgrade must not take the offered-upgrade path");
     RequireUtf8Events();
 }
