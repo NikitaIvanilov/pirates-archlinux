@@ -1,5 +1,9 @@
 #include "utf8_name_lifecycle_support.h"
 
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+#include <fstream>
+#endif
+
 using namespace LifecycleTest;
 
 // Minimal globals needed by the retained production function sections.
@@ -59,6 +63,7 @@ int g_bOutputRemarks;
 unsigned __int64 g_remarkLevels;
 const char* g_mainRemarkGroup = "MAIN";
 
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
 // In-memory file boundary; real SaveGame and P64X code drive this stream.
 int FileStream::OpenWide(const wchar_t*, eFileMode, eFileFlags, int) { return FR_OpenFailed; }
 int FileStream::Open(const char* path, eFileMode mode, eFileFlags, int) {
@@ -108,14 +113,29 @@ DWORD FileStream::Write(const void* source, DWORD count) {
     return count;
 }
 
-// Asset/text streams are external byte-source boundaries; the Modern Russian reader uses the fixture callback.
-int AssetStream::OpenWide(const wchar_t*, eFileMode, eFileFlags, int) { return FR_OpenFailed; }
-int AssetStream::Open(const char*, eFileMode, eFileFlags, int) { return FR_OpenFailed; }
+#endif  // !PIRATES_FORMATTER_PACKAGE_3A_TEST
+
+// Asset streams use the real filesystem only in Package 3A, where the actual localization files are loaded.
+int AssetStream::OpenWide(const wchar_t* path, eFileMode mode, eFileFlags flags, int bufferSize) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+    return FileStream::OpenWide(path, mode, flags, bufferSize);
+#else
+    return FR_OpenFailed;
+#endif
+}
+int AssetStream::Open(const char* path, eFileMode mode, eFileFlags flags, int bufferSize) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+    return FileStream::Open(path, mode, flags, bufferSize);
+#else
+    return FR_OpenFailed;
+#endif
+}
 int AssetStream::Close() { return FileStream::Close(); }
 DWORD AssetStream::GetLength() { return m_length; }
 bool AssetStream::IsOpen() { return FileStream::IsOpen(); }
 DWORD AssetStream::Seek(LONG d, DWORD m) { return FileStream::Seek(d, m); }
 DWORD AssetStream::Read(void* p, DWORD n) { return FileStream::Read(p, n); }
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
 TextFileStream::~TextFileStream() {}
 int TextFileStream::Close() { return AssetStream::Close(); }
 DWORD TextFileStream::GetLength() { return 0; }
@@ -134,6 +154,8 @@ bool TextFileStream::ReadCharNarrow(char*) { return false; }
 bool TextFileStream::ReadChar(char*) { return false; }
 bool TextFileStream::ReadWideChar(wchar_t*) { return false; }
 void TextFileStream::UnreadChar(char) {}
+
+#endif  // !PIRATES_FORMATTER_PACKAGE_3A_TEST
 
 // The asset reader's disk/archive boundary; production UTF-8 validation and table parsing remain active.
 bool ReadUtf8TextAssetWithDiagnostics(const char* path, Utf8Text& output, const char** failureStage) {
@@ -206,7 +228,13 @@ void ParseNameRecord(const String* line, NameRecord* name) {
 #endif  // !PIRATES_FORMATTER_PACKAGE_3A_TEST
 
 // Non-name UI/world queries are stub boundaries for the production save calls.
-bool DoesPathExist(const char*) { return fileExists; }
+bool DoesPathExist(const char* path) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+    return path != nullptr && std::ifstream(path, std::ios::binary).good();
+#else
+    return fileExists;
+#endif
+}
 String GetUserGameDirectory() { return String(); }
 int GetClosestCity(int, int, int, int, int) { return 0; }
 void ResetInputLogTime(double) {}
