@@ -1,6 +1,7 @@
 #include "town/Shipwright.h"
 
 #include <NiLight.h>
+#include <optional>
 #include <stdlib.h>
 #include <string.h>
 
@@ -453,23 +454,21 @@ void Shipwright::Close()
 
 void Shipwright::Run()
 {
-if constexpr (!FormatterPackage3A::Headless) {
 #ifdef PIRATES_MODERN
-    // Widescreen: the dock is an authored set drawn with the world camera: capped like the others (at most 16:9).
-    // Vanilla has a 4:3 screen.
-    SceneAspectCapScope sceneCap;
+    // Keep scene and pad scopes alive for the full Run() call, as in the original runtime path.
+    std::optional<SceneAspectCapScope> sceneCap;
+    std::optional<PadLegendScope> legend;
+    if constexpr (!FormatterPackage3A::Headless) {
+        sceneCap.emplace();
+    }
 #endif
-}
-if constexpr (FormatterPackage3A::Headless) {
-    int lastCursorX = g_cursorX;
-    int lastCursorY = g_cursorY;
+    int lastCursorX = FormatterPackage3A::Headless ? g_cursorX : -1;
+    int lastCursorY = FormatterPackage3A::Headless ? g_cursorY : -1;
     SceneModelPtr spShipIcon = NULL;
-} else {
-    int lastCursorX = -1;
-    int lastCursorY = -1;
-    SceneModelPtr spShipIcon = new SceneModel("mapShipIcon01.nif", 0, g_spInterfaceRoot, 0, 0, 0, 0,
-                                              s_shipwrightModelColour, 0, 0, 0, 0);
-}
+    if constexpr (!FormatterPackage3A::Headless) {
+        spShipIcon = new SceneModel("mapShipIcon01.nif", 0, g_spInterfaceRoot, 0, 0, 0, 0,
+                                    s_shipwrightModelColour, 0, 0, 0, 0);
+    }
 #ifdef PIRATES_MODERN
 if constexpr (!FormatterPackage3A::Headless) {
     // Pirate-haven relations: a haven's shipwright turns away a pirate-hunter and the one who dug up the resident
@@ -492,11 +491,11 @@ if constexpr (!FormatterPackage3A::Headless) {
 }
 #endif
 #ifdef PIRATES_MODERN
-if constexpr (!FormatterPackage3A::Headless) {
-    // The pad's legend (ui/PadLegend.h, D37): what A does to the ship shown, and the fleet's ships when there are
-    // more than one.
-    PadLegendScope legend(NULL);
-}
+    if constexpr (!FormatterPackage3A::Headless) {
+        // The pad's legend (ui/PadLegend.h, D37): what A does to the ship shown, and the fleet's ships when there are
+        // more than one.
+        legend.emplace(NULL);
+    }
 #endif
     for (;;) {
         if (g_bQuitting) {
@@ -895,7 +894,7 @@ if constexpr (!FormatterPackage3A::Headless) {
                 strcat(text, "<DPADLEFT> <DPADRIGHT> Ships   ");
             }
             strcat(text, "<B> Back");
-            legend.Set(text);
+            legend->Set(text);
         }
 }
 #endif
@@ -1049,13 +1048,14 @@ if constexpr (!FormatterPackage3A::Headless) {
                 g_clickRegionCount = 0;
                 g_hudTextSize = 65;
                 WordWrap(48, 0);
-if constexpr (FormatterPackage3A::Headless) {
-                int answer = ShowMessageBox(g_hudWidth / 3 + 56, g_hudHeight / 24 + 35, "", 0,
+int answer = SHIPWRIGHT_SELL_NO;
+                if constexpr (FormatterPackage3A::Headless) {
+                    answer = ShowMessageBox(g_hudWidth / 3 + 56, g_hudHeight / 24 + 35, "", 0,
                                             MESSAGE_BOX_NO_TIMEOUT, NULL, NULL, -1, false, false);
-} else {
-                int answer = ShowMessageBox(g_hudWidth / 3 + 56, g_hudHeight / 24 + 35, "", 0,
+                } else {
+                    answer = ShowMessageBox(g_hudWidth / 3 + 56, g_hudHeight / 24 + 35, "", 0,
                                             MESSAGE_BOX_NO_TIMEOUT, DrawShipwrightScene, NULL, -1, false, false);
-}
+                }
 if constexpr (!FormatterPackage3A::Headless) {
                 {
                     FxWidgetPtr spRoot = m_widgets->m_root;
