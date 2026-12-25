@@ -169,6 +169,11 @@ static const unsigned int s_tradeShade = 0x80000000;        // the plunder scene
 static const unsigned int s_tradeWarningColour = 0xffc00000; // the plundered gold, the prize's damage, fleet speed
 static const unsigned int s_tradeOverColour = 0xffff4040;    // a hold over its capacity
 
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+bool TradeScreenListener::OnEvent(FxWidget*, int, int, int) {
+    return true;
+}
+#else
 bool TradeScreenListener::OnEvent(FxWidget* widget, int event, int arg1, int arg2)
 {
     TradeScreen* screen = m_screen;
@@ -228,6 +233,9 @@ bool TradeScreenListener::OnEvent(FxWidget* widget, int event, int arg1, int arg
     return true;
 }
 
+#endif
+
+TradeScreen::TradeScreen(
 TradeScreen::TradeScreen(bool prizeOffered, int cityIndex, int mode, int* stock, int* prices, int prizeShip)
 {
     m_merchantAnimation = LEADER_REQUEST_IDLE;
@@ -1112,6 +1120,7 @@ void TradeScreen::Draw()
         }
     }
 
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
     // The prize: what she needs, keep or sink, her model, damage and upgrades.
     int prize = m_prizeShip;
     if (prize != TRADE_NO_PRIZE && m_prizeOffered) {
@@ -1201,6 +1210,7 @@ void TradeScreen::Draw()
             }
         }
     }
+#endif  // !PIRATES_FORMATTER_PACKAGE_3A_TEST
     if (g_player.nShips == FLEET_SIZE && !m_prizeOffered) {
         g_textFormatter.SetText("Your fleet is full.");
         g_hudTextSize = 100;
@@ -1300,6 +1310,11 @@ void TradeScreen::Buy(bool feedback, int good)
     }
 }
 
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+void TradeScreen::SetKeepPrize(bool keep, bool) {
+    m_keepPrize = keep;
+}
+#else
 void TradeScreen::SetKeepPrize(bool keep, bool playSound)
 {
     m_keepPrize = keep;
@@ -1313,6 +1328,9 @@ void TradeScreen::SetKeepPrize(bool keep, bool playSound)
     }
 }
 
+#endif
+
+void TradeScreen::NextRow()
 void TradeScreen::NextRow()
 {
     int row = m_row + 1;
