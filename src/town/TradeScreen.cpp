@@ -2,7 +2,7 @@
 
 #include <NiD3DShaderFactory.h>
 
-#include <optional>
+#include <type_traits>
 
 #include "audio/GameAudio.h"
 #include "battle/BattleSetup.h"
@@ -48,6 +48,13 @@
 
 #ifdef PIRATES_MODERN
 namespace {
+
+struct Package3ANoopPadLegendScope {
+    explicit Package3ANoopPadLegendScope(const char*) {}
+    void Set(const char*) {}
+};
+using Package3APadLegendScope =
+    std::conditional_t<FormatterPackage3A::Headless, Package3ANoopPadLegendScope, PadLegendScope>;
 
 template <typename LegacyFormat>
 bool TryPackage3ASetTokens(const char* source, std::initializer_list<Utf8FormatArgument> arguments,
@@ -444,7 +451,7 @@ void TradeScreen::LoadFonts()
 void TradeScreen::Run()
 {
 #ifdef PIRATES_MODERN
-    std::optional<PadLegendScope> legend;
+    Package3APadLegendScope legend(NULL);
 #endif
     int lastCursorX = FormatterPackage3A::Headless ? g_cursorX - 1 : -1;
     int lastCursorY = FormatterPackage3A::Headless ? g_cursorY : -1;
@@ -477,12 +484,7 @@ void TradeScreen::Run()
         g_pSceneLight->AttachAffectedNode(m_prizeModel->GetRoot());
         g_pAmbientLight->AttachAffectedNode(m_prizeModel->GetRoot());
     }
-#ifdef PIRATES_MODERN
-    if constexpr (!FormatterPackage3A::Headless) {
-        // The pad's legend (ui/PadLegend.h, D37): what the highlighted row takes.
-        legend.emplace(NULL);
-    }
-#endif
+
 
 }
     while (!m_done) {
@@ -673,7 +675,7 @@ if constexpr (!FormatterPackage3A::Headless) {
             } else {
                 sprintf(text, "<A> Select   %s%s", all, back);
             }
-            legend->Set(text);
+            legend.Set(text);
         }
 }
 #endif
