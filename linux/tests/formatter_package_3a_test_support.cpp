@@ -6,9 +6,11 @@
 #include <deque>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "audio/GameAudio.h"
+#include "core/AssetIndex.h"
 #include "core/StringTable.h"
 #include "core/TextFormat.h"
 #include "core/Utf8.h"
@@ -22,11 +24,21 @@
 #include "render/HudDraw.h"
 #include "render/InterfaceTexture.h"
 #include "render/SceneModel.h"
+#include "render/HudPanel.h"
 #include "render/Widescreen.h"
 #include "town/TradeScreen.h"
 #include "utf8_name_lifecycle_support.h"
 #include "ui/FFont.h"
 #include "ui/MessageBox.h"
+
+
+int AssetStream::OpenWide(const wchar_t*, eFileMode, eFileFlags, int) { return FR_OpenFailed; }
+int AssetStream::Open(const char*, eFileMode, eFileFlags, int) { return FR_OpenFailed; }
+int AssetStream::Close() { m_archive = NULL; m_entry = NULL; return 0; }
+DWORD AssetStream::GetLength() { return 0; }
+bool AssetStream::IsOpen() { return false; }
+DWORD AssetStream::Seek(LONG, DWORD) { return 0; }
+DWORD AssetStream::Read(void*, DWORD) { return 0; }
 
 namespace {
 std::vector<Package3AEvent> s_events;
@@ -35,6 +47,28 @@ std::deque<int> s_input;
 
 int g_package3ATestShipIndex = 0;
 int g_package3ATestHitRegion = -1;
+
+// The formatter and consumers are real; these are the headless engine-state globals.
+int g_interfaceWidth = 640, g_interfaceHeight = 480;
+int g_hudTextSize = 100, g_hudModelCount = 0;
+double g_elapsedScaledInputLogTimeMs = 0.0, g_currentScaledInputLogTimeMs = 0.0;
+bool g_bHudDepthReversed = false;
+int g_hudDrawShiftX = 0, g_hudDrawShiftY = 0;
+float g_hudDrawSubX = 0.0f, g_hudDrawSubY = 0.0f;
+FFont* g_pDefaultFont = NULL;
+FFont* g_pCurrentFont = NULL;
+NiTStringMap<int>* g_boundKeyToGameKey = NULL;
+Sound2D* g_menuHighlightSound = NULL;
+Sound2D* g_tradeCoinSound = NULL;
+int g_leaderScenePlayingAnim = 0, g_leaderScenePrevAnim = 0, g_leaderSceneQueuedAnim = 0;
+
+short g_clickRegionY1[CLICK_REGION_MAX];
+short g_clickRegionX1[CLICK_REGION_MAX];
+short g_clickRegionY0[CLICK_REGION_MAX];
+short g_clickRegionX0[CLICK_REGION_MAX];
+short g_clickRegionIds[CLICK_REGION_MAX];
+int g_cursorX = 0, g_cursorY = 0, g_clickX = 0, g_clickY = 0;
+int g_clickButton = 0, g_mouseButtons = 0, g_clickShift = 0, g_clickCtrl = 0;
 
 void Package3ARecord(const char* source, bool formatted, const char* text) {
     s_events.push_back({source == NULL ? "" : source, formatted, text == NULL ? "" : text});
@@ -186,6 +220,7 @@ int HitTestClickRegions(int, int) { return g_package3ATestHitRegion; }
 void AddClickRegionSized(int id, int x, int y, int width, int height) {
     AddClickRegion(id, x, y, x + width, y + height);
 }
+void DrawHudPanel(int, int, int, int, int) {}
 
 float MeasureText(FFont*, const char* text, bool firstLineOnly) {
     if (text == NULL) return 0.0f;
@@ -219,9 +254,3 @@ void RenderFrame(bool, float, const NiPoint3*) {}
 void QueuePlayOrResume2D(Sound2D**, int, int, int, int, float, int) {}
 void QueueStopSound2D(Sound2D**, int, float) {}
 void PlayMenuSound(int) {}
-void GetShipHudModelPose(int* x, int* size, int* angle, int* y, eShipType) {
-    if (x != NULL) *x = 0;
-    if (size != NULL) *size = 100;
-    if (angle != NULL) *angle = 0;
-    if (y != NULL) *y = 0;
-}
