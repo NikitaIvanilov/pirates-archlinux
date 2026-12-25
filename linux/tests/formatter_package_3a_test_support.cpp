@@ -18,6 +18,7 @@
 #include "core/Utf8Text.h"
 #include "game/GameGlobals.h"
 #include "game/GameState.h"
+#include "game/Utf8Names.h"
 #include "input/Input.h"
 #include "platform/Gamepad.h"
 #include "render/FrameRender.h"
@@ -39,6 +40,24 @@ std::deque<int> s_input;
 
 int g_package3ATestShipIndex = 0;
 int g_package3ATestHitRegion = -1;
+
+// Globals normally owned by the engine/game initialisation.
+Mutex g_fileMutex;
+TlsSlot g_threadSlot;
+bool g_bTalkLikeAPirateDay = false;
+char g_bCanadian = 0;
+bool g_fixEnabled[FIX_COUNT] = {};
+
+DWORD Thread::Wait(HANDLE handle, DWORD milliseconds) {
+    return WaitForSingleObject(handle, milliseconds);
+}
+TlsSlot::~TlsSlot() {
+    if (m_index != TLS_OUT_OF_INDEXES) TlsFree(m_index);
+}
+
+AssetIndex* MountAssetIndex(const char*, const char*) { return NULL; }
+bool AssetExists(const char*) { return false; }
+bool MoveUtf8PlayerShipName(int, int) { return false; }
 
 // The formatter and consumers are real; these are the headless engine-state globals.
 int g_interfaceWidth = 640, g_interfaceHeight = 480;
