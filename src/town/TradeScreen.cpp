@@ -185,7 +185,6 @@ bool TradeScreenListener::OnEvent(FxWidget* widget, int event, int arg1, int arg
     if constexpr (FormatterPackage3A::Headless) {
         return true;
     } else {
-    {
         TradeScreen* screen = m_screen;
         int button = TRADE_BUTTON_NONE;
         for (int i = 0; i < TRADE_BUTTON_COUNT; ++i) {
@@ -241,7 +240,6 @@ bool TradeScreenListener::OnEvent(FxWidget* widget, int event, int arg1, int arg
             break;
         }
         return true;
-    }
     }
 }
 
