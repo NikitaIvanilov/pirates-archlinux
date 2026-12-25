@@ -235,7 +235,6 @@ bool TradeScreenListener::OnEvent(FxWidget* widget, int event, int arg1, int arg
 
 #endif
 
-TradeScreen::TradeScreen(
 TradeScreen::TradeScreen(bool prizeOffered, int cityIndex, int mode, int* stock, int* prices, int prizeShip)
 {
     m_merchantAnimation = LEADER_REQUEST_IDLE;
@@ -1330,7 +1329,6 @@ void TradeScreen::SetKeepPrize(bool keep, bool playSound)
 
 #endif
 
-void TradeScreen::NextRow()
 void TradeScreen::NextRow()
 {
     int row = m_row + 1;
