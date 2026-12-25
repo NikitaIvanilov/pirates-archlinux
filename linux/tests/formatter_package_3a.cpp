@@ -232,15 +232,26 @@ void ShipwrightOwnedUpgrade() {
 
 void ShipwrightUnaffordableCost() {
     Setup();
-    ShipwrightRun(0, 0, 0);
+    PrepareShipwright(0, 0);
+    const int expectedCost = GetShipUpgradeCost(0, 0);
+    Package3ASetInput({VK_ESCAPE});
+    Shipwright screen(0, 0);
+    screen.m_listener->m_activeButton = SHIPWRIGHT_BUTTON_SHIP;
+    screen.Run();
+
     const Package3AEvent* first = Package3AFindLast("S7");
     const Package3AEvent* cost = Package3AFindLast("S8");
     const Package3AEvent* combined = Package3AFindLast("S7+S8");
     Require(first != NULL && first->formatted, "S7 offer prefix must format");
     Require(cost != NULL && cost->formatted, "S8 cost fragment must append for an unaffordable upgrade");
     Require(combined != NULL && combined->formatted, "S7+S8 message must publish after both fragments succeed");
-    Require(combined->text.find("Unfortunately, you need 0 gold.") != std::string::npos,
-            "S8 cost fragment is missing or out of order");
+    const std::string expectedCostText =
+        "Unfortunately, you need " + std::to_string(expectedCost) + " gold.";
+    Require(combined->text.find(expectedCostText) != std::string::npos,
+            "S8 must append the real ship-upgrade price after the offer prefix");
+    Require(combined->text.find("The shipwright offers to upgrade your ship with ") <
+                combined->text.find(expectedCostText),
+            "S7 offer fragment must precede the S8 cost fragment");
     RequireUtf8Events();
 }
 
