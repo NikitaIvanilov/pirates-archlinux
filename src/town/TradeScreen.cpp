@@ -1074,8 +1074,10 @@ void TradeScreen::Draw()
             QueuePlaySound2D(S2D_Generic_CoinsEnd, -1, -1, -1, NULL, -1.0f, -1);
             m_bCoinsDone = true;
         }
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
         DrawGoldPile(m_shownGold, m_stock[GT_Gold], g_hudWidth * 4 / 13 + 8,
                      g_hudHeight / 8 - g_hudHeight / 56 + 8);
+#endif
         int step = m_stock[GT_Gold] - m_shownGold;
 #ifdef PIRATES_MODERN
         // s_tradeCoinsPerFrame a TRADE_FRAME_MS frame, over this frame's share of one (a step a drawn frame counted
