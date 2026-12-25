@@ -625,8 +625,7 @@ void TradeScreen::Run()
         }
 #endif
 #ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
-        if (showTip) RecordPackage3A("TradeScreen tooltip", true,
-                                            g_textFormatter.m_language == LANGUAGE_RUSSIAN, g_strBuffer);
+        if (showTip) RecordPackage3A("TradeScreen tooltip", true, false, g_strBuffer);
 #else
         if (showTip) {
             spTip->SetText(g_strBuffer);
