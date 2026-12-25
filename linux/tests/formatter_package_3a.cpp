@@ -40,7 +40,7 @@ int CountSource(const char* source) {
 
 void RequireUtf8Events() {
     for (const Package3AEvent& event : Package3AEvents()) {
-        if (!event.formatted) continue;
+        Require(event.formatted, ("consumer formatting failed: " + event.source).c_str());
         Utf8Text text;
         Require(Utf8Text::TryCreate(event.text, text), "consumer emitted invalid UTF-8");
     }
@@ -87,8 +87,14 @@ void TradeDrawMerchant() {
     const Package3AEvent* name = Package3AFindLast("@PCNAME");
     Require(name != NULL && name->text.find("Иван") != std::string::npos,
             "T8 must decode the CP1251 player name through the UTF-8 name bridge");
-    Require(FindContaining("gold") != NULL && FindContaining("guns") != NULL && FindContaining("tons") != NULL,
-            "T10/T11 dynamic gold, guns and tons branches were not all exercised");
+    Require(CountSource("@NUM gold") == 8,
+            "T10/T11 gold variants and all six T13 price values must use Number arguments");
+    Require(CountSource("@NUM guns") == 2,
+            "T10/T11 cannon variants must each use the Number argument");
+    Require(CountSource("@NUM tons") == 10,
+            "T10/T11 tonnage variants must each use the Number argument");
+    const Package3AEvent* buy = Package3AFindLast("Buy @ITEM for @NUM gold");
+    Require(buy == NULL, "tooltip scenarios must remain isolated from Draw scenarios");
     RequireUtf8Events();
 }
 
@@ -259,7 +265,7 @@ void ShipwrightUnaffordableAtomic() {
     Setup();
     PrepareShipwright(0, 0);
     std::string longName;
-    for (int i = 0; i < 1010; ++i) longName += "Я";
+    for (int i = 0; i < 1000; ++i) longName += "Я";
     // Keep both token values valid UTF-8 and make S7 fit, but force S8's append over 4095 bytes.
     auto setLongList = [&](const char* name) {
         TextVariable* variable = NULL;
