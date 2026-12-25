@@ -644,8 +644,9 @@ void TradeScreen::Run()
             m_repeatDelay = s_tradeRepeatDelay;
         }
 
-#if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
+#ifdef PIRATES_MODERN
         bool canAll = m_mode == TM_Merchant ? sellAllValue > 0 : CanTakeAll();
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
         {
             bool merchant = m_mode == TM_Merchant;
             const char* back = merchant ? "<B> Back" : "<B> Done";
@@ -660,6 +661,7 @@ void TradeScreen::Run()
             }
             legend.Set(text);
         }
+#endif
 #endif
         RenderFrame(false, 0.0f, NULL);
         int key = GetInput("Menu");
