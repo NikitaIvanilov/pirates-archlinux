@@ -678,7 +678,9 @@ void Shipwright::Run()
             DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 56, ShipwrightBottom() - 84, 65, s_shipwrightTextColour,
                         HUD_ALIGN_LEFT, -1, 0);
         }
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
         DrawSceneModelScaled(spShipIcon, ShipwrightLeft() + 40, ShipwrightBottom() - 58, 35.0f);
+#endif
         bool holdFormatted = true;
 #ifdef PIRATES_MODERN
         holdFormatted = TryPackage3ASetTokens("Space in hold: @NUM tons", {Utf8FormatArgument::Number(space)},
