@@ -27,7 +27,8 @@ void DisableFormatterToken(const char* token) {
     for (unsigned int i = 0; i < g_textFormatter.m_variables.GetSize(); ++i) {
         TextVariable* variable = g_textFormatter.m_variables.GetAt(i);
         if (_stricmp(variable->name.m_chars, token) == 0) {
-            variable->name = std::string("BROKEN_") + token;
+            const std::string brokenName = std::string("BROKEN_") + token;
+            variable->name = brokenName.c_str();
             return;
         }
     }
@@ -391,7 +392,7 @@ void ShipwrightNumericLegacyFallback() {
     screen.m_listener->m_activeButton = SHIPWRIGHT_BUTTON_SHIP;
     screen.Run();
 
-    for (const char* source : {"Repair\\n@NUM gold", "Sell\\n@NUM gold", "Upgrade: @UPGRADE\\n@NUM gold"}) {
+    for (const char* source : {"Repair\n@NUM gold", "Sell\n@NUM gold", "Upgrade: @UPGRADE\n@NUM gold"}) {
         const Package3AEvent* event = Package3AFindLast(source);
         Require(event != NULL && event->formatted && !event->utf8Formatted,
                 "failed UTF-8 button formatting must publish a legacy fallback");
@@ -416,8 +417,8 @@ void ShipwrightSaleLegacyFallback() {
     DisableFormatterToken("NUM");
     const int messageBoxesBefore = g_package3ATestMessageBoxCount;
     const char* source =
-        "Are you sure you want to sell this ship and dump @NUM tons of cargo?\\n "
-        "'Yes, I'm sure.'\\n 'On second thought, no.'\\n";
+        "Are you sure you want to sell this ship and dump @NUM tons of cargo?\n "
+        "'Yes, I'm sure.'\n 'On second thought, no.'\n";
     Package3ASetInput({INPUT_KEY_REGION + SA_Sell, VK_ESCAPE});
     Shipwright screen(SHIPWRIGHT_NO_UPGRADE, 0);
     screen.m_listener->m_activeButton = SHIPWRIGHT_BUTTON_SHIP;
