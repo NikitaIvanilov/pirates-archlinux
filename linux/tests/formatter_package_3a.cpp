@@ -312,7 +312,7 @@ void ShipwrightUnaffordableAtomic() {
     Setup();
     PrepareShipwright(0, 0);
     std::string longName;
-    for (int i = 0; i < 1000; ++i) longName += "Я";
+    for (int i = 0; i < 1010; ++i) longName += "Я";
     // Keep both token values valid UTF-8 and make S7 fit, but force S8's append over 4095 bytes.
     auto setLongList = [&](const char* name) {
         TextVariable* variable = NULL;
