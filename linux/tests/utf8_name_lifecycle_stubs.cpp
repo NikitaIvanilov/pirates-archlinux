@@ -242,6 +242,7 @@ void ShowTransientPopupMessage() {}
 int ShowMessageBox(int, int, const char*, unsigned int, unsigned int, MessageBoxSceneFn,
                    MessageBoxFrameFn, int, bool, bool) {
 #ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+    ++g_package3ATestMessageBoxCount;
     return 1;
 #else
     return 0;
