@@ -2,6 +2,8 @@
 
 #include <NiD3DShaderFactory.h>
 
+#include <optional>
+
 #include "audio/GameAudio.h"
 #include "battle/BattleSetup.h"
 #include "battle/ShipBattleCore.h"
@@ -441,16 +443,13 @@ void TradeScreen::LoadFonts()
 
 void TradeScreen::Run()
 {
-if constexpr (FormatterPackage3A::Headless) {
-    int lastCursorX = g_cursorX - 1;
-    int lastCursorY = g_cursorY;
+    int lastCursorX = FormatterPackage3A::Headless ? g_cursorX - 1 : -1;
+    int lastCursorY = FormatterPackage3A::Headless ? g_cursorY : -1;
+    FxTextPtr spTip = NULL;
     m_prizeModel = NULL;
-} else {
-    int lastCursorX = -1;
-    int lastCursorY = -1;
-    m_prizeModel = NULL;
-    FxTextPtr spTip = new FxText("", "MouseOver", static_cast<FFont*>(g_pDefaultFont)->m_path, 1, 0.0f, 0.0f,
-                                 10.0f, 0.8f, true, NULL);
+    if constexpr (!FormatterPackage3A::Headless) {
+    spTip = new FxText("", "MouseOver", static_cast<FFont*>(g_pDefaultFont)->m_path, 1, 0.0f, 0.0f,
+                       10.0f, 0.8f, true, NULL);
     spTip->SetColor(NiColorA(1.0f, 0.8f, 0.0f, 1.0f));
     m_widgets->AddWidget(spTip);
     m_widgets->m_root->AttachChild(spTip, true);
@@ -476,10 +475,11 @@ if constexpr (FormatterPackage3A::Headless) {
         g_pAmbientLight->AttachAffectedNode(m_prizeModel->GetRoot());
     }
 #ifdef PIRATES_MODERN
-if constexpr (!FormatterPackage3A::Headless) {
-    // The pad's legend (ui/PadLegend.h, D37): what the highlighted row takes.
-    PadLegendScope legend(NULL);
-}
+    std::optional<PadLegendScope> legend;
+    if constexpr (!FormatterPackage3A::Headless) {
+        // The pad's legend (ui/PadLegend.h, D37): what the highlighted row takes.
+        legend.emplace(NULL);
+    }
 #endif
 
 }
@@ -671,7 +671,7 @@ if constexpr (!FormatterPackage3A::Headless) {
             } else {
                 sprintf(text, "<A> Select   %s%s", all, back);
             }
-            legend.Set(text);
+            legend->Set(text);
         }
 }
 #endif
