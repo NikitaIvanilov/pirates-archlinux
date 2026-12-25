@@ -261,9 +261,9 @@ void ShipwrightStandard() {
     const Package3AEvent* upgradeName = FindFirstSource("@UPGRADE");
     Require(upgradeName != NULL && upgradeName->text == "Тройные гамаки",
             "S11 must map the owned-upgrade ListIndex to its real Russian catalogue value");
-    const Package3AEvent* upgradeButton = Package3AFindLast("Upgrade: @UPGRADE\\n@NUM gold");
+    const Package3AEvent* upgradeButton = Package3AFindLast("Upgrade: @UPGRADE\n@NUM gold");
     Require(upgradeButton != NULL &&
-                upgradeButton->text.find("Upgrade: Медная обшивка\\n") == 0,
+                upgradeButton->text.find("Upgrade: Медная обшивка\n") == 0,
             "S14 must select the offered upgrade at the supplied ListIndex");
     RequireUtf8Events();
 }
