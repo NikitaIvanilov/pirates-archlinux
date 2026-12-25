@@ -289,12 +289,12 @@ Shipwright::Shipwright(int upgrade, int cityIndex)
     m_upgrade = upgrade;
     m_cityIndex = cityIndex;
     m_selected = SA_None;
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (FormatterPackage3A::Headless) {
     m_widgets = NULL;
     m_listener = new ShipwrightListener(this);
     m_spShipModel = NULL;
     for (int i = 0; i < SHIPWRIGHT_BUTTON_COUNT; ++i) m_buttons[i] = NULL;
-#else
+} else {
     m_listener = new ShipwrightListener(this);
     m_widgets = new FxWidgetManager;
     {
@@ -317,17 +317,17 @@ Shipwright::Shipwright(int upgrade, int cityIndex)
         delete g_pInterface;
         g_pInterface = NULL;
     }
-#endif
+}
 }
 
 Shipwright::~Shipwright()
 {
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (FormatterPackage3A::Headless) {
     delete m_listener;
     m_listener = NULL;
-#else
+} else {
     Close();
-#endif
+}
 }
 
 void Shipwright::Open()
@@ -453,24 +453,25 @@ void Shipwright::Close()
 
 void Shipwright::Run()
 {
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
 #ifdef PIRATES_MODERN
     // Widescreen: the dock is an authored set drawn with the world camera: capped like the others (at most 16:9).
     // Vanilla has a 4:3 screen.
     SceneAspectCapScope sceneCap;
 #endif
-#endif
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+}
+if constexpr (FormatterPackage3A::Headless) {
     int lastCursorX = g_cursorX;
     int lastCursorY = g_cursorY;
     SceneModelPtr spShipIcon = NULL;
-#else
+} else {
     int lastCursorX = -1;
     int lastCursorY = -1;
     SceneModelPtr spShipIcon = new SceneModel("mapShipIcon01.nif", 0, g_spInterfaceRoot, 0, 0, 0, 0,
                                               s_shipwrightModelColour, 0, 0, 0, 0);
-#endif
-#if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
+}
+#ifdef PIRATES_MODERN
+if constexpr (!FormatterPackage3A::Headless) {
     // Pirate-haven relations: a haven's shipwright turns away a pirate-hunter and the one who dug up the resident
     // captain's treasure.
     if (g_bPirateHavenRelations && g_cityStats[m_cityIndex].nation == NAT_Pirate) {
@@ -488,25 +489,28 @@ void Shipwright::Run()
             return;
         }
     }
+}
 #endif
-#if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
+#ifdef PIRATES_MODERN
+if constexpr (!FormatterPackage3A::Headless) {
     // The pad's legend (ui/PadLegend.h, D37): what A does to the ship shown, and the fleet's ships when there are
     // more than one.
     PadLegendScope legend(NULL);
+}
 #endif
     for (;;) {
         if (g_bQuitting) {
             return;
         }
         g_clickRegionCount = 0;
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (FormatterPackage3A::Headless) {
         s_shipwrightShip = g_package3ATestShipIndex;
-#else
+} else {
         UpdateButtons();
         if (s_shipwrightShip == s_shipwrightNoShip) {
             SelectShip(0);
         }
-#endif
+}
         int repairCost = GetShipRepairCost(m_cityIndex, s_shipwrightShip);
         int salePrice = GetShipSalePrice(m_cityIndex, s_shipwrightShip);
         int upgradeCost = GetShipUpgradeCost(m_cityIndex, s_shipwrightShip);
@@ -522,7 +526,7 @@ void Shipwright::Run()
         bool mustDumpCargo = canSell && space - g_shipTypes[g_ships[s_shipwrightShip].type].maxCargo < 0;
         bool losesCrew = canSell && crewCapacity - g_shipTypes[g_ships[s_shipwrightShip].type].maxCrew < g_player.crew;
 
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
         DrawShipwrightScene();
         g_hudModelCount += s_shipwrightFrameDepth;
         g_bHudDepthReversed = true;
@@ -531,7 +535,7 @@ void Shipwright::Run()
                         g_hudHeight / 24 - g_hudHeight / 5 - 8);
         g_hudModelCount -= s_shipwrightFrameDepth;
         g_bHudDepthReversed = false;
-#endif
+}
 
         // The ship: her type, her name, her damage.
         int type = g_ships[s_shipwrightShip].type % s_shipwrightTypeCount;
@@ -675,9 +679,9 @@ void Shipwright::Run()
         }
 
         // The player's gold and hold.
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
         DrawSceneModelScaled(&g_goodIcons[GT_Gold], ShipwrightLeft() + 32, ShipwrightBottom() - 90, 35.0f);
-#endif
+}
         bool goldFormatted = true;
 #ifdef PIRATES_MODERN
         goldFormatted = TryPackage3ASetTokens("Gold: @NUM", {Utf8FormatArgument::Number(g_player.stock[GT_Gold])},
@@ -689,9 +693,9 @@ void Shipwright::Run()
             DrawHudText(NULL, g_strBuffer, ShipwrightLeft() + 56, ShipwrightBottom() - 84, 65, s_shipwrightTextColour,
                         HUD_ALIGN_LEFT, -1, 0);
         }
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
         DrawSceneModelScaled(spShipIcon, ShipwrightLeft() + 40, ShipwrightBottom() - 58, 35.0f);
-#endif
+}
         bool holdFormatted = true;
 #ifdef PIRATES_MODERN
         holdFormatted = TryPackage3ASetTokens("Space in hold: @NUM tons", {Utf8FormatArgument::Number(space)},
@@ -718,10 +722,10 @@ void Shipwright::Run()
                 g_textFormatter.SetText("@UPGRADE", upgrade);
 #endif
                 if (upgradeNameFormatted) {
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
                     DrawHudModel(&g_upgradeIconModels[upgrade],
                               ShipwrightLeft() - g_hudWidth / 5 + g_hudWidth / 2 + 80, upgradeY + 8, 55.0f, 0.0f);
-#endif
+}
                     DrawHudText(NULL, g_strBuffer, ShipwrightLeft() - g_hudWidth / 5 + g_hudWidth / 2 + 88,
                                 upgradeY, 55, s_shipwrightTextColour, HUD_ALIGN_LEFT, -1, 0);
                 }
@@ -736,7 +740,7 @@ void Shipwright::Run()
         int yOffset;
         int shown = s_shipwrightShip;
         GetShipHudModelPose(&xOffset, &size, &angle, &yOffset, (eShipType)g_ships[shown].type);
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
         if (m_spShipModel == NULL && s_shipwrightFleetModels[shown] != NULL) {
             m_spShipModel = s_shipwrightFleetModels[shown]->Clone(false);
             m_spShipModel->m_pParent = g_spInterfaceRoot;
@@ -744,7 +748,7 @@ void Shipwright::Run()
         }
         DrawInterfaceModelAt(-100, g_hudWidth / 4 + g_hudWidth / 3 + 64, g_hudHeight / 24 + g_hudHeight / 3,
                      m_spShipModel, 0x40000000, 0, 0, size * 100 / 100, 0, g_currentScaledInputLogTimeMs);
-#endif
+}
 
         // The actions: a button and its price, highlighted when selected, clickable when the player can.
         if (!canRepair && g_ships[s_shipwrightShip].sailDamage <= 0 && g_ships[s_shipwrightShip].hullDamage <= 0) {
@@ -752,9 +756,9 @@ void Shipwright::Run()
                 m_buttons[SA_Repair]->SetAppCulled(true);
             }
         } else {
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
             m_buttons[SA_Repair]->SetAppCulled(false);
-#endif
+}
             bool repairButtonFormatted = true;
 #ifdef PIRATES_MODERN
             repairButtonFormatted = TryPackage3ASetTokens("Repair\n@NUM gold",
@@ -787,9 +791,9 @@ void Shipwright::Run()
                 m_buttons[SA_Sell]->SetAppCulled(true);
             }
         } else {
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
             m_buttons[SA_Sell]->SetAppCulled(false);
-#endif
+}
             bool saleButtonFormatted = true;
 #ifdef PIRATES_MODERN
             saleButtonFormatted = TryPackage3ASetTokens("Sell\n@NUM gold",
@@ -820,9 +824,9 @@ void Shipwright::Run()
                 m_buttons[SA_Upgrade]->SetAppCulled(true);
             }
         } else {
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
             m_buttons[SA_Upgrade]->SetAppCulled(false);
-#endif
+}
             bool upgradeButtonFormatted = true;
 #ifdef PIRATES_MODERN
             upgradeButtonFormatted = TryPackage3ASetTokens("Upgrade: @UPGRADE\n@NUM gold",
@@ -850,16 +854,17 @@ void Shipwright::Run()
                                ShipwrightLeft() + 72 + width, ShipwrightTop() + 220);
             }
         }
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
         for (int i = 0; i < FLEET_SIZE; ++i) {
             FxWidget* button = m_buttons[SHIPWRIGHT_BUTTON_SHIP + i];
             if (button != NULL) {
                 button->SetAppCulled(g_ships[i].type == -1);
             }
         }
-#endif
+}
 
-#if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
+#ifdef PIRATES_MODERN
+if constexpr (!FormatterPackage3A::Headless) {
         if (UsePadPrompts()) {
             // While the pad is the device in use the mouse's resting place does not choose (a real mouse move makes
             // the mouse the device again), and an action the player can take is always selected, so A does what the
@@ -892,6 +897,7 @@ void Shipwright::Run()
             strcat(text, "<B> Back");
             legend.Set(text);
         }
+}
 #endif
         if (lastCursorX != g_cursorX || lastCursorY != g_cursorY) {
             lastCursorX = g_cursorX;
@@ -923,10 +929,12 @@ void Shipwright::Run()
         switch (key) {
         case VK_ESCAPE:
         case INPUT_KEY_REGION + SHIPWRIGHT_REGION_EXIT:
-#if defined(PIRATES_MODERN) && !defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
+#ifdef PIRATES_MODERN
+if constexpr (!FormatterPackage3A::Headless) {
             // Scene fades: the dock's last frame fades out over the town card (render/TimedEffects.h), taken while
             // its buttons and aspect cap are still there. Vanilla cuts.
             CaptureSceneFade();
+}
 #endif
             return;
         case INPUT_KEY_VIRTUAL + VK_LEFT:
@@ -964,10 +972,10 @@ void Shipwright::Run()
             PlayMenuSound(MNS_ButtonClick);
 #ifdef PIRATES_BUGFIX
             // The fleet model took the damage of g_ships[FLEET_SIZE], the first ship outside the fleet.
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
             s_shipwrightFleetModels[s_shipwrightShip]->SetHullDamage(g_ships[s_shipwrightShip].hullDamage);
             s_shipwrightFleetModels[s_shipwrightShip]->SetSailDamage(g_ships[s_shipwrightShip].sailDamage);
-#endif
+}
 #else
             s_shipwrightFleetModels[s_shipwrightShip]->SetHullDamage(g_ships[FLEET_SIZE].hullDamage);
             s_shipwrightFleetModels[s_shipwrightShip]->SetSailDamage(g_ships[FLEET_SIZE].sailDamage);
@@ -1032,28 +1040,28 @@ void Shipwright::Run()
                 if (!saleConfirmationFormatted) {
                     break;
                 }
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
                 {
                     FxWidgetPtr spRoot = m_widgets->m_root;
                     spRoot->SetAppCulled(true);
                 }
-#endif
+}
                 g_clickRegionCount = 0;
                 g_hudTextSize = 65;
                 WordWrap(48, 0);
-#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (FormatterPackage3A::Headless) {
                 int answer = ShowMessageBox(g_hudWidth / 3 + 56, g_hudHeight / 24 + 35, "", 0,
                                             MESSAGE_BOX_NO_TIMEOUT, NULL, NULL, -1, false, false);
-#else
+} else {
                 int answer = ShowMessageBox(g_hudWidth / 3 + 56, g_hudHeight / 24 + 35, "", 0,
                                             MESSAGE_BOX_NO_TIMEOUT, DrawShipwrightScene, NULL, -1, false, false);
-#endif
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+}
+if constexpr (!FormatterPackage3A::Headless) {
                 {
                     FxWidgetPtr spRoot = m_widgets->m_root;
                     spRoot->SetAppCulled(false);
                 }
-#endif
+}
                 if (answer != SHIPWRIGHT_SELL_YES) {
                     break;
                 }
@@ -1067,9 +1075,9 @@ void Shipwright::Run()
             for (int i = 0; i < FLEET_SIZE; ++i) {
                 FxWidgetPtr& button = m_buttons[SHIPWRIGHT_BUTTON_SHIP + i];
                 if (button != NULL) {
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
                     button->Detach();
-#endif
+}
                     button = NULL;
                 }
             }
@@ -1094,9 +1102,9 @@ void Shipwright::Run()
             PlayMenuSound(MNS_ButtonClick);
             m_selected = SA_None;
             if ((1 << m_upgrade) == SU_CopperPlating) {
-#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
+if constexpr (!FormatterPackage3A::Headless) {
                 s_shipwrightFleetModels[s_shipwrightShip]->SetCopperPlating(1);
-#endif
+}
                 m_spShipModel = NULL;
             }
             StartShipwrightPlayerAnimation(SPA_Upgrade);
