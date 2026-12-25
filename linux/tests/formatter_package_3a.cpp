@@ -503,6 +503,8 @@ int main(int argc, char** argv) {
             false, true,
             "Are you sure you want to sell this ship and lose @NUM crew?\n 'Yes, I'm sure.'\n "
             "'On second thought, no.'\n");
+        else if (name == "shipwright_numeric_legacy_fallback") ShipwrightNumericLegacyFallback();
+        else if (name == "shipwright_sale_legacy_fallback") ShipwrightSaleLegacyFallback();
         else if (name == "name_metadata") NameMetadata();
         else if (name == "utf8_wrap_truncate") Utf8WrapTruncate();
         else if (name == "legacy_behavior") LegacyPath();
