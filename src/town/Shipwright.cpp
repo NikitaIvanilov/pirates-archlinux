@@ -275,7 +275,6 @@ bool ShipwrightListener::OnEvent(FxWidget* widget, int event, int arg1, int arg2
 
 #endif
 
-Shipwright::Shipwright(
 Shipwright::Shipwright(int upgrade, int cityIndex)
 {
     s_shipwrightShip = s_shipwrightNoShip;
@@ -1223,7 +1222,6 @@ void Shipwright::SelectShip(int shipIndex) {
 }
 #else
 void Shipwright::SelectShip(int shipIndex)
-void Shipwright::SelectShip(int shipIndex)
 {
     if (shipIndex < g_player.nShips && g_ships[shipIndex].type != ST_None && shipIndex != s_shipwrightShip) {
         // The ship shown before: its button back to normal; the new one's plays its selected sequence after.
@@ -1255,7 +1253,6 @@ void Shipwright::SelectShip(int shipIndex)
 void Shipwright::UpdateButtons() {
 }
 #else
-void Shipwright::UpdateButtons()
 void Shipwright::UpdateButtons()
 {
     // The exit button's place is what the button before it left in these (GetShipwrightButtonPlace).
@@ -1294,7 +1291,6 @@ void Shipwright::UpdateButtons()
 
 #endif
 
-int GetShipRepairCost(int cityIndex, int shipIndex)
 int GetShipRepairCost(int cityIndex, int shipIndex)
 {
     const Ship& s = g_ships[shipIndex];
