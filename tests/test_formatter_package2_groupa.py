@@ -248,6 +248,14 @@ class FormatterPackage2GroupATest(unittest.TestCase):
             self.assertIn('#include "core/Utf8FormatBuffer.h"', source)
             self.assertIn('#include "core/Utf8FormatName.h"', source)
             stack: list[tuple[str, bool]] = []
+            modern_only_identifiers = (
+                "utf8PromotionReady",
+                "utf8PromotionPrefix",
+                "utf8PromotionComplete",
+                "utf8MontalbanReady",
+                "utf8MontalbanBuffer",
+                "utf8StatusBuffer",
+            )
             for line_number, line in enumerate(source.splitlines(), start=1):
                 stripped = line.strip()
                 if stripped.startswith("#endif"):
@@ -262,7 +270,9 @@ class FormatterPackage2GroupATest(unittest.TestCase):
                         expression, _ = stack[-1]
                         stack[-1] = (expression, True)
                     continue
-                if "TryGroupAUtf8" in line or "Utf8FormatName::TryCreate" in line:
+                if "TryGroupAUtf8" in line or "Utf8FormatName::TryCreate" in line or any(
+                    identifier in line for identifier in modern_only_identifiers
+                ):
                     self.assertTrue(
                         any("PIRATES_MODERN" in expression and not in_else
                             for expression, in_else in stack),
