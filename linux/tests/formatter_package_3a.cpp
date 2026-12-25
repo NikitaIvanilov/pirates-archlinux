@@ -145,7 +145,7 @@ void TradeTooltips() {
         screen.Run();
         Require(Package3AHas("Buy @ITEM for @NUM gold"), "T1 buy tooltip was not executed");
         const Package3AEvent* tip = Package3AFindLast("Buy @ITEM for @NUM gold");
-        Require(tip != NULL && tip->text == "Buy Провизия for 8 gold",
+        Require(tip != NULL && tip->text == "Купить «Провизия» за 8 золотых",
                 "T1 must keep the Food ListIndex and the Number price in order");
     }
 
@@ -159,7 +159,7 @@ void TradeTooltips() {
         screen.Run();
         Require(Package3AHas("Take @ITEM"), "T3 take tooltip was not executed");
         const Package3AEvent* tip = Package3AFindLast("Take @ITEM");
-        Require(tip != NULL && tip->text == "Take Провизия",
+        Require(tip != NULL && tip->text == "Взять «Провизия»",
                 "T3 must pass the Food ListIndex without a price argument");
     }
 
@@ -172,7 +172,7 @@ void TradeTooltips() {
         screen.Run();
         Require(Package3AHas("Sell @ITEM for @NUM gold"), "T2 sell tooltip was not executed");
         const Package3AEvent* tip = Package3AFindLast("Sell @ITEM for @NUM gold");
-        Require(tip != NULL && tip->text == "Sell Провизия for 8 gold",
+        Require(tip != NULL && tip->text == "Продать «Провизия» за 8 золотых",
                 "T2 must keep the Food ListIndex before the Number price");
     }
 
@@ -186,7 +186,7 @@ void TradeTooltips() {
         screen.Run();
         Require(Package3AHas("Drop @ITEM"), "T4 drop tooltip was not executed");
         const Package3AEvent* tip = Package3AFindLast("Drop @ITEM");
-        Require(tip != NULL && tip->text == "Drop Провизия",
+        Require(tip != NULL && tip->text == "Сбросить «Провизия»",
                 "T4 must pass the Food ListIndex without a price argument");
     }
 
