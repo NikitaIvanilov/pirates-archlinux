@@ -1024,8 +1024,13 @@ void Shipwright::Run()
                 g_clickRegionCount = 0;
                 g_hudTextSize = 65;
                 WordWrap(48, 0);
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+                int answer = ShowMessageBox(g_hudWidth / 3 + 56, g_hudHeight / 24 + 35, "", 0,
+                                            MESSAGE_BOX_NO_TIMEOUT, NULL, NULL, -1, false, false);
+#else
                 int answer = ShowMessageBox(g_hudWidth / 3 + 56, g_hudHeight / 24 + 35, "", 0,
                                             MESSAGE_BOX_NO_TIMEOUT, DrawShipwrightScene, NULL, -1, false, false);
+#endif
 #ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
                 {
                     FxWidgetPtr spRoot = m_widgets->m_root;
