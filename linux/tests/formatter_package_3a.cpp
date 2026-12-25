@@ -23,6 +23,17 @@ void Require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
 
+void DisableFormatterToken(const char* token) {
+    for (unsigned int i = 0; i < g_textFormatter.m_variables.GetSize(); ++i) {
+        TextVariable* variable = g_textFormatter.m_variables.GetAt(i);
+        if (_stricmp(variable->name.m_chars, token) == 0) {
+            variable->name = std::string("BROKEN_") + token;
+            return;
+        }
+    }
+    throw std::runtime_error(std::string("formatter token not found: ") + token);
+}
+
 const Package3AEvent* FindFirstSource(const char* source) {
     for (const Package3AEvent& event : Package3AEvents()) {
         if (event.formatted && event.source == source) return &event;
@@ -369,6 +380,56 @@ void ShipwrightSaleConfirmation(bool cargo, bool crew, const char* expectedSourc
     screen.Run();
     Require(Package3AHas(expectedSource), "expected sale confirmation variant was not formatted");
     RequireUtf8Events();
+}
+
+void ShipwrightNumericLegacyFallback() {
+    Setup();
+    PrepareShipwright(100000, 0);
+    DisableFormatterToken("NUM");
+    Package3ASetInput({VK_ESCAPE});
+    Shipwright screen(0, 0);
+    screen.m_listener->m_activeButton = SHIPWRIGHT_BUTTON_SHIP;
+    screen.Run();
+
+    for (const char* source : {"Repair\\n@NUM gold", "Sell\\n@NUM gold", "Upgrade: @UPGRADE\\n@NUM gold"}) {
+        const Package3AEvent* event = Package3AFindLast(source);
+        Require(event != NULL && event->formatted && !event->utf8Formatted,
+                "failed UTF-8 button formatting must publish a legacy fallback");
+    }
+
+    bool repair = false, sell = false, upgrade = false;
+    for (int i = 0; i < g_clickRegionCount; ++i) {
+        repair |= g_clickRegionIds[i] == SA_Repair;
+        sell |= g_clickRegionIds[i] == SA_Sell;
+        upgrade |= g_clickRegionIds[i] == SA_Upgrade;
+    }
+    Require(repair && sell && upgrade,
+            "legacy fallback must not suppress Repair/Sell/Upgrade click regions");
+}
+
+void ShipwrightSaleLegacyFallback() {
+    Setup();
+    PrepareShipwright(100000, 0);
+    g_shipTypes[ST_Sloop].maxCargo = 100;
+    g_shipTypes[ST_Sloop].maxCrew = 60;
+    g_player.stock[GT_Food] = 180;
+    DisableFormatterToken("NUM");
+    const int messageBoxesBefore = g_package3ATestMessageBoxCount;
+    const char* source =
+        "Are you sure you want to sell this ship and dump @NUM tons of cargo?\\n "
+        "'Yes, I'm sure.'\\n 'On second thought, no.'\\n";
+    Package3ASetInput({INPUT_KEY_REGION + SA_Sell, VK_ESCAPE});
+    Shipwright screen(SHIPWRIGHT_NO_UPGRADE, 0);
+    screen.m_listener->m_activeButton = SHIPWRIGHT_BUTTON_SHIP;
+    screen.Run();
+
+    const Package3AEvent* confirmation = Package3AFindLast(source);
+    Require(confirmation != NULL && confirmation->formatted && !confirmation->utf8Formatted,
+            "failed UTF-8 sale confirmation must publish the legacy fallback");
+    Require(g_package3ATestMessageBoxCount == messageBoxesBefore + 1,
+            "legacy fallback must still open the sale confirmation dialog");
+    Require(g_player.nShips == 2,
+            "the headless No response must leave the ship in the fleet");
 }
 
 void NameMetadata() {
