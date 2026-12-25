@@ -422,7 +422,7 @@ class FormatterPackage2GroupATest(unittest.TestCase):
         self.assertIn("return false;", helper)
         commit = helper.index("strcpy(g_strBuffer, buffer);")
         self.assertGreater(commit, helper.rfind("TryGroupAUtf8AppendLiteralToBuffer"))
-        self.assertIn("if (TryGetCityDescriptionUtf8(cityIndex))", source)
+        self.assertRegex(source, r"if\s*\(\s*TryGetCityDescriptionUtf8\(cityIndex\)\s*\)\s*return;")
         self.assertIn("g_textFormatter.SetText(\"@CITYNAME is @ANATIONALITY city. \"", source)
         self.assertIn("g_textFormatter.SetText(\"@CITYNAME is a @ECONOMY @NATIONALITY @CITYTYPE.\"", source)
 
