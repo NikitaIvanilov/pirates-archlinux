@@ -8,7 +8,9 @@ NameRecord g_playerName, g_sTmpShipName;
 NameRecord g_topPirateNames[TOP_PIRATE_COUNT], g_evilNames[3], g_criminalNames[5];
 NameRecord g_shipNames[960], g_playerShipNames[FLEET_SIZE], g_cityNames[CITY_COUNT];
 NameRecord g_locationNames[7 * 20], g_nationalPirateNames[16][4];
+#ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
 PiratesTextFormatter g_textFormatter;
+#endif
 Ship g_ships[SHIP_COUNT];
 ShipType g_shipTypes[SHIP_TYPE_COUNT];
 PlayerData g_player;
