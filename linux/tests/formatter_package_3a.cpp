@@ -64,7 +64,6 @@ void FillMerchant(int* stock, int* prices) {
         g_player.stock[good] = 6 + good;
     }
     g_player.stock[GT_Gold] = 100000;
-    g_ships[0].stock.goods[0] = 0;
 }
 
 void TradeDrawMerchant() {
