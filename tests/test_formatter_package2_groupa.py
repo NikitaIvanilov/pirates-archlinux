@@ -131,21 +131,21 @@ def _cpp_string_value(expression: str) -> str:
 
 def _normalize_argument(expression: str) -> str:
     typed = re.fullmatch(
-        r"Utf8FormatArgument::(?:Number|ListIndex|Character)\\((.*)\\)",
+        r"Utf8FormatArgument::(?:Number|ListIndex|Character)\((.*)\)",
         expression.strip(),
         re.DOTALL,
     )
     if typed:
         expression = typed.group(1).strip()
-        cast = re.fullmatch(r"static_cast\\s*<[^>]+>\\s*\\((.*)\\)", expression, re.DOTALL)
+        cast = re.fullmatch(r"static_cast\s*<[^>]+>\s*\((.*)\)", expression, re.DOTALL)
         if cast:
             expression = cast.group(1).strip()
-    return re.sub(r"\\s+", "", expression)
+    return re.sub(r"\s+", "", expression)
 
 
 def _modern_format_signatures(source: str, path: str) -> Counter:
     modern_source = _without_helper_namespace(source)
-    calls = _scan_calls(modern_source, r"\\b(TryGroupAUtf8\\w+)\\s*\\(")
+    calls = _scan_calls(modern_source, r"\b(TryGroupAUtf8\w+)\s*\(")
     signatures = Counter()
 
     for call in calls:
@@ -163,7 +163,7 @@ def _modern_format_signatures(source: str, path: str) -> Counter:
             format_arguments = arguments[1:]
 
         # Map's old strcat calls for these two raw fragments are now UTF-8 appends.
-        if path == "src/ui/MapScreen.cpp" and format_text in (" ", "\\n"):
+        if path == "src/ui/MapScreen.cpp" and format_text in (" ", "\n"):
             continue
 
         signatures[(format_text, tuple(_normalize_argument(arg) for arg in format_arguments))] += 1
@@ -281,9 +281,9 @@ class FormatterPackage2GroupATest(unittest.TestCase):
 
     def test_utf8_price_title_trimming_never_removes_a_continuation_byte(self) -> None:
         map_source = self.sources["src/ui/MapScreen.cpp"]
-        self.assertIn(r'constexpr char kUtf8Ellipsis[] = "\\xE2\\x80\\xA6";', map_source)
+        self.assertIn(r'constexpr char kUtf8Ellipsis[] = "\xE2\x80\xA6";', map_source)
         self.assertIn("TrimUtf8PriceTitle(g_strBuffer);", map_source)
-        self.assertIn(r'title.TrimEnd(".\\x85");', map_source)
+        self.assertIn(r'title.TrimEnd(".\x85");', map_source)
 
         self.assertEqual(_trim_utf8_price_title("Цены..."), "Цены")
         self.assertEqual(_trim_utf8_price_title("Цены…"), "Цены")
