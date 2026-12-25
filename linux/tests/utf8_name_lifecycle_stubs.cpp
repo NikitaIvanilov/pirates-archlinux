@@ -210,7 +210,13 @@ int GetClosestCity(int, int, int, int, int) { return 0; }
 void ResetInputLogTime(double) {}
 void ShowTransientPopupMessage() {}
 int ShowMessageBox(int, int, const char*, unsigned int, unsigned int, MessageBoxSceneFn,
-                   MessageBoxFrameFn, int, bool, bool) { return 0; }
+                   MessageBoxFrameFn, int, bool, bool) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3A_TEST
+    return 1;
+#else
+    return 0;
+#endif
+}
 #ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
 int WordWrap(int, int) { return 0; }
 #endif
