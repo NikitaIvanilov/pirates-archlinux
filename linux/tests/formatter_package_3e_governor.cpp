@@ -1,14 +1,11 @@
-#include <cstdarg>
-#include <cstdio>
 #include <cstring>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 
 #include "audio/GameAudio.h"
-#include "audio/TownSounds.h"
-#include "core/Remarks.h"
 #include "core/TextWrap.h"
+#include "formatter_package_3a_test_support.h"
 #include "game/EventLog.h"
 #include "game/GameGlobals.h"
 #include "scene/TownInterior.h"
@@ -16,14 +13,18 @@
 
 bool GovernorTestRunPromotion(int cityIndex, int failOperation);
 
+float g_pendingScreenFlash = 0.0f;
+Sound2D* g_sceneSpeech = nullptr;
+Sound2D* g_daughterSpeech = nullptr;
+Sound2D* g_governorSpeech = nullptr;
+
 namespace {
 int s_fallbackDiagnostics = 0;
 int s_redressCalls = 0;
 int s_soundCalls = 0;
 int s_animationCalls = 0;
 int s_messageBoxCalls = 0;
-int s_stopDialogCalls = 0;
-int s_logEventCalls = 0;
+int s_releaseSpeechCalls = 0;
 int s_lastRedressCity = -1;
 int s_lastRedressNation = 0;
 int s_lastSoundScript = -1;
@@ -44,8 +45,7 @@ void ResetEffects()
     s_soundCalls = 0;
     s_animationCalls = 0;
     s_messageBoxCalls = 0;
-    s_stopDialogCalls = 0;
-    s_logEventCalls = 0;
+    s_releaseSpeechCalls = 0;
     s_lastRedressCity = -1;
     s_lastRedressNation = 0;
     s_lastSoundScript = -1;
@@ -56,20 +56,8 @@ void ResetEffects()
 void Initialize(int nation, int rankBeforePromotion)
 {
     ResetEffects();
-    g_textFormatter.Reset();
-    g_textFormatter.m_language = LANGUAGE_RUSSIAN;
-    g_textFormatter.m_output = g_strBuffer;
-    g_textFormatter.m_outputSize = sizeof(g_strBuffer);
-    g_textFormatter.m_tokenPrefix = '@';
-
-    String tokenPath(PIRATES_PACKAGE3A_RU_TEXT_INI);
-    Require(g_textFormatter.LoadTokens(tokenPath.m_chars),
-            "failed to load the real localization/ru/text.ini token catalogue");
-    String cataloguePath(PIRATES_PACKAGE3A_RU_STRINGS_TSV);
-    StringTable* catalogue = new StringTable;
-    Require(catalogue->Open(&cataloguePath, false, true) >= 0,
-            "failed to load the real localization/ru/strings.tsv UTF-8 catalogue");
-    g_textFormatter.m_stringTable = catalogue;
+    Package3AInitializeFormatter();
+    g_bTalkLikeAPirateDay = false;
 
     std::memset(&g_player, 0, sizeof(g_player));
     std::memset(&g_cities[0], 0, sizeof(g_cities[0]));
@@ -90,7 +78,6 @@ void Initialize(int nation, int rankBeforePromotion)
     g_cities[0].playerFavor = 5;
     g_topPirates[0].promotionsEarned = 11;
     g_pendingScreenFlash = 0.0f;
-    g_bTalkLikeAPirateDay = false;
 }
 
 std::string WrappedExpected(const std::string& text)
@@ -122,8 +109,8 @@ void VerifyPromotionSideEffects(int nation, int rankBeforePromotion)
             "the production C06 path must set the promoted-this-visit flag");
     Require(g_topPirates[0].promotionsEarned == 12,
             "the production C06 path must increment the top-pirate promotion counter exactly once");
-    Require(g_logEventCount == 1 && s_logEventCalls == 1,
-            "the production C06 path must add exactly one promotion event");
+    Require(g_logEventCount == 1,
+            "the real EventLog::AddLogEvent must append exactly one promotion event");
     Require(g_eventLog[0].type == LE_PlayerGotPromoted &&
             g_eventLog[0].arg1 == (nation << 4 | (rankBeforePromotion + 1)) &&
             g_eventLog[0].arg2 == 0 && g_eventLog[0].arg3 == 0,
@@ -134,8 +121,10 @@ void VerifyPromotionSideEffects(int nation, int rankBeforePromotion)
             "the promotion fame sound must be queued exactly once");
     Require(s_animationCalls == 1 && s_lastAnimation == 1070,
             "the promotion animation must play exactly once");
-    Require(s_messageBoxCalls == 1 && s_stopDialogCalls == 1,
-            "the production C06 path must show one box and stop dialog sounds once");
+    Require(s_messageBoxCalls == 1,
+            "the production C06 path must show exactly one message box");
+    Require(s_releaseSpeechCalls == 3,
+            "one StopTownDialogSounds call must release the three original speech handles exactly once");
     Require(g_pendingScreenFlash == -0.5f,
             "the original promotion message-box flash must remain in place");
 }
@@ -200,14 +189,9 @@ void TestAtomicFallback(int failOperation)
 }
 } // namespace
 
-void OutputRemarkStringF(const char* format, ...)
+void OutputRemarkStringF(const char*, ...)
 {
     ++s_fallbackDiagnostics;
-    char buffer[2048] = {};
-    va_list arguments;
-    va_start(arguments, format);
-    std::vsnprintf(buffer, sizeof(buffer), format, arguments);
-    va_end(arguments);
 }
 
 void RedressTownScenePlayer(int cityIndex, int nation)
@@ -217,42 +201,39 @@ void RedressTownScenePlayer(int cityIndex, int nation)
     s_lastRedressNation = nation;
 }
 
-void QueuePlaySound2D(int script, int, int, int, Sound2D**, float, int)
-{
-    ++s_soundCalls;
-    s_lastSoundScript = script;
-}
-
 void PlayTownSceneAnimation(int animation)
 {
     ++s_animationCalls;
     s_lastAnimation = animation;
 }
 
-void StopTownDialogSounds()
+void ReleaseSound2D(Sound2D** handle)
 {
-    ++s_stopDialogCalls;
+    ++s_releaseSpeechCalls;
+    if (handle != nullptr) {
+        *handle = nullptr;
+    }
 }
 
-int ShowMessageBox(int, int, const char*, unsigned int, unsigned int, MessageBoxSceneFn,
-                   MessageBoxFrameFn, int, bool, bool)
+void __real_QueuePlaySound2D(int, int, int, int, Sound2D**, float, int);
+void __wrap_QueuePlaySound2D(int script, int volume, int pan, int pitch,
+                             Sound2D** handle, float fadeIn, int variant)
+{
+    ++s_soundCalls;
+    s_lastSoundScript = script;
+    __real_QueuePlaySound2D(script, volume, pan, pitch, handle, fadeIn, variant);
+}
+
+int __real_ShowMessageBox(int, int, const char*, unsigned int, unsigned int, MessageBoxSceneFn,
+                          MessageBoxFrameFn, int, bool, bool);
+int __wrap_ShowMessageBox(int x, int y, const char* image, unsigned int disabledOptions,
+                          unsigned int timeoutMs, MessageBoxSceneFn drawScene,
+                          MessageBoxFrameFn onFrame, int defaultOption, bool playMusic, bool noEscape)
 {
     ++s_messageBoxCalls;
     s_messageBoxText = g_strBuffer;
-    return 0;
-}
-
-int AddLogEvent(char eventType, int arg1, int arg2, int arg3)
-{
-    const int index = g_logEventCount++;
-    LogEntry& entry = g_eventLog[index];
-    std::memset(&entry, 0, sizeof(entry));
-    entry.type = eventType;
-    entry.arg1 = arg1;
-    entry.arg2 = arg2;
-    entry.arg3 = arg3;
-    ++s_logEventCalls;
-    return index;
+    return __real_ShowMessageBox(x, y, image, disabledOptions, timeoutMs,
+                                 drawScene, onFrame, defaultOption, playMusic, noEscape);
 }
 
 int main(int argc, char** argv)
