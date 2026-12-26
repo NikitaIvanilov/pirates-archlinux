@@ -364,29 +364,29 @@ add_executable(formatter_package_3e_governor_check
   formatter_package_3a_test_support.cpp
   utf8_name_lifecycle_support.cpp
   utf8_name_lifecycle_stubs.cpp
-  \${ROOT}/src/town/Governor.cpp
-  \${ROOT}/src/core/FileStream.cpp
-  \${ROOT}/src/core/IniFile.cpp
-  \${ROOT}/src/core/TextFile.cpp
-  \${ROOT}/src/core/String.cpp
-  \${ROOT}/src/core/Utf8.cpp
-  \${ROOT}/src/core/Utf8Text.cpp
-  \${ROOT}/src/core/TextFormat.cpp
-  \${ROOT}/src/core/StringTable.cpp
-  \${ROOT}/src/core/Utf8FormatName.cpp
-  \${ROOT}/src/core/TextWrap.cpp)
+  ${ROOT}/src/town/Governor.cpp
+  ${ROOT}/src/core/FileStream.cpp
+  ${ROOT}/src/core/IniFile.cpp
+  ${ROOT}/src/core/TextFile.cpp
+  ${ROOT}/src/core/String.cpp
+  ${ROOT}/src/core/Utf8.cpp
+  ${ROOT}/src/core/Utf8Text.cpp
+  ${ROOT}/src/core/TextFormat.cpp
+  ${ROOT}/src/core/StringTable.cpp
+  ${ROOT}/src/core/Utf8FormatName.cpp
+  ${ROOT}/src/core/TextWrap.cpp)
 target_include_directories(formatter_package_3e_governor_check PRIVATE
-  \${ROOT}/src
-  \${CMAKE_BINARY_DIR}/generated
-  \${GAMEBRYO_INCLUDE_DIRS}
-  \${CMAKE_CURRENT_LIST_DIR}
-  \${CMAKE_CURRENT_LIST_DIR}/../miles/include
-  \${CMAKE_CURRENT_LIST_DIR}/../bink/include)
+  ${ROOT}/src
+  ${CMAKE_BINARY_DIR}/generated
+  ${GAMEBRYO_INCLUDE_DIRS}
+  ${CMAKE_CURRENT_LIST_DIR}
+  ${CMAKE_CURRENT_LIST_DIR}/../miles/include
+  ${CMAKE_CURRENT_LIST_DIR}/../bink/include)
 target_compile_definitions(formatter_package_3e_governor_check PRIVATE
   PIRATES_MODERN PIRATES_BUGFIX PIRATES_FORMATTER_PACKAGE_3A_TEST
   PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING PIRATES_LEGACY_CODEPAGE=1251
-  PIRATES_PACKAGE3A_RU_TEXT_INI=\\\"\${ROOT}/localization/ru/text.ini\\\"
-  PIRATES_PACKAGE3A_RU_STRINGS_TSV=\\\"\${ROOT}/localization/ru/strings.tsv\\\")
+  PIRATES_PACKAGE3A_RU_TEXT_INI=\"${ROOT}/localization/ru/text.ini\"
+  PIRATES_PACKAGE3A_RU_STRINGS_TSV=\"${ROOT}/localization/ru/strings.tsv\")
 target_compile_options(formatter_package_3e_governor_check PRIVATE
   -ffunction-sections -fdata-sections -fno-rtti -fexceptions
   -Wno-everything -Werror=non-pod-varargs)
@@ -399,15 +399,15 @@ foreach(case_name IN ITEMS
     typed_token_domains
     first_fragment_fallback
     second_fragment_fallback)
-  add_test(NAME game.formatter_package_3e.governor.\${case_name}
-    COMMAND formatter_package_3e_governor_check \${case_name})
-  set_tests_properties(game.formatter_package_3e.governor.\${case_name} PROPERTIES
+  add_test(NAME game.formatter_package_3e.governor.${case_name}
+    COMMAND formatter_package_3e_governor_check ${case_name})
+  set_tests_properties(game.formatter_package_3e.governor.${case_name} PROPERTIES
     LABELS "linux;unit;utf8;formatter;package3e;governor"
     TIMEOUT 60)
 endforeach()
 
 add_test(NAME game.formatter_package_3e.governor.source_contract
-  COMMAND \${Python3_EXECUTABLE} \${ROOT}/tests/test_formatter_package_3e_governor_promotion.py)
+  COMMAND ${Python3_EXECUTABLE} ${ROOT}/tests/test_formatter_package_3e_governor_promotion.py)
 set_tests_properties(game.formatter_package_3e.governor.source_contract PROPERTIES
   LABELS "linux;unit;utf8;formatter;package3e;governor"
   TIMEOUT 60)
