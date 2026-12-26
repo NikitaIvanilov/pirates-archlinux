@@ -357,8 +357,8 @@ set_tests_properties(game.formatter_package_3c.source_scope_contract PROPERTIES
 
 
 # Focused production-linked coverage for Governor promotion chain C06 (O32-O33).
-# The real Governor translation unit is linked, but linker section GC retains only
-# the exercised production chain seam; formatter, StringTable and wrapping remain real.
+# The real Governor promotion owner is linked; unrelated Governor dialogue paths are discarded
+# by section GC while the formatter, StringTable, EventLog and wrapping remain production code.
 add_executable(formatter_package_3e_governor_check
   formatter_package_3e_governor.cpp
   formatter_package_3a_test_support.cpp
@@ -391,7 +391,7 @@ target_compile_definitions(formatter_package_3e_governor_check PRIVATE
 target_compile_options(formatter_package_3e_governor_check PRIVATE
   -ffunction-sections -fdata-sections -fno-rtti -fexceptions
   -Wno-everything -Werror=non-pod-varargs)
-target_link_options(formatter_package_3e_governor_check PRIVATE -Wl,--gc-sections -Wl,--wrap=QueuePlaySound2D -Wl,--wrap=ShowMessageBox)
+target_link_options(formatter_package_3e_governor_check PRIVATE -Wl,--gc-sections)
 target_link_libraries(formatter_package_3e_governor_check PRIVATE
   win_compat winshim SDL3::SDL3 pthread dl)
 
