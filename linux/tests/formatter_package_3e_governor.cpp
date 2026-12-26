@@ -147,7 +147,7 @@ void TestRussianRawChain()
     Initialize(NAT_Spanish, R_Captain);
     const std::string expected =
         "За верную службу короне Испании вас повышают до звания «Майор». Поздравляем! "
-        "(Отныне ремонт кораблей будет обходиться дешевле в портах Испании)\\n";
+        "(Отныне ремонт кораблей будет обходиться дешевле в портах Испании)\n";
 
     Require(GovernorTestFormatPromotionText(NAT_Spanish, R_Major, R_Major, 0),
             "Russian C06 O32/O33 raw chain should publish its staged UTF-8 value");
@@ -266,7 +266,9 @@ int main(int argc, char** argv)
     try {
         Require(argc == 2, "expected one C06 scenario name");
         const std::string scenario(argv[1]);
-        if (scenario == "russian_chain_output") {
+        if (scenario == "russian_raw_chain") {
+            TestRussianRawChain();
+        } else if (scenario == "russian_chain_output") {
             TestRussianChainOutput();
         } else if (scenario == "typed_token_domains") {
             TestTypedTokenDomainsAndOrder();
