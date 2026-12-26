@@ -59,10 +59,6 @@ void Initialize(int nation, int rankBeforePromotion)
     Package3AInitializeFormatter();
     g_bTalkLikeAPirateDay = false;
 
-    std::memset(&g_player, 0, sizeof(g_player));
-    std::memset(&g_cities[0], 0, sizeof(g_cities[0]));
-    std::memset(&g_cityStats[0], 0, sizeof(g_cityStats[0]));
-    std::memset(&g_topPirates[0], 0, sizeof(g_topPirates[0]));
     std::memset(g_eventLog, 0, sizeof(g_eventLog));
     g_logEventCount = 0;
     g_strBuffer[0] = '\0';
