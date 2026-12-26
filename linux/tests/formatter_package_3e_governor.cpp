@@ -11,6 +11,8 @@
 #include "scene/TownInterior.h"
 #include "ui/MessageBox.h"
 
+bool GovernorTestFormatPromotionText(int nationalityIndex, int rankIndex, int rankBonusIndex,
+                                     int failOperation);
 bool GovernorTestRunPromotion(int cityIndex, int failOperation);
 
 float g_pendingScreenFlash = 0.0f;
@@ -138,6 +140,19 @@ void VerifyPromotionSideEffects(int nation, int rankBeforePromotion)
             "one StopTownDialogSounds call must release the three original speech handles exactly once");
     Require(g_pendingScreenFlash == -0.5f,
             "the original promotion message-box flash must remain in place");
+}
+
+void TestRussianRawChain()
+{
+    Initialize(NAT_Spanish, R_Captain);
+    const std::string expected =
+        "За верную службу короне Испании вас повышают до звания «Майор». Поздравляем! "
+        "(Отныне ремонт кораблей будет обходиться дешевле в портах Испании)\\n";
+
+    Require(GovernorTestFormatPromotionText(NAT_Spanish, R_Major, R_Major, 0),
+            "Russian C06 O32/O33 raw chain should publish its staged UTF-8 value");
+    Require(std::string(g_strBuffer) == expected,
+            "raw O32/O33 output must preserve fragment order, punctuation, O32 trailing space, and O33 newline");
 }
 
 void TestRussianChainOutput()
