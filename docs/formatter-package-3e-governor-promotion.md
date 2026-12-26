@@ -21,9 +21,9 @@ No localization resources, other Governor chains, save formats, formatter-core s
 
 The native `formatter_package_3e_governor_check` target compiles the real `Governor.cpp`, `TownUtf8Chain`, `TextFormatter`, real Russian `text.ini` / `strings.tsv`, production `WordWrap` and production `EventLog.cpp`. Narrow stubs are used only for scene, sound and message-box boundaries.
 
-- Exact Russian O32/O33 output, including O32's trailing space and O33's parentheses/newline.
-- Spanish/Captain-to-Major and Dutch/Count-to-Marquis promotion cases, including independent RANKBONUS selection and O33 argument order.
+- Exact unwrapped Russian O32/O33 output, including O32's trailing space and O33's parentheses/newline; a separate raw-chain scenario checks these bytes before whitespace normalization.
 - The full wrapped message is captured at the actual `ShowMessageBox` call after production wrapping.
+- Spanish/Captain-to-Major and Dutch/Count-to-Marquis promotion cases, including independent RANKBONUS selection and O33 argument order.
 - Failure is injected independently at O32 and O33. Both cases require full legacy replay and the same wrapped message at the box boundary.
 - Each successful and fallback case asserts exactly one promotion increment, promotion-city assignment, town-favor increment, redress, fame sound, top-pirate promotion increment, allegiance update, promotion flag, animation, message box, three speech-handle releases from one `StopTownDialogSounds`, production promotion event, and morale increment.
 - The runtime test links production `EventLog.cpp`; a source-contract test also ensures the action statements occur once in the production owner and never inside either formatter fallback callback.
