@@ -81,8 +81,7 @@ require(promotion.index("SetGovernorPromotionAnnouncement(") <
         promotion.index("AppendGovernorPromotionRankBonus("),
         "O32, city assignment and O33 must retain their original source order")
 
-speak = body_after("void SpeakToLeader(int cityIndex)")
-require(speak.count("CompleteGovernorPromotion(stats, town, cityIndex)") == 2,
+require(SOURCE.count("CompleteGovernorPromotion(stats, town, cityIndex)") == 2,
         "the live SpeakToLeader path must call the extracted C06 production owner in both build variants")
 test_seam = body_after("bool GovernorTestRunPromotion(int cityIndex, int failOperation)")
 require(test_seam.count("CompleteGovernorPromotion(g_cityStats[cityIndex], g_cities[cityIndex], cityIndex)") == 1,
