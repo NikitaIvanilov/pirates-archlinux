@@ -360,6 +360,18 @@ static bool CompleteGovernorPromotion(CityStats& stats, City& town, int cityInde
 }
 
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+bool GovernorTestFormatPromotionText(int nationalityIndex, int rankIndex, int rankBonusIndex,
+                                     int failOperation)
+{
+    s_governorPromotionTestFailure = failOperation;
+    TownUtf8Chain text;
+    SetGovernorPromotionAnnouncement(text, true, nationalityIndex, rankIndex);
+    AppendGovernorPromotionRankBonus(text, true, rankBonusIndex, nationalityIndex);
+    const bool formattedAsUtf8 = text.Publish();
+    s_governorPromotionTestFailure = 0;
+    return formattedAsUtf8;
+}
+
 bool GovernorTestRunPromotion(int cityIndex, int failOperation)
 {
     s_governorPromotionTestFailure = failOperation;
