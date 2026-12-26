@@ -374,7 +374,8 @@ add_executable(formatter_package_3e_governor_check
   ${ROOT}/src/core/TextFormat.cpp
   ${ROOT}/src/core/StringTable.cpp
   ${ROOT}/src/core/Utf8FormatName.cpp
-  ${ROOT}/src/core/TextWrap.cpp)
+  ${ROOT}/src/core/TextWrap.cpp
+  ${ROOT}/src/game/EventLog.cpp)
 target_include_directories(formatter_package_3e_governor_check PRIVATE
   ${ROOT}/src
   ${CMAKE_BINARY_DIR}/generated
@@ -390,7 +391,7 @@ target_compile_definitions(formatter_package_3e_governor_check PRIVATE
 target_compile_options(formatter_package_3e_governor_check PRIVATE
   -ffunction-sections -fdata-sections -fno-rtti -fexceptions
   -Wno-everything -Werror=non-pod-varargs)
-target_link_options(formatter_package_3e_governor_check PRIVATE -Wl,--gc-sections)
+target_link_options(formatter_package_3e_governor_check PRIVATE -Wl,--gc-sections -Wl,--wrap=QueuePlaySound2D -Wl,--wrap=ShowMessageBox)
 target_link_libraries(formatter_package_3e_governor_check PRIVATE
   win_compat winshim SDL3::SDL3 pthread dl)
 
