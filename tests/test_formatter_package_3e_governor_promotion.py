@@ -83,6 +83,13 @@ require(promotion.index("SetGovernorPromotionAnnouncement(") <
 
 require(SOURCE.count("CompleteGovernorPromotion(stats, town, cityIndex)") == 2,
         "the live SpeakToLeader path must call the extracted C06 production owner in both build variants")
+raw_seam = body_after("bool GovernorTestFormatPromotionText(")
+require("SetGovernorPromotionAnnouncement(text, true, nationalityIndex, rankIndex)" in raw_seam and
+        "AppendGovernorPromotionRankBonus(text, true, rankBonusIndex, nationalityIndex)" in raw_seam,
+        "raw-chain test seam must reuse the production O32/O33 formatter helpers")
+require("text.Publish()" in raw_seam and "text.Wrap(" not in raw_seam,
+        "raw-chain test seam must publish unwrapped bytes to assert O32's exact trailing space")
+
 test_seam = body_after("bool GovernorTestRunPromotion(int cityIndex, int failOperation)")
 require(test_seam.count("CompleteGovernorPromotion(g_cityStats[cityIndex], g_cities[cityIndex], cityIndex)") == 1,
         "the production-linked test seam must invoke the same C06 gameplay owner")
