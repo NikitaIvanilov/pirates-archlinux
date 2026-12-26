@@ -396,6 +396,7 @@ target_link_libraries(formatter_package_3e_governor_check PRIVATE
   win_compat winshim SDL3::SDL3 pthread dl)
 
 foreach(case_name IN ITEMS
+    russian_raw_chain
     russian_chain_output
     typed_token_domains
     first_fragment_fallback
