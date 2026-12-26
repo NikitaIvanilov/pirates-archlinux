@@ -28,6 +28,12 @@ int s_releaseSpeechCalls = 0;
 int s_lastRedressCity = -1;
 int s_lastRedressNation = 0;
 int s_lastSoundScript = -1;
+int s_lastSoundVolume = 0;
+int s_lastSoundPan = 0;
+int s_lastSoundPitch = 0;
+Sound2D** s_lastSoundHandle = nullptr;
+float s_lastSoundFadeIn = 0.0f;
+int s_lastSoundVariant = 0;
 int s_lastAnimation = -1;
 std::string s_messageBoxText;
 
@@ -49,6 +55,12 @@ void ResetEffects()
     s_lastRedressCity = -1;
     s_lastRedressNation = 0;
     s_lastSoundScript = -1;
+    s_lastSoundVolume = 0;
+    s_lastSoundPan = 0;
+    s_lastSoundPitch = 0;
+    s_lastSoundHandle = nullptr;
+    s_lastSoundFadeIn = 0.0f;
+    s_lastSoundVariant = 0;
     s_lastAnimation = -1;
     s_messageBoxText.clear();
 }
@@ -115,6 +127,9 @@ void VerifyPromotionSideEffects(int nation, int rankBeforePromotion)
             "promotion scene redress must occur exactly once with the original arguments");
     Require(s_soundCalls == 1 && s_lastSoundScript == S2D_Generic_FameSting,
             "the promotion fame sound must be queued exactly once");
+    Require(s_lastSoundVolume == -1 && s_lastSoundPan == -1 && s_lastSoundPitch == -1 &&
+            s_lastSoundHandle == nullptr && s_lastSoundFadeIn == -1.0f && s_lastSoundVariant == -1,
+            "the fame sound must retain every original QueuePlaySound2D argument");
     Require(s_animationCalls == 1 && s_lastAnimation == 1070,
             "the promotion animation must play exactly once");
     Require(s_messageBoxCalls == 1,
@@ -211,25 +226,24 @@ void ReleaseSound2D(Sound2D** handle)
     }
 }
 
-void __real_QueuePlaySound2D(int, int, int, int, Sound2D**, float, int);
-void __wrap_QueuePlaySound2D(int script, int volume, int pan, int pitch,
-                             Sound2D** handle, float fadeIn, int variant)
+int GovernorPackage3ECaptureMessageBox(const char* text)
+{
+    ++s_messageBoxCalls;
+    s_messageBoxText = text != nullptr ? text : "";
+    return 1;
+}
+
+void GovernorPackage3ERecordQueuedSound(int script, int volume, int pan, int pitch,
+                                        Sound2D** handle, float fadeIn, int variant)
 {
     ++s_soundCalls;
     s_lastSoundScript = script;
-    __real_QueuePlaySound2D(script, volume, pan, pitch, handle, fadeIn, variant);
-}
-
-int __real_ShowMessageBox(int, int, const char*, unsigned int, unsigned int, MessageBoxSceneFn,
-                          MessageBoxFrameFn, int, bool, bool);
-int __wrap_ShowMessageBox(int x, int y, const char* image, unsigned int disabledOptions,
-                          unsigned int timeoutMs, MessageBoxSceneFn drawScene,
-                          MessageBoxFrameFn onFrame, int defaultOption, bool playMusic, bool noEscape)
-{
-    ++s_messageBoxCalls;
-    s_messageBoxText = g_strBuffer;
-    return __real_ShowMessageBox(x, y, image, disabledOptions, timeoutMs,
-                                 drawScene, onFrame, defaultOption, playMusic, noEscape);
+    s_lastSoundVolume = volume;
+    s_lastSoundPan = pan;
+    s_lastSoundPitch = pitch;
+    s_lastSoundHandle = handle;
+    s_lastSoundFadeIn = fadeIn;
+    s_lastSoundVariant = variant;
 }
 
 int main(int argc, char** argv)
