@@ -168,7 +168,7 @@ void TestTypedTokenDomainsAndOrder()
     Initialize(NAT_Dutch, R_Count);
     const std::string expected =
         "За верную службу короне Голландии вас повышают до звания «Маркиз». Поздравляем! "
-        "(Отныне улучшение кораблей будет обходиться по себестоимости в портах Голландии)\n";
+        "(Теперь купцы будут предлагать гораздо больше товаров в портах Голландии)\n";
     const std::string expectedWrapped = WrappedExpected(expected);
 
     Require(GovernorTestRunPromotion(0, 0),
