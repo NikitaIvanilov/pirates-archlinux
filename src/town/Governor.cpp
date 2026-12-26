@@ -256,8 +256,6 @@ static void AppendGovernorPromotionRankBonus(TownUtf8Chain& text, bool useUtf8,
                       });
 }
 
-#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-#endif
 #endif
 
 // g_warPeace is by nation, then the other nation, eight of each.
