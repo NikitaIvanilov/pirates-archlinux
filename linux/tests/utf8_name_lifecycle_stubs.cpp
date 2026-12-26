@@ -14,6 +14,12 @@
 #include "formatter_package_3c_test_support.h"
 #endif
 
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+int GovernorPackage3ECaptureMessageBox(const char* text);
+void GovernorPackage3ERecordQueuedSound(int script, int volume, int pan, int pitch,
+                                        Sound2D** handle, float fadeIn, int variant);
+#endif
+
 using namespace LifecycleTest;
 
 // Minimal globals needed by the retained production function sections.
@@ -288,10 +294,16 @@ int ShowMessageBox(int x, int y, const char* image, unsigned int disabledOptions
     return Package3CCaptureMessageBox(x, y, image, disabledOptions, timeoutMs, drawScene,
                                       onFrame, defaultOption, playMusic, noEscape);
 #elif defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    (void)x; (void)y; (void)image; (void)disabledOptions; (void)timeoutMs;
+    (void)drawScene; (void)onFrame; (void)defaultOption; (void)playMusic; (void)noEscape;
+    return GovernorPackage3ECaptureMessageBox(g_strBuffer);
+#else
     (void)x; (void)y; (void)image; (void)disabledOptions; (void)timeoutMs;
     (void)drawScene; (void)onFrame; (void)defaultOption; (void)playMusic; (void)noEscape;
     ++g_package3ATestMessageBoxCount;
     return 1;
+#endif
 #else
     (void)x; (void)y; (void)image; (void)disabledOptions; (void)timeoutMs;
     (void)drawScene; (void)onFrame; (void)defaultOption; (void)playMusic; (void)noEscape;
@@ -302,7 +314,14 @@ int ShowMessageBox(int x, int y, const char* image, unsigned int disabledOptions
 int WordWrap(int, int) { return 0; }
 #endif
 void InitializeMinDistFromCoastMap() {}
-void QueuePlaySound2D(int, int, int, int, Sound2D**, float, int) {}
+void QueuePlaySound2D(int script, int volume, int pan, int pitch,
+                       Sound2D** handle, float fadeIn, int variant) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    GovernorPackage3ERecordQueuedSound(script, volume, pan, pitch, handle, fadeIn, variant);
+#else
+    (void)script; (void)volume; (void)pan; (void)pitch; (void)handle; (void)fadeIn; (void)variant;
+#endif
+}
 ShipWake::~ShipWake() {}
 HCURSOR SdlLoadCursor(LPCSTR) { return nullptr; }
 HCURSOR SdlSetCursor(HCURSOR cursor) { return cursor; }
