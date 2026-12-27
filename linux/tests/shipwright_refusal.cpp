@@ -108,7 +108,7 @@ std::string LegacyWrapped(const char* source, int language, bool pirateDay)
     g_textFormatter.m_language = language;
     g_bTalkLikeAPirateDay = pirateDay;
     g_bCanadian = 0;
-    std::srand(73);
+    PiratesSrand(73);
     g_textFormatter.SetText(source);
     WordWrap(48, 0);
     const std::string wrapped(g_strBuffer);
@@ -117,7 +117,7 @@ std::string LegacyWrapped(const char* source, int language, bool pirateDay)
     g_textFormatter.m_language = previousLanguage;
     g_bTalkLikeAPirateDay = previousPirateDay;
     g_bCanadian = previousCanadian;
-    std::srand(73);
+    PiratesSrand(73);
     return wrapped;
 }
 
@@ -236,7 +236,7 @@ void TestLegacyPirateDay()
     const std::string expected = LegacyWrapped(g_textPirateHunter, LANGUAGE_RUSSIAN, true);
     g_bTalkLikeAPirateDay = true;
     bool usedUtf8 = true;
-    std::srand(73);
+    PiratesSrand(73);
     Require(Show(false, sizeof(g_strBuffer), &usedUtf8),
             "Pirate-Day mode must preserve the selected refusal through the legacy formatter");
     Require(!usedUtf8, "Pirate-Day mode must not use the UTF-8 literal formatter");
