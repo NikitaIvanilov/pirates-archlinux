@@ -221,6 +221,7 @@ add_executable(formatter_package_3a_check
   utf8_name_lifecycle_stubs.cpp
   ${ROOT}/src/town/TradeScreen.cpp
   ${ROOT}/src/town/Shipwright.cpp
+  ${ROOT}/src/core/FileStream.cpp
   ${ROOT}/src/core/IniFile.cpp
   ${ROOT}/src/core/TextFile.cpp
   ${ROOT}/src/core/String.cpp
@@ -541,7 +542,6 @@ add_executable(formatter_package_3c_shipwright_refusal_check
   utf8_name_lifecycle_stubs.cpp
   ${ROOT}/src/town/Shipwright.cpp
   ${ROOT}/src/game/Challenge.cpp
-  ${ROOT}/src/core/FileStream.cpp
   ${ROOT}/src/core/IniFile.cpp
   ${ROOT}/src/core/TextFile.cpp
   ${ROOT}/src/core/String.cpp
