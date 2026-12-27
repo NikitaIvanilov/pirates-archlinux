@@ -108,6 +108,9 @@ std::string WrappedExpected(const std::string& text)
 std::string LegacyCp1251ToUtf8(const std::string& text)
 {
     Utf8Text utf8;
+    if (Utf8Text::TryCreate(text, utf8)) {
+        return std::string(utf8.Bytes());
+    }
     for (unsigned char byte : text) {
         char32_t codePoint = 0;
         Require(Cp1251::DecodeByte(byte, &codePoint), "legacy fallback contains an invalid CP1251 byte");
