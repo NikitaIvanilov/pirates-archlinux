@@ -4,9 +4,8 @@
 #include <string>
 
 #include "audio/GameAudio.h"
-#include "core/Cp1251.h"
+#include "core/TextFormat.h"
 #include "core/TextWrap.h"
-#include "core/Utf8Text.h"
 #include "formatter_package_3a_test_support.h"
 #include "game/EventLog.h"
 #include "game/GameGlobals.h"
@@ -105,18 +104,20 @@ std::string WrappedExpected(const std::string& text)
     return wrapped;
 }
 
-std::string LegacyCp1251ToUtf8(const std::string& text)
+std::string LegacyWrappedExpected(int nationalityIndex, int rankIndex, int rankBonusIndex)
 {
-    Utf8Text utf8;
-    if (Utf8Text::TryCreate(text, utf8)) {
-        return std::string(utf8.Bytes());
-    }
-    for (unsigned char byte : text) {
-        char32_t codePoint = 0;
-        Require(Cp1251::DecodeByte(byte, &codePoint), "legacy fallback contains an invalid CP1251 byte");
-        Require(utf8.AppendCodePoint(codePoint), "legacy fallback could not be converted to UTF-8");
-    }
-    return std::string(utf8.Bytes());
+    char saved[sizeof(g_strBuffer)];
+    std::memcpy(saved, g_strBuffer, sizeof(saved));
+    g_textFormatter.SetText(
+        "In recognition of your service to the @NATIONALITY crown, I am pleased to promote you "
+        "to the rank of @RANK, Congratulations! ",
+        nationalityIndex, rankIndex);
+    g_textFormatter.AppendText("(@RANKBONUS in @NATIONALITY ports)\n",
+                                rankBonusIndex, nationalityIndex);
+    WordWrap(48, 0);
+    const std::string wrapped(g_strBuffer);
+    std::memcpy(g_strBuffer, saved, sizeof(saved));
+    return wrapped;
 }
 
 void VerifyPromotionSideEffects(int nation, int rankBeforePromotion)
@@ -214,17 +215,14 @@ void TestTypedTokenDomainsAndOrder()
 void TestAtomicFallback(int failOperation)
 {
     Initialize(NAT_Spanish, R_Captain);
-    const std::string expected =
-        "За верную службу короне Испании вас повышают до звания «Майор». Поздравляем! "
-        "(Отныне ремонт кораблей будет обходиться дешевле в портах Испании)\n";
-    const std::string expectedWrapped = WrappedExpected(expected);
+    const std::string expectedLegacyWrapped = LegacyWrappedExpected(NAT_Spanish, R_Major, R_Major);
 
     Require(GovernorTestRunPromotion(0, failOperation),
             "formatting fallback must not suppress the production promotion action");
-    Require(LegacyCp1251ToUtf8(s_messageBoxText) == expectedWrapped,
-            "whole-chain fallback must replay O32, O33 and WordWrap before ShowMessageBox");
-    Require(LegacyCp1251ToUtf8(std::string(g_strBuffer)) == expectedWrapped,
-            "whole-chain fallback must publish the complete legacy output buffer");
+    Require(s_messageBoxText == expectedLegacyWrapped,
+            "whole-chain fallback must replay the original legacy O32, O33 and WordWrap before ShowMessageBox");
+    Require(std::string(g_strBuffer) == expectedLegacyWrapped,
+            "whole-chain fallback must publish the exact original legacy output buffer");
     Require(s_fallbackDiagnostics == 1,
             "one failed Russian C06 chain must emit exactly one fallback diagnostic");
     VerifyPromotionSideEffects(NAT_Spanish, R_Captain);
