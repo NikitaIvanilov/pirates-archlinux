@@ -287,7 +287,16 @@ void ParseNameRecord(const String* line, NameRecord* name) {
 // Package 3A links FileStream.cpp for its real loose-file localization readers,
 // which already provides these two filesystem functions.
 #ifndef PIRATES_FORMATTER_PACKAGE_3A_TEST
-bool DoesPathExist(const char* path) { return fileExists; }
+bool DoesPathExist(const char* path) {
+#ifdef PIRATES_SHIPWRIGHT_REFUSAL_TESTING
+    if (path == nullptr) return false;
+    const std::string fullPath = std::string(PIRATES_TEST_SOURCE_DIR) + "/" + path;
+    std::ifstream input(fullPath, std::ios::binary);
+    return static_cast<bool>(input);
+#else
+    return fileExists;
+#endif
+}
 String GetUserGameDirectory() { return String(); }
 #endif
 #ifdef PIRATES_FORMATTER_PACKAGE_3C_TEST
