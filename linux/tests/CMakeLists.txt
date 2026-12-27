@@ -532,3 +532,63 @@ add_test(NAME game.formatter_package_3e.governor.source_contract
 set_tests_properties(game.formatter_package_3e.governor.source_contract PROPERTIES
   LABELS "linux;unit;utf8;formatter;package3e;governor"
   TIMEOUT 60)
+
+
+# Dedicated non-Headless production-linked coverage for Shipwright's pirate-haven refusal.
+# Do not define PIRATES_FORMATTER_PACKAGE_3A_TEST here: the target must compile the real Run() guard.
+add_executable(formatter_package_3c_shipwright_refusal_check
+  shipwright_refusal.cpp
+  shipwright_refusal_test_support.cpp
+  utf8_name_lifecycle_stubs.cpp
+  ${ROOT}/src/town/Shipwright.cpp
+  ${ROOT}/src/game/Challenge.cpp
+  ${ROOT}/src/core/FileStream.cpp
+  ${ROOT}/src/core/IniFile.cpp
+  ${ROOT}/src/core/TextFile.cpp
+  ${ROOT}/src/core/String.cpp
+  ${ROOT}/src/core/Utf8.cpp
+  ${ROOT}/src/core/Utf8Text.cpp
+  ${ROOT}/src/core/TextFormat.cpp
+  ${ROOT}/src/core/StringTable.cpp
+  ${ROOT}/src/core/TextWrap.cpp)
+target_include_directories(formatter_package_3c_shipwright_refusal_check PRIVATE
+  ${ROOT}/src
+  ${CMAKE_BINARY_DIR}/generated
+  ${GAMEBRYO_INCLUDE_DIRS}
+  ${CMAKE_CURRENT_LIST_DIR}
+  ${CMAKE_CURRENT_LIST_DIR}/../miles/include
+  ${CMAKE_CURRENT_LIST_DIR}/../bink/include)
+target_compile_definitions(formatter_package_3c_shipwright_refusal_check PRIVATE
+  PIRATES_MODERN PIRATES_BUGFIX PIRATES_SHIPWRIGHT_REFUSAL_TESTING
+  PIRATES_TOWNMENU_REAL_FORMATTER PIRATES_TOWNMENU_REAL_WORDWRAP
+  PIRATES_LEGACY_CODEPAGE=1251 PIRATES_TEST_SOURCE_DIR="${ROOT}")
+target_compile_options(formatter_package_3c_shipwright_refusal_check PRIVATE
+  -ffunction-sections -fdata-sections -fno-rtti -fexceptions
+  -Wno-everything -Werror=non-pod-varargs)
+target_link_options(formatter_package_3c_shipwright_refusal_check PRIVATE -Wl,--gc-sections)
+target_link_libraries(formatter_package_3c_shipwright_refusal_check PRIVATE
+  win_compat winshim SDL3::SDL3 pthread dl)
+
+foreach(case_name IN ITEMS
+    pirate_hunter_priority
+    captain_grudge
+    no_refusal
+    relations_disabled
+    wrong_city_nation
+    russian_utf8_fallback
+    legacy_pirate_day
+    legacy_non_russian
+    utf8_format_failure
+    utf8_buffer_copy_failure)
+  add_test(NAME game.formatter_package_3c.shipwright_refusal.${case_name}
+    COMMAND formatter_package_3c_shipwright_refusal_check ${case_name})
+  set_tests_properties(game.formatter_package_3c.shipwright_refusal.${case_name} PROPERTIES
+    LABELS "linux;unit;utf8;formatter;package3c;shipwright"
+    TIMEOUT 60)
+endforeach()
+
+add_test(NAME game.formatter_package_3c.shipwright_refusal.source_contract
+  COMMAND ${Python3_EXECUTABLE} ${ROOT}/tests/test_shipwright_pirate_haven_refusal.py)
+set_tests_properties(game.formatter_package_3c.shipwright_refusal.source_contract PROPERTIES
+  LABELS "linux;unit;utf8;formatter;package3c;shipwright;source"
+  TIMEOUT 30)

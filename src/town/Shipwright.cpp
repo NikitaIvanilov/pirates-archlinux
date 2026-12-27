@@ -97,7 +97,76 @@ bool TryPackage3ASetName(const char* source, const NameRecord& record, LegacyFor
     legacyFormat();
     return true;
 }
+#ifdef PIRATES_SHIPWRIGHT_REFUSAL_TESTING
+bool s_forceShipwrightRefusalUtf8Failure = false;
+#endif
+
+bool PublishShipwrightRefusalText(const char* refusal, std::size_t bufferCapacity)
+{
+    bool utf8Formatted = false;
+    if (g_textFormatter.m_language == LANGUAGE_RUSSIAN && !g_bTalkLikeAPirateDay) {
+#ifdef PIRATES_SHIPWRIGHT_REFUSAL_TESTING
+        if (!s_forceShipwrightRefusalUtf8Failure) {
+            utf8Formatted = TryFormatUtf8LiteralToBuffer(
+                g_textFormatter, LANGUAGE_RUSSIAN, refusal, g_strBuffer, bufferCapacity);
+        }
+#else
+        utf8Formatted = TryFormatUtf8LiteralToBuffer(
+            g_textFormatter, LANGUAGE_RUSSIAN, refusal, g_strBuffer, bufferCapacity);
+#endif
+    }
+
+    if (!utf8Formatted) {
+        // Keep the already selected refusal. Legacy formatting is the atomic fallback.
+        g_textFormatter.SetText(refusal);
+    }
+    return utf8Formatted;
+}
+
+bool ShowPirateHavenRefusal(int cityIndex, MessageBoxSceneFn drawScene,
+                            std::size_t bufferCapacity = sizeof(g_strBuffer),
+                            bool* utf8Published = NULL)
+{
+    if (utf8Published != NULL) {
+        *utf8Published = false;
+    }
+    if (!g_bPirateHavenRelations || g_cityStats[cityIndex].nation != NAT_Pirate) {
+        return false;
+    }
+
+    const char* refusal = NULL;
+    if (g_player.favorWithNations[NAT_Pirate] < HAVEN_HOSTILE_FAVOR_BELOW) {
+        refusal = g_textPirateHunter;
+    } else if (HasHavenCaptainGrudge(cityIndex)) {
+        refusal = g_textCaptainGrudge;
+    }
+    if (refusal == NULL) {
+        return false;
+    }
+
+    const bool formatted = PublishShipwrightRefusalText(refusal, bufferCapacity);
+    if (utf8Published != NULL) {
+        *utf8Published = formatted;
+    }
+    WordWrap(48, 0);
+    ShowMessageBox(g_hudWidth / 16, g_hudHeight / 16, "", 0, MESSAGE_BOX_NO_TIMEOUT, drawScene, NULL,
+                   -1, false, false);
+    return true;
+}
+
 }  // namespace
+#endif
+
+#ifdef PIRATES_SHIPWRIGHT_REFUSAL_TESTING
+bool ShipwrightTestShowPirateHavenRefusal(int cityIndex, bool forceUtf8Failure,
+                                          std::size_t bufferCapacity, bool* utf8Published)
+{
+    const bool previousFailure = s_forceShipwrightRefusalUtf8Failure;
+    s_forceShipwrightRefusalUtf8Failure = forceUtf8Failure;
+    const bool shown = ShowPirateHavenRefusal(cityIndex, NULL, bufferCapacity, utf8Published);
+    s_forceShipwrightRefusalUtf8Failure = previousFailure;
+    return shown;
+}
 #endif
 
 // The yard's models, made by Open and released by Close.
@@ -475,22 +544,8 @@ void Shipwright::Run()
     }
 #ifdef PIRATES_MODERN
 if constexpr (!FormatterPackage3A::Headless) {
-    // Pirate-haven relations: a haven's shipwright turns away a pirate-hunter and the one who dug up the resident
-    // captain's treasure.
-    if (g_bPirateHavenRelations && g_cityStats[m_cityIndex].nation == NAT_Pirate) {
-        const char* refusal = NULL;
-        if (g_player.favorWithNations[NAT_Pirate] < HAVEN_HOSTILE_FAVOR_BELOW) {
-            refusal = g_textPirateHunter;
-        } else if (HasHavenCaptainGrudge(m_cityIndex)) {
-            refusal = g_textCaptainGrudge;
-        }
-        if (refusal != NULL) {
-            g_textFormatter.SetText(refusal);
-            WordWrap(48, 0);
-            ShowMessageBox(g_hudWidth / 16, g_hudHeight / 16, "", 0, MESSAGE_BOX_NO_TIMEOUT, DrawShipwrightScene, NULL,
-                           -1, false, false);
-            return;
-        }
+    if (ShowPirateHavenRefusal(m_cityIndex, DrawShipwrightScene)) {
+        return;
     }
 }
     Package3APadLegendScope legend(NULL);
