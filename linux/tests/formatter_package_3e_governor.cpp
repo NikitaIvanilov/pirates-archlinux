@@ -233,6 +233,12 @@ void PlayTownSceneAnimation(int animation)
     s_lastAnimation = animation;
 }
 
+// ShowMessageBox receives this callback but does not invoke it in the promotion test harness.
+unsigned int DrawTownScene()
+{
+    return 0;
+}
+
 void ReleaseSound2D(Sound2D** handle)
 {
     ++s_releaseSpeechCalls;
