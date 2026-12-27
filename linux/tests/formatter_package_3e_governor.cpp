@@ -4,7 +4,9 @@
 #include <string>
 
 #include "audio/GameAudio.h"
+#include "core/Cp1251.h"
 #include "core/TextWrap.h"
+#include "core/Utf8Text.h"
 #include "formatter_package_3a_test_support.h"
 #include "game/EventLog.h"
 #include "game/GameGlobals.h"
@@ -101,6 +103,17 @@ std::string WrappedExpected(const std::string& text)
     const std::string wrapped(g_strBuffer);
     std::memcpy(g_strBuffer, saved, sizeof(saved));
     return wrapped;
+}
+
+std::string LegacyCp1251ToUtf8(const std::string& text)
+{
+    Utf8Text utf8;
+    for (unsigned char byte : text) {
+        char32_t codePoint = 0;
+        Require(Cp1251::DecodeByte(byte, &codePoint), "legacy fallback contains an invalid CP1251 byte");
+        Require(utf8.AppendCodePoint(codePoint), "legacy fallback could not be converted to UTF-8");
+    }
+    return std::string(utf8.Bytes());
 }
 
 void VerifyPromotionSideEffects(int nation, int rankBeforePromotion)
@@ -205,10 +218,9 @@ void TestAtomicFallback(int failOperation)
 
     Require(GovernorTestRunPromotion(0, failOperation),
             "formatting fallback must not suppress the production promotion action");
-    Require(s_messageBoxText == expectedWrapped,
-            "whole-chain fallback must replay O32, O33 and WordWrap before ShowMessageBox; actual=[" +
-                s_messageBoxText + "] expected=[" + expectedWrapped + "]");
-    Require(std::string(g_strBuffer) == expectedWrapped,
+    Require(LegacyCp1251ToUtf8(s_messageBoxText) == expectedWrapped,
+            "whole-chain fallback must replay O32, O33 and WordWrap before ShowMessageBox");
+    Require(LegacyCp1251ToUtf8(std::string(g_strBuffer)) == expectedWrapped,
             "whole-chain fallback must publish the complete legacy output buffer");
     Require(s_fallbackDiagnostics == 1,
             "one failed Russian C06 chain must emit exactly one fallback diagnostic");
