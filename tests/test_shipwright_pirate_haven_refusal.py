@@ -30,8 +30,9 @@ assert "TryFormatUtf8LiteralToBuffer(" in publish
 assert "g_textFormatter.SetText(refusal)" in publish, "fallback must replay the selected refusal unchanged"
 
 run_start = source.index("void Shipwright::Run()")
-run_end = source.index("\n}", run_start)
-run_body = source[run_start:run_end]
+next_method = source.find("\nvoid Shipwright::", run_start + len("void Shipwright::Run()"))
+assert next_method != -1, "the Shipwright::Run() body must end before the next Shipwright method"
+run_body = source[run_start:next_method]
 guard = "if constexpr (!FormatterPackage3A::Headless)"
 call = "ShowPirateHavenRefusal(m_cityIndex, DrawShipwrightScene)"
 assert guard in run_body and call in run_body, "Run must call the helper in its non-Headless branch"

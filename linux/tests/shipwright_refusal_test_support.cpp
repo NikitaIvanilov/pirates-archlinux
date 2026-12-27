@@ -7,7 +7,7 @@
 namespace LifecycleTest {
 std::vector<std::uint8_t> disk;
 std::size_t filePosition = 0;
-bool fileExists = false;
+bool fileExists = true;
 std::string cityVersion = "1";
 std::string Fixture(const char*) { return {}; }
 }
