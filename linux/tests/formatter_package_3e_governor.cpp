@@ -171,8 +171,8 @@ void TestRussianChainOutput()
             "the published Governor buffer must match the text captured at the real box boundary");
     Require(s_messageBoxText.find("«Майор»") != std::string::npos,
             "O32 must resolve the post-increment RANK index as Major");
-    Require(s_messageBoxText.find("в портах Испании") != std::string::npos,
-            "O33 must resolve NATIONALITY after RANKBONUS");
+    Require(s_messageBoxText.find("Испании") != std::string::npos,
+            "O33 must resolve NATIONALITY after RANKBONUS despite WordWrap inserting line breaks");
     VerifyPromotionSideEffects(NAT_Spanish, R_Captain);
     Require(s_fallbackDiagnostics == 0,
             "valid Russian C06 fragments must not use legacy fallback");
@@ -206,7 +206,8 @@ void TestAtomicFallback(int failOperation)
     Require(GovernorTestRunPromotion(0, failOperation),
             "formatting fallback must not suppress the production promotion action");
     Require(s_messageBoxText == expectedWrapped,
-            "whole-chain fallback must replay O32, O33 and WordWrap before ShowMessageBox");
+            "whole-chain fallback must replay O32, O33 and WordWrap before ShowMessageBox; actual=[" +
+                s_messageBoxText + "] expected=[" + expectedWrapped + "]");
     Require(std::string(g_strBuffer) == expectedWrapped,
             "whole-chain fallback must publish the complete legacy output buffer");
     Require(s_fallbackDiagnostics == 1,
