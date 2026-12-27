@@ -22,6 +22,11 @@ void GovernorPackage3ERecordQueuedSound(int script, int volume, int pan, int pit
 
 using namespace LifecycleTest;
 
+#ifdef PIRATES_TAVERN_UTF8_TEST
+void TavernSceneCaptureMessageBox();
+int TavernSceneNextMessageBoxResult();
+#endif
+
 // Minimal globals needed by the retained production function sections.
 FileStream g_stream;
 NameRecord g_playerName, g_sTmpShipName;
@@ -290,7 +295,12 @@ void ShowTransientPopupMessage() {}
 int ShowMessageBox(int x, int y, const char* image, unsigned int disabledOptions,
                    unsigned int timeoutMs, MessageBoxSceneFn drawScene,
                    MessageBoxFrameFn onFrame, int defaultOption, bool playMusic, bool noEscape) {
-#ifdef PIRATES_FORMATTER_PACKAGE_3C_TEST
+#ifdef PIRATES_TAVERN_UTF8_TEST
+    (void)x; (void)y; (void)image; (void)disabledOptions; (void)timeoutMs;
+    (void)drawScene; (void)onFrame; (void)defaultOption; (void)playMusic; (void)noEscape;
+    TavernSceneCaptureMessageBox();
+    return TavernSceneNextMessageBoxResult();
+#elif defined(PIRATES_FORMATTER_PACKAGE_3C_TEST)
     return Package3CCaptureMessageBox(x, y, image, disabledOptions, timeoutMs, drawScene,
                                       onFrame, defaultOption, playMusic, noEscape);
 #elif defined(PIRATES_FORMATTER_PACKAGE_3A_TEST)
