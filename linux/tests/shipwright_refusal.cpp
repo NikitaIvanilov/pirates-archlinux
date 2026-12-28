@@ -47,20 +47,23 @@ void Require(bool condition, const std::string& message)
 
 void InitializeFormatter()
 {
-    static StringTable catalogue;
+    // TextFormatter owns m_stringTable and deletes it in its destructor.
+    // Keep the catalogue on the heap so the formatter is the sole owner; a
+    // function-local static StringTable would be deleted twice at process exit.
+    static StringTable* catalogue = new StringTable;
     static bool initialized = false;
     if (!initialized) {
         Require(g_textFormatter.LoadTokens("localization/ru/text.ini"),
                 "the production formatter must load the real Russian text.ini");
         String cataloguePath;
         cataloguePath = "localization/ru/strings.tsv";
-        Require(catalogue.Open(&cataloguePath, false, true) == STE_OK,
+        Require(catalogue->Open(&cataloguePath, false, true) == STE_OK,
                 "the production StringTable must load the real Russian strings.tsv");
         initialized = true;
     }
 
     g_textFormatter.m_language = LANGUAGE_RUSSIAN;
-    g_textFormatter.m_stringTable = &catalogue;
+    g_textFormatter.m_stringTable = catalogue;
     g_textFormatter.m_tokenPrefix = '@';
     g_textFormatter.m_output = g_strBuffer;
     g_textFormatter.m_outputSize = sizeof(g_strBuffer);
