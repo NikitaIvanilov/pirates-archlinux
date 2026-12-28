@@ -608,6 +608,20 @@ static void TestLegacyGates() {
     runLegacy(LANGUAGE_RUSSIAN, true, true, "Pirate Day stays legacy");
     runLegacy(LANGUAGE_RUSSIAN, false, false, "non-UTF-8 catalogue stays legacy");
 
+    g_textFormatter.m_language = LANGUAGE_RUSSIAN;
+    g_textFormatter.m_stringTable = nullptr;
+    g_bTalkLikeAPirateDay = false;
+    ResetLegacy();
+    const int lookupsBeforeMissingTable = g_stringTable.lookupCalls;
+    std::strcpy(g_strBuffer, "STALE-BUFFER");
+    int missingTableImportance = -1;
+    g_eventLog[7].type = LE_ImmigrantsFlockingToCity;
+    g_eventLog[7].time = 12;
+    FormatLogbookEntry(0, 7, 0, 0, &missingTableImportance);
+    Check(g_legacySetCalls == 1 && g_legacyAppendCalls == 1, "missing string table stays legacy");
+    Check(g_stringTable.lookupCalls == lookupsBeforeMissingTable, "missing string table bypasses UTF-8 lookup");
+    Check(missingTableImportance == LI_News, "missing string table preserves importance");
+
     g_textFormatter.m_language = savedLanguage;
     g_textFormatter.m_stringTable = savedTable;
     g_bTalkLikeAPirateDay = savedPirateDay;
