@@ -705,13 +705,18 @@ static void ShowGovernorDiplomacySummary(CityStats& stats, int& atWarMask, int& 
 }
 
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-bool GovernorTestRunDiplomacySummary(int cityIndex, int failOperation,
+bool GovernorTestRunDiplomacySummary(int cityIndex, int failOperation, bool forceLegacy,
                                       int expectedAtWarMask, int expectedEnemies)
 {
     s_governorDiplomacyTestFailure = failOperation;
     int atWarMask = 0;
     int enemies = 0;
-    ShowGovernorDiplomacySummary(g_cityStats[cityIndex], atWarMask, enemies);
+    if (forceLegacy) {
+        BuildGovernorDiplomacySummaryLegacy(g_cityStats[cityIndex], atWarMask, enemies);
+        WordWrap(48, 0);
+    } else {
+        ShowGovernorDiplomacySummary(g_cityStats[cityIndex], atWarMask, enemies);
+    }
     s_governorDiplomacyTestFailure = 0;
     return atWarMask == expectedAtWarMask && enemies == expectedEnemies;
 }
