@@ -568,3 +568,41 @@ No translation/catalogue data, shared global status files, save format or neighb
 ### 13.4 CI evidence
 
 CI evidence will be recorded against the final implementation commit after the focused C08 tests and complete Linux/Arch workflow pass.
+
+
+---
+
+## 13.5 C02 implementation/evidence follow-up — O07–O18
+
+**Implementation branch:** task/governor-c08-c02-utf8  
+**Implementation baseline:** upstream main at 16205b6c7868f75785c568713a9e73cf1c77a65c, with the complete C08 implementation from PR #149 carried forward.  
+**Scope:** the diplomatic war/treaty summary in SpeakToLeader() only. C03/C04 and the later nearest-enemy gameplay selection remain separate.
+
+### Production path
+
+The C02 formatter owner now stages the complete war/treaty summary with TownUtf8Chain for Russian non-Pirate-Day output. The original non-Russian, Pirate-Day and non-modern paths retain the complete legacy formatter sequence and WordWrap(48, 0).
+
+The staged chain preserves:
+- O07's four legacy layout/rank prefix variants and O13/O14's no-war replacement semantics.
+- The two-pass war count and ascending nation order, including atWarMask calculation in the first pass and enemies in the emission pass.
+- O08's final conjunction behavior in the legacy run-on route, plus the exact multiline bullet behavior.
+- O09–O12 nation descriptions and the original NAT_Pirate loop bound.
+- O15–O17 treaty heading/conjunction behavior and O18's typed NATIONALITY list index.
+- Direct comma, bullet, punctuation and final-newline writes as distinct staged literal operations with their original legacy callbacks.
+- WordWrap(48, 0) before the existing war animation and governor box.
+
+The formatter helper returns atWarMask and enemies through the same references consumed later by SpeakToLeader(). Animation, flash, message box and sound cleanup remain outside formatter callbacks. A failed staged operation is intended to discard the UTF-8 prefix and replay the complete legacy text chain once.
+
+### Production-linked coverage added
+
+The existing formatter_package_3e_governor_check target now includes:
+- Russian parity cases for empty, one-, multiple- and four-nation war/treaty lists, rank variants and mixed war/treaty states.
+- Exact comparison against the original Russian legacy output after WordWrap(48, 0).
+- Atomic fallback cases for the opening fragment, war-list separator/item, typed treaty nationality and final newline.
+- Assertions that atWarMask and enemies remain unchanged.
+
+A dedicated C02 source-contract test checks the chain owner, typed nationality argument, first-pass war mask, legacy path, wrapping/publication boundary and placement before the existing war animation/box.
+
+### Validation status
+
+The C02 implementation and test registration have been added to the fork branch. Focused C02 CTest, full native CTest, ./build.sh, and the complete Linux/Arch workflow remain to be run against the resulting branch head. No CI success is claimed in this addendum.
