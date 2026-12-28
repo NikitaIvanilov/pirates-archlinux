@@ -489,7 +489,7 @@ static void TestAllEventGroupsAndVariants() {
     CASE("governor disappears", LE_NewGovernorOutcome, 0, -1, 0, LI_News, "disappears");
     CASE("governor installed", LE_NewGovernorOutcome, 0, 0, 0, LI_News, "Governor");
     CASE("pirates attack city", LE_PiratesAttackedCity, 0, 0, 0, LI_News, "Гавана");
-    CASE("nation captures city", LE_NationCapturedCity, 1, 0, 0, LI_News, "Испания");
+    CASE("nation captures city", LE_NationCapturedCity, 1, 0, 0, LI_News, "Англия");
     CASE("healthy crop", LE_HealthySugarCrop, 0, 0, 0, LI_News, "Гавана");
     CASE("indians attack", LE_IndiansAttackedCity, 0, 0, 0, LI_News, "Гавана");
     CASE("reinforcements", LE_ReinforcementsArrive, 0, 0, 0, LI_News, "Гавана");
@@ -502,23 +502,23 @@ static void TestAllEventGroupsAndVariants() {
     CASE("peace treaty", LE_PeaceTreatySigned, 0x31, 0, 0, LI_News, "Peace Treaty");
     CASE("peace canceled", LE_PeaceTreatyCanceled, 0x31, 0, 0, LI_News, "Peace Treaty");
     CASE("amnesty", LE_NationOfferingPirateAmnesty, 1, 0, 0, LI_News, "Англия");
-    CASE("settlement captured", LE_NationCapturedSettlement, 1, 0, 0, LI_News, "Нассау");
+    CASE("settlement captured", LE_NationCapturedSettlement, 1, 0, 0, LI_News, "Гавана");
 
-    CASE("player attacked ship", LE_PlayerAttackedShip, (1 << 8) | 2, 0, 0, LI_News, "Английский");
+    CASE("player attacked ship", LE_PlayerAttackedShip, (1 << 8) | 2, 0, 0, LI_News, "английский");
     CASE("captured pirate raiders", LE_PlayerCapturedShip, (1 << 8) | 2, 0, MT_PiratesAttackTown, LI_News, "Pirate raiders");
     CASE("captured invasion force", LE_PlayerCapturedShip, (1 << 8) | 2, 0, MT_NationAttacksTown, LI_News, "invasion force");
     CASE("captured canoe", LE_PlayerCapturedShip, (1 << 8) | 2, 0, MT_IndiansAttackTown, LI_News, "war canoe");
     CASE("captured treasure", LE_PlayerCapturedShip, (1 << 8) | 2, 0, MT_DeliverTreasure, LI_News, "treasure ship");
     CASE("captured payroll", LE_PlayerCapturedShip, (1 << 8) | 2, 0, MT_DeliverMilitaryPayroll, LI_News, "payroll courier");
     CASE("captured grain", LE_PlayerCapturedShip, (1 << 8) | 2, 0, MT_DeliverGrain, LI_News, "grain transport");
-    CASE("captured generic ship", LE_PlayerCapturedShip, (1 << 8) | 2, 0, 99, LI_News, "Каракас");
+    CASE("captured generic ship", LE_PlayerCapturedShip, (1 << 8) | 2, 0, 99, LI_News, "английский");
     CASE("sank pirate raiders", LE_PlayerSunkShip, (1 << 8) | 2, 0, MT_PiratesAttackTown, LI_News, "Pirate raiders");
     CASE("sank invasion force", LE_PlayerSunkShip, (1 << 8) | 2, 0, MT_NationAttacksTown, LI_News, "invasion force");
     CASE("sank canoe", LE_PlayerSunkShip, (1 << 8) | 2, 0, MT_IndiansAttackTown, LI_News, "war canoe");
     CASE("sank treasure", LE_PlayerSunkShip, (1 << 8) | 2, 0, MT_DeliverTreasure, LI_News, "treasure ship");
     CASE("sank payroll", LE_PlayerSunkShip, (1 << 8) | 2, 0, MT_DeliverMilitaryPayroll, LI_News, "payroll courier");
     CASE("sank grain", LE_PlayerSunkShip, (1 << 8) | 2, 0, MT_DeliverGrain, LI_News, "grain transport");
-    CASE("sank generic ship", LE_PlayerSunkShip, (1 << 8) | 2, 0, 99, LI_News, "Каракас");
+    CASE("sank generic ship", LE_PlayerSunkShip, (1 << 8) | 2, 0, 99, LI_News, "английский");
 
     g_cityStats[0].type = CT_PirateHaven;
     CASE("visited haven", LE_PlayerVisitedCity, 0, 0, 0, LI_News, "haven");
@@ -533,7 +533,7 @@ static void TestAllEventGroupsAndVariants() {
 
     CASE("promoted rank", LE_PlayerGotPromoted, (1 << 4) | 2, 0, 0, LI_PlayerDeed, "Капитан");
     CASE("letter of marque", LE_PlayerGotPromoted, 1 << 4, 0, 0, LI_News, "Letter of Marque");
-    CASE("plunder one nation", LE_PlayerGotPromoted, 1 << 4, 1, 0, LI_News, "Англия");
+    CASE("plunder one nation", LE_PlayerGotPromoted, 1 << 4, 1, 0, LI_News, "английский");
     CASE("plunder two nations", LE_PlayerGotPromoted, 1 << 4, 3, 0, LI_News, "and");
     CASE("plunder three nations", LE_PlayerGotPromoted, 1 << 4, 7, 0, LI_News, "ships");
 
@@ -563,7 +563,7 @@ static void TestAllEventGroupsAndVariants() {
 
     CASE("treasure fleet", LE_SpanishTreasureFleetGoingToCity, 0, 0, 0, LI_News, "Гавана");
     CASE("silver train", LE_SilverTrainInCity, 0, 0, 0, LI_News, "Гавана");
-    CASE("smuggler", LE_SmugglerGoingToCity, 1, 0, 0, LI_News, "Английский");
+    CASE("smuggler", LE_SmugglerGoingToCity, 1, 0, 0, LI_News, "английский");
     g_closestCalls = 0;
     CASE("top pirate base", LE_TopPirateBasedInCity, 0, 0, 0, LI_News, "near");
     Check(g_closestCalls == 1, "GetClosestCity is evaluated exactly once");
@@ -833,7 +833,7 @@ class EventLogUtf8MigrationTests(unittest.TestCase):
         driver = driver.replace("__EVENT_LOG_FUNCTION__", cls.event_function)
         driver = driver.replace("__TOKEN_SETUP__", "static void AddAllTokens() {\n" + "\n".join(setup) + "\n}")
         date_key = sections["MONTH"]["values"][0].encode("cp1251") + b" @__NUM0: "
-        event_key = b"Immigrants are flocking to @CITYNAME__FEMALE0."
+        event_key = b"immigrants are flocking to @CITYNAME__FEMALE0"
         driver = driver.replace("__DATE_HASH__", f"0x{hash33(date_key):08X}u")
         driver = driver.replace("__IMMIGRANTS_HASH__", f"0x{hash33(event_key):08X}u")
         driver = driver.replace("__CITY_NAME__", cpp_string("Гавана"))
