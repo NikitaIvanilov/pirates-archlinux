@@ -449,11 +449,13 @@ static void RunCase(const char* label, int eventType, int arg1, int arg2, int ar
 }
 
 static void PutTranslation(unsigned int hash, const char* translation) {
+    std::fprintf(stderr, "PutTranslation hash=%08X value=[%s]\\n", hash, translation);
     g_stringTable.m_utf8Translations[hash] = translation;
 }
 
 static void TestRussianTranslationAndLiteralPath(unsigned int dateHash, unsigned int immigrantsHash) {
     g_stringTable.m_utf8Translations.clear();
+    std::fprintf(stderr, "Expected date hash=%08X immigrant hash=%08X\\n", dateHash, immigrantsHash);
     PutTranslation(dateHash, "В январе @__NUM0: ");
     PutTranslation(immigrantsHash, "Поселенцы стекаются в @CITYNAME__FEMALE0.");
     g_textFormatter.m_language = LANGUAGE_RUSSIAN;
