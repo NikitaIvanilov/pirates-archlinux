@@ -903,6 +903,8 @@ void TestC02EnglishRunOn()
 
 void TestC02AtomicFallback()
 {
+    VerifyDiplomacyParity({}, {NAT_Spanish}, NAT_Pirate, R_None, 4);
+    VerifyDiplomacyParity({}, {NAT_Spanish, NAT_English}, NAT_Pirate, R_Captain, 5);
     VerifyDiplomacyParity({NAT_Spanish, NAT_English, NAT_French}, {NAT_Dutch},
                           NAT_Pirate, R_Captain, 1);
     VerifyDiplomacyParity({NAT_Spanish, NAT_English, NAT_French}, {NAT_Dutch},
