@@ -1065,6 +1065,11 @@ int GovernorPackage3ECaptureMessageBox(const char* text)
     return 1;
 }
 
+void GovernorPackage3ERecordJewelryOperation(int operation)
+{
+    s_jewelryOperations.push_back(operation);
+}
+
 int GovernorPackage3ECaptureJewelryBox(int x, int y, unsigned int timeoutMs,
                                        const char* text, int choice)
 {
