@@ -450,6 +450,166 @@ static __forceinline int ShowGovernorBox(int x, int y, unsigned int timeoutMs)
 }
 
 
+#ifdef PIRATES_MODERN
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+static int s_governorBlockadeTraderTestFailure = 0;
+#endif
+#endif
+
+// The ship producers and every gameplay write are completed before either formatter chain is published.
+// The two notices deliberately have separate owners: a failure in one message can only replay that message.
+static bool ShowGovernorBlockadeTraderOffer(int cityIndex, int enemyCity, CityStats& stats)
+{
+#ifdef PIRATES_MODERN
+    TownUtf8Chain brigNotice;
+    TownUtf8Chain traderSighting;
+    bool useUtf8BrigNotice = false;
+    bool useUtf8TraderSighting = false;
+#endif
+
+    const CityStats& enemy = g_cityStats[enemyCity];
+    if (g_difficulty >= DIF_Adventurer) {
+        int shipIndex = SpawnShip(cityIndex, ST_Brig);
+#ifdef PIRATES_BUGFIX
+        // SpawnShip returns -1 when every ship slot is taken; the original fills in g_ships[-1] first.
+        if (shipIndex == -1) {
+            return false;
+        }
+#endif
+        Ship& brig = g_ships[shipIndex];
+        brig.destinationCity = (short)enemyCity;
+        brig.flags = (eShipFlags)(brig.flags | SF_TippedOff);
+        brig.career = CAR_Raider;
+        brig.maneuverability = s_governorBrigManeuverability;
+        brig.startingCity = (short)GetCityNearShip(shipIndex);
+        if (shipIndex == -1) {
+            return false;
+        }
+        GetShipName(shipIndex);
+
+        // Snapshot the completed producer outputs once. The formatter and its fallback must never re-run
+        // SpawnShip, GetCityNearShip, GetShipName, or any random selection.
+        const NameRecord shipNameSnapshot = g_sTmpShipName;
+        const NameRecord cityNameSnapshot = g_cityNames[enemyCity];
+        const int nationalitySnapshot = (int)enemy.nation;
+        static const char source[] =
+            "I am about to send the Brig '@SHIPNAME' to blockade @CITYNAME. Perhaps you would "
+            "like to tag along and pluck a few @NATIONALITY prizes!\n";
+#ifdef PIRATES_MODERN
+        if (g_textFormatter.m_language == LANGUAGE_RUSSIAN && !g_bTalkLikeAPirateDay) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            const TownUtf8Chain::Argument shipNameArgument = s_governorBlockadeTraderTestFailure == 1
+                ? TownUtf8Chain::Argument::Number(0)
+                : TownUtf8Chain::Argument::Name(shipNameSnapshot);
+#else
+            const TownUtf8Chain::Argument shipNameArgument = TownUtf8Chain::Argument::Name(shipNameSnapshot);
+#endif
+            brigNotice.SetTokens(source,
+                {shipNameArgument,
+                 TownUtf8Chain::Argument::Name(cityNameSnapshot),
+                 TownUtf8Chain::Argument::ListIndex(static_cast<std::size_t>(nationalitySnapshot))},
+                [shipNameSnapshot, cityNameSnapshot, nationalitySnapshot] {
+                    g_textFormatter.SetText(source, shipNameSnapshot, cityNameSnapshot, nationalitySnapshot);
+                });
+            useUtf8BrigNotice = true;
+        } else
+#endif
+        {
+            g_textFormatter.SetText(source, shipNameSnapshot, cityNameSnapshot, nationalitySnapshot);
+        }
+        SetMessagePicture(PIC_SHIP_CLASS + ST_Brig % s_governorShipClasses, stats.nation);
+    } else {
+        int shipIndex = SpawnTradeShip(cityIndex);
+        if (shipIndex == -1) {
+            return false;
+        }
+        Ship& trader = g_ships[shipIndex];
+        trader.nation = enemy.nation;
+        trader.type = (short)(rand() % s_governorShipTiers * s_governorShipClasses + ST_CoastalBarque);
+        trader.destinationCity = (short)enemyCity;
+        trader.flags = (eShipFlags)(trader.flags | SF_TippedOff);
+        int quarter = g_shipTypes[trader.type].maxCrew / 4;
+        int extra = quarter > 0 ? rand() % quarter : 0;
+        trader.crewCount = (short)(g_shipTypes[trader.type].maxCrew / 4 + extra);
+        quarter = g_shipTypes[trader.type].maxCannons / 4;
+        extra = quarter > 0 ? rand() % quarter : 0;
+        // an even number of cannon
+        trader.cannon = (short)((g_shipTypes[trader.type].maxCannons / 4 + extra + 1) & 0xfe);
+        int gold = rand() % s_governorTraderGoldSpread;
+        trader.stock.normal.spice = s_governorTraderCargo;
+        trader.stock.normal.luxuries = s_governorTraderCargo;
+        trader.maneuverability = s_governorTraderManeuverability;
+        trader.stock.normal.gold += (short)(gold + s_governorTraderGold);
+
+        // Snapshot the completed ship setup. Formatting fallback is intentionally limited to the old SetText call.
+        const int nationalitySnapshot = (int)trader.nation;
+        const int shipTypeSnapshot = (int)trader.type;
+        static const char source[] =
+            "In fact a juicy @NATIONALITY @SHIPTYPE was seen this morning headed in that "
+            "direction!\n";
+#ifdef PIRATES_MODERN
+        if (g_textFormatter.m_language == LANGUAGE_RUSSIAN && !g_bTalkLikeAPirateDay) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            const TownUtf8Chain::Argument nationalityArgument = s_governorBlockadeTraderTestFailure == 2
+                ? TownUtf8Chain::Argument::Number(nationalitySnapshot)
+                : TownUtf8Chain::Argument::ListIndex(static_cast<std::size_t>(nationalitySnapshot));
+#else
+            const TownUtf8Chain::Argument nationalityArgument =
+                TownUtf8Chain::Argument::ListIndex(static_cast<std::size_t>(nationalitySnapshot));
+#endif
+            traderSighting.SetTokens(source,
+                {nationalityArgument,
+                 TownUtf8Chain::Argument::ListIndex(static_cast<std::size_t>(shipTypeSnapshot))},
+                [nationalitySnapshot, shipTypeSnapshot] {
+                    g_textFormatter.SetText(source, nationalitySnapshot, shipTypeSnapshot);
+                });
+            useUtf8TraderSighting = true;
+        } else
+#endif
+        {
+            g_textFormatter.SetText(source, nationalitySnapshot, shipTypeSnapshot);
+        }
+
+        g_cityLastShipTicks[cityIndex] = g_elapsedGameTicks;
+        SetMessagePicture(PIC_SHIP_CLASS + ST_CoastalBarque, enemy.nation);
+        g_gameFlags |= GF_PassingTime;
+        for (int move = 0; move < s_governorTraderHeadStart; ++move) {
+            MoveShip(shipIndex);
+        }
+        g_gameFlags &= ~GF_PassingTime;
+    }
+    PlayTownSceneAnimation(GOVERNOR_ANIM_PLUCK_PRIZES);
+    g_pendingScreenFlash = s_governorBoxAnchor;
+#ifdef PIRATES_MODERN
+    if (useUtf8BrigNotice) {
+        brigNotice.Wrap(40, 0);
+        brigNotice.Publish();
+    } else if (useUtf8TraderSighting) {
+        traderSighting.Wrap(40, 0);
+        traderSighting.Publish();
+    } else
+#endif
+    {
+        WordWrap(40, 0);
+    }
+    ShowGovernorBox(g_hudWidth / 4, g_hudHeight / 16, MESSAGE_BOX_NO_TIMEOUT);
+    StopTownDialogSounds();
+    g_tavernHighlightMask = s_governorHighlightProps;
+    return true;
+}
+
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+bool GovernorTestRunBlockadeTraderOffer(int cityIndex, int enemyCity, int difficulty, int failure)
+{
+    g_difficulty = difficulty;
+    s_governorBlockadeTraderTestFailure = failure;
+    const bool shown = ShowGovernorBlockadeTraderOffer(cityIndex, enemyCity, g_cityStats[cityIndex]);
+    s_governorBlockadeTraderTestFailure = 0;
+    return shown;
+}
+#endif
+
+
 // Diplomatic war/treaty summary, C02 (O07-O18). The complete chain owns the buffer through
 // WordWrap(48, 0); atWarMask and enemies remain outputs consumed by later gameplay logic.
 #ifdef PIRATES_MODERN
@@ -1853,67 +2013,7 @@ nearestEnemy:
         if (g_player.allegiance == stats.nation &&
             GetRoughDistanceBetweenCities(enemyCity, cityIndex) > s_governorBlockadeMinDistance &&
             (stats.flags & CF_HasPort)) {
-            if (g_difficulty >= DIF_Adventurer) {
-                int shipIndex = SpawnShip(cityIndex, ST_Brig);
-#ifdef PIRATES_BUGFIX
-                // SpawnShip returns -1 when every ship slot is taken; the original fills in g_ships[-1] first.
-                if (shipIndex == -1) {
-                    goto fencingMaster;
-                }
-#endif
-                Ship& brig = g_ships[shipIndex];
-                brig.destinationCity = (short)enemyCity;
-                brig.flags = (eShipFlags)(brig.flags | SF_TippedOff);
-                brig.career = CAR_Raider;
-                brig.maneuverability = s_governorBrigManeuverability;
-                brig.startingCity = (short)GetCityNearShip(shipIndex);
-                if (shipIndex == -1) {
-                    goto fencingMaster;
-                }
-                GetShipName(shipIndex);
-                g_textFormatter.SetText("I am about to send the Brig '@SHIPNAME' to blockade @CITYNAME. Perhaps you would "
-                                  "like to tag along and pluck a few @NATIONALITY prizes!\n",
-                                  g_sTmpShipName, g_cityNames[enemyCity], (int)enemy.nation);
-                SetMessagePicture(PIC_SHIP_CLASS + ST_Brig % s_governorShipClasses, stats.nation);
-            } else {
-                int shipIndex = SpawnTradeShip(cityIndex);
-                if (shipIndex == -1) {
-                    goto fencingMaster;
-                }
-                Ship& trader = g_ships[shipIndex];
-                trader.nation = enemy.nation;
-                trader.type = (short)(rand() % s_governorShipTiers * s_governorShipClasses + ST_CoastalBarque);
-                trader.destinationCity = (short)enemyCity;
-                trader.flags = (eShipFlags)(trader.flags | SF_TippedOff);
-                int quarter = g_shipTypes[trader.type].maxCrew / 4;
-                int extra = quarter > 0 ? rand() % quarter : 0;
-                trader.crewCount = (short)(g_shipTypes[trader.type].maxCrew / 4 + extra);
-                quarter = g_shipTypes[trader.type].maxCannons / 4;
-                extra = quarter > 0 ? rand() % quarter : 0;
-                // an even number of cannon
-                trader.cannon = (short)((g_shipTypes[trader.type].maxCannons / 4 + extra + 1) & 0xfe);
-                int gold = rand() % s_governorTraderGoldSpread;
-                trader.stock.normal.spice = s_governorTraderCargo;
-                trader.stock.normal.luxuries = s_governorTraderCargo;
-                trader.maneuverability = s_governorTraderManeuverability;
-                trader.stock.normal.gold += (short)(gold + s_governorTraderGold);
-                g_textFormatter.SetText("In fact a juicy @NATIONALITY @SHIPTYPE was seen this morning headed in that "
-                                  "direction!\n",
-                                  (int)trader.nation, (int)trader.type);
-                g_cityLastShipTicks[cityIndex] = g_elapsedGameTicks;
-                SetMessagePicture(PIC_SHIP_CLASS + ST_CoastalBarque, enemy.nation);
-                g_gameFlags |= GF_PassingTime;
-                for (int move = 0; move < s_governorTraderHeadStart; ++move) {
-                    MoveShip(shipIndex);
-                }
-                g_gameFlags &= ~GF_PassingTime;
-            }
-            PlayTownSceneAnimation(GOVERNOR_ANIM_PLUCK_PRIZES);
-            g_pendingScreenFlash = s_governorBoxAnchor;
-            WordWrap(40, 0);
-            ShowGovernorBox(g_hudWidth / 4, g_hudHeight / 16, MESSAGE_BOX_NO_TIMEOUT);
-            StopTownDialogSounds();
-            g_tavernHighlightMask = s_governorHighlightProps;
+            ShowGovernorBlockadeTraderOffer(cityIndex, enemyCity, stats);
         }
     }
 

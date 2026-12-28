@@ -22,7 +22,7 @@ int ShipwrightPackage3CaptureMessageBox(int x, int y, const char* image,
 #endif
 
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-int GovernorPackage3ECaptureMessageBox(const char* text);
+int GovernorPackage3ECaptureMessageBox(int x, int y, unsigned int timeoutMs, const char* text);
 void GovernorPackage3ERecordQueuedSound(int script, int volume, int pan, int pitch,
                                         Sound2D** handle, float fadeIn, int variant);
 #endif
@@ -329,7 +329,7 @@ int ShowMessageBox(int x, int y, const char* image, unsigned int disabledOptions
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
     (void)x; (void)y; (void)image; (void)disabledOptions; (void)timeoutMs;
     (void)drawScene; (void)onFrame; (void)defaultOption; (void)playMusic; (void)noEscape;
-    return GovernorPackage3ECaptureMessageBox(g_strBuffer);
+    return GovernorPackage3ECaptureMessageBox(x, y, timeoutMs, g_strBuffer);
 #else
     (void)x; (void)y; (void)image; (void)disabledOptions; (void)timeoutMs;
     (void)drawScene; (void)onFrame; (void)defaultOption; (void)playMusic; (void)noEscape;

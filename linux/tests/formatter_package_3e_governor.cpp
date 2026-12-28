@@ -1,4 +1,5 @@
 #include <cstring>
+#include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -14,6 +15,12 @@
 #include "formatter_package_3a_test_support.h"
 #include "game/EventLog.h"
 #include "game/GameGlobals.h"
+#include "game/CityEconomy.h"
+#include "game/ShipSpawn.h"
+#include "sailing/MoveShip.h"
+#include "sailing/ShipNavigation.h"
+#include "town/Tavern.h"
+#include "utf8_name_lifecycle_support.h"
 #include "scene/TownInterior.h"
 #include "town/TownLeaders.h"
 #include "ui/MessageBox.h"
@@ -29,12 +36,21 @@ bool GovernorTestRunDiplomacySummary(int cityIndex, int failOperation, bool forc
 bool GovernorTestRunFianceChallenge(int cityIndex, int failOperation);
 bool GovernorTestRunSuitorDuel(int cityIndex, int choice, int duelResult,
                                 int invitationFailure, int lossFailure);
+bool GovernorTestRunBlockadeTraderOffer(int cityIndex, int enemyCity, int difficulty, int failure);
 
 float g_pendingScreenFlash = 0.0f;
 Sound2D* g_sceneSpeech = nullptr;
 Sound2D* g_daughterSpeech = nullptr;
 Sound2D* g_governorSpeech = nullptr;
 int g_sceneEndsBoxWait = 0;
+
+// The Governor target now links the real ShipSpawn.cpp producers. These are the
+// small world tables it normally receives from the complete game data owner.
+int g_dirToXOffset[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+int g_dirToYOffset[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+int g_avgMajorCityPopulationLevel = 100;
+int g_traderShipTypes[32] = {};
+int g_tavernHighlightMask = 0;
 
 namespace {
 int s_fallbackDiagnostics = 0;
@@ -54,6 +70,16 @@ float s_lastSoundFadeIn = 0.0f;
 int s_lastSoundVariant = 0;
 int s_lastAnimation = -1;
 std::string s_messageBoxText;
+int s_lastBoxX = 0;
+int s_lastBoxY = 0;
+unsigned int s_lastBoxTimeout = 0;
+int s_moveShipCalls = 0;
+int s_moveShipWithPassingTime = 0;
+int s_moveShipWithoutPassingTime = 0;
+int s_lastMovedShip = -1;
+int s_messagePictureCalls = 0;
+int s_lastMessagePicture = -1;
+int s_lastMessagePictureNation = -1;
 int s_fencingBoxCalls = 0;
 int s_fencingBoxX = 0;
 int s_fencingBoxY = 0;
@@ -125,6 +151,16 @@ void ResetEffects()
     s_lastSoundVariant = 0;
     s_lastAnimation = -1;
     s_messageBoxText.clear();
+    s_lastBoxX = 0;
+    s_lastBoxY = 0;
+    s_lastBoxTimeout = 0;
+    s_moveShipCalls = 0;
+    s_moveShipWithPassingTime = 0;
+    s_moveShipWithoutPassingTime = 0;
+    s_lastMovedShip = -1;
+    s_messagePictureCalls = 0;
+    s_lastMessagePicture = -1;
+    s_lastMessagePictureNation = -1;
     s_fencingBoxCalls = 0;
     s_fencingBoxX = 0;
     s_fencingBoxY = 0;
@@ -1450,6 +1486,462 @@ void TestFianceChallengeAtomicFallback(int failOperation)
     Require(s_fallbackDiagnostics == 1, "one C09 failure must report one complete legacy fallback");
 }
 
+
+
+std::string WrappedOfferExpected(const std::string& value)
+{
+    Require(value.size() < sizeof(g_strBuffer), "G3E-15 expected text exceeds the production buffer");
+    char saved[sizeof(g_strBuffer)];
+    std::memcpy(saved, g_strBuffer, sizeof(saved));
+    std::memcpy(g_strBuffer, value.data(), value.size());
+    g_strBuffer[value.size()] = '\0';
+    WordWrap(40, 0);
+    const std::string wrapped(g_strBuffer);
+    std::memcpy(g_strBuffer, saved, sizeof(saved));
+    return wrapped;
+}
+
+void ConfigureBlockadeTraderWorld(int enemyNation)
+{
+    Package3AResetGameState();
+    ResetEffects();
+    g_textFormatter.m_language = LANGUAGE_RUSSIAN;
+    g_textFormatter.m_output = g_strBuffer;
+    g_textFormatter.m_outputSize = sizeof(g_strBuffer);
+    g_textFormatter.m_tokenPrefix = '@';
+    g_bTalkLikeAPirateDay = false;
+    g_gameFlags = GF_None;
+    g_elapsedGameTicks = 765432;
+    g_hudWidth = 1280;
+    g_hudHeight = 800;
+    g_pendingScreenFlash = 0.0f;
+    g_tavernHighlightMask = 0;
+    g_avgMajorCityPopulationLevel = 100;
+    std::memset(g_traderShipTypes, 0, sizeof(g_traderShipTypes));
+    g_traderShipTypes[0] = ST_CoastalBarque;
+    std::memset(g_cityLastShipTicks, 0, sizeof(g_cityLastShipTicks));
+    g_cityLastShipTicks[0] = -777;
+
+    g_player.allegiance = NAT_Spanish;
+    g_cityStats[0].nation = NAT_Spanish;
+    g_cityStats[0].type = CT_SpanishCity;
+    g_cityStats[0].flags = CF_HasPort;
+    g_cityStats[0].xPosLo = 100;
+    g_cityStats[0].yPosLo = 100;
+    g_cityStats[0].wealthLevel = 100;
+    g_cityStats[0].populationLevel = 0;
+
+    g_cityStats[1].nation = static_cast<eNation>(enemyNation);
+    g_cityStats[1].type = CT_EnglishCity;
+    g_cityStats[1].flags = CF_HasPort;
+    g_cityStats[1].xPosLo = 140;
+    g_cityStats[1].yPosLo = 100;
+    g_cityStats[1].wealthLevel = 50;
+    g_cityStats[1].populationLevel = 0;
+    g_cities[0].shipLaunchDirection = 0;
+    g_cities[1].shipLaunchDirection = 0;
+    for (int good = 0; good < GOOD_TYPE_COUNT; ++good) {
+        g_cities[0].goodPrices[good] = 50;
+        g_cities[1].goodPrices[good] = 50;
+    }
+    g_cities[0].goodPrices[GT_Luxuries] = 1;
+    g_cities[1].goodPrices[GT_Luxuries] = 100;
+
+    const int shipClasses[] = {ST_CoastalBarque, ST_Barque, ST_OceanBarque, ST_Brig};
+    for (int shipType : shipClasses) {
+        g_shipTypes[shipType].size = 50;
+        g_shipTypes[shipType].type = 0;
+        g_shipTypes[shipType].maxCrew = 100;
+        g_shipTypes[shipType].maxCannons = 24;
+        g_shipTypes[shipType].maxCargo = 240;
+    }
+
+    const std::string shipName("\xC0\xEB\xFC\xE1\xE0\xF2\xF0\xEE\xF1", 9); // Альбатрос, CP1251
+    for (int name = 0; name < 64; ++name) {
+        LifecycleTest::SetRecord(g_shipNames[name], shipName, NG_FEMALE, 0);
+    }
+    const std::string cityName("\xD1\xE0\xED-\xD5\xF3\xE0\xED", 8); // Сан-Хуан, CP1251
+    LifecycleTest::SetRecord(g_cityNames[1], cityName, NG_MALE, 0);
+}
+
+void InitializeBlockadeTraderFixture(int enemyNation)
+{
+    Initialize(NAT_Spanish, R_LetterOfMarque);
+    ConfigureBlockadeTraderWorld(enemyNation);
+}
+
+int CountGovernorShips()
+{
+    int count = 0;
+    for (int ship = 0; ship < SHIP_COUNT; ++ship) {
+        if (g_ships[ship].type != ST_None) ++count;
+    }
+    return count;
+}
+
+struct BlockadeTraderSnapshot {
+    bool shown = false;
+    int nextRandom = 0;
+    int shipCount = 0;
+    int shipType = ST_None;
+    int shipNation = -1;
+    int shipDestination = -1;
+    int shipStartingCity = -1;
+    int shipFlags = 0;
+    int shipCareer = -1;
+    int shipManeuverability = -1;
+    int shipNameIndex = -1;
+    int shipCrew = -1;
+    int shipCannons = -1;
+    int shipGold = -1;
+    int shipSpice = -1;
+    int shipLuxuries = -1;
+    int shipX = 0;
+    int shipY = 0;
+    int moveCalls = 0;
+    int moveWithPassingTime = 0;
+    int moveWithoutPassingTime = 0;
+    int lastMovedShip = -1;
+    int pictureCalls = 0;
+    int picture = -1;
+    int pictureNation = -1;
+    int animations = 0;
+    int boxes = 0;
+    int boxX = -1;
+    int boxY = -1;
+    unsigned int boxTimeout = 0;
+    int speechReleases = 0;
+    int cityLastShipTick = 0;
+    unsigned int gameFlags = 0;
+    int highlightMask = 0;
+    float screenFlash = 0.0f;
+    int fallbackDiagnostics = 0;
+    std::string message;
+};
+
+BlockadeTraderSnapshot CaptureBlockadeTraderSnapshot(bool shown, int nextRandom)
+{
+    BlockadeTraderSnapshot result;
+    result.shown = shown;
+    result.nextRandom = nextRandom;
+    result.shipCount = CountGovernorShips();
+    const Ship& ship = g_ships[FLEET_SIZE];
+    result.shipType = ship.type;
+    result.shipNation = ship.nation;
+    result.shipDestination = ship.destinationCity;
+    result.shipStartingCity = ship.startingCity;
+    result.shipFlags = static_cast<int>(ship.flags);
+    result.shipCareer = ship.career;
+    result.shipManeuverability = ship.maneuverability;
+    result.shipNameIndex = ship.nameIndex;
+    result.shipCrew = ship.crewCount;
+    result.shipCannons = ship.cannon;
+    result.shipGold = ship.stock.normal.gold;
+    result.shipSpice = ship.stock.normal.spice;
+    result.shipLuxuries = ship.stock.normal.luxuries;
+    result.shipX = ship.xPosHi;
+    result.shipY = ship.yPosHi;
+    result.moveCalls = s_moveShipCalls;
+    result.moveWithPassingTime = s_moveShipWithPassingTime;
+    result.moveWithoutPassingTime = s_moveShipWithoutPassingTime;
+    result.lastMovedShip = s_lastMovedShip;
+    result.pictureCalls = s_messagePictureCalls;
+    result.picture = s_lastMessagePicture;
+    result.pictureNation = s_lastMessagePictureNation;
+    result.animations = s_animationCalls;
+    result.boxes = s_messageBoxCalls;
+    result.boxX = s_lastBoxX;
+    result.boxY = s_lastBoxY;
+    result.boxTimeout = s_lastBoxTimeout;
+    result.speechReleases = s_releaseSpeechCalls;
+    result.cityLastShipTick = g_cityLastShipTicks[0];
+    result.gameFlags = g_gameFlags;
+    result.highlightMask = g_tavernHighlightMask;
+    result.screenFlash = g_pendingScreenFlash;
+    result.fallbackDiagnostics = s_fallbackDiagnostics;
+    result.message = s_messageBoxText;
+    return result;
+}
+
+bool SameBlockadeTraderEffects(const BlockadeTraderSnapshot& a, const BlockadeTraderSnapshot& b)
+{
+    return a.shown == b.shown &&
+        a.nextRandom == b.nextRandom &&
+        a.shipCount == b.shipCount &&
+        a.shipType == b.shipType &&
+        a.shipNation == b.shipNation &&
+        a.shipDestination == b.shipDestination &&
+        a.shipStartingCity == b.shipStartingCity &&
+        a.shipFlags == b.shipFlags &&
+        a.shipCareer == b.shipCareer &&
+        a.shipManeuverability == b.shipManeuverability &&
+        a.shipNameIndex == b.shipNameIndex &&
+        a.shipCrew == b.shipCrew &&
+        a.shipCannons == b.shipCannons &&
+        a.shipGold == b.shipGold &&
+        a.shipSpice == b.shipSpice &&
+        a.shipLuxuries == b.shipLuxuries &&
+        a.shipX == b.shipX &&
+        a.shipY == b.shipY &&
+        a.moveCalls == b.moveCalls &&
+        a.moveWithPassingTime == b.moveWithPassingTime &&
+        a.moveWithoutPassingTime == b.moveWithoutPassingTime &&
+        a.lastMovedShip == b.lastMovedShip &&
+        a.pictureCalls == b.pictureCalls &&
+        a.picture == b.picture &&
+        a.pictureNation == b.pictureNation &&
+        a.animations == b.animations &&
+        a.boxes == b.boxes &&
+        a.boxX == b.boxX &&
+        a.boxY == b.boxY &&
+        a.boxTimeout == b.boxTimeout &&
+        a.speechReleases == b.speechReleases &&
+        a.cityLastShipTick == b.cityLastShipTick &&
+        a.gameFlags == b.gameFlags &&
+        a.highlightMask == b.highlightMask &&
+        a.screenFlash == b.screenFlash &&
+        a.message == b.message;
+}
+
+void VerifyGovernorOfferSuccess(const BlockadeTraderSnapshot& result, bool brig)
+{
+    Require(result.shown, "G3E-15: successful ship producer must show the Governor message");
+    Require(result.shipCount == 2, "G3E-15: exactly one ship must be created");
+    Require(result.boxes == 1, "G3E-15: each offer owns exactly one message box");
+    Require(result.boxX == g_hudWidth / 4 && result.boxY == g_hudHeight / 16,
+            "G3E-15: message-box coordinates must remain the original Governor coordinates");
+    Require(result.boxTimeout == MESSAGE_BOX_NO_TIMEOUT,
+            "G3E-15: offer must retain its original no-timeout message-box ownership");
+    Require(result.pictureCalls == 1, "G3E-15: ship picture must be selected once");
+    Require(result.animations == 1, "G3E-15: prize animation must play once");
+    Require(result.highlightMask == 0x1000, "G3E-15: tavern offer highlight must retain the original mask");
+    Require(result.gameFlags == GF_None, "G3E-15: no temporary game flag may remain set");
+    Require(result.screenFlash == -0.5f, "G3E-15: original message screen flash must be retained");
+    Require(result.fallbackDiagnostics == 0, "G3E-15: valid Russian UTF-8 formatting must not fall back");
+    if (brig) {
+        Require(result.shipType == ST_Brig, "O40 must spawn the fixed Brig class");
+        Require(result.shipNation == NAT_Spanish, "O40 Brig must retain the origin city's nation");
+        Require(result.shipDestination == 1 && result.shipStartingCity == 0,
+                "O40 Brig must retain its destination and production starting-city selection");
+        Require((result.shipFlags & SF_TippedOff) != 0,
+                "O40 Brig must retain SF_TippedOff");
+        Require(result.shipCareer == CAR_Raider && result.shipManeuverability == 2,
+                "O40 Brig must retain raider career and Governor maneuverability");
+        Require(result.shipGold == 250,
+                "O40 must retain the real prosperity-derived gold produced by SpawnShip");
+        Require(result.moveCalls == 0, "O40 must not run the trader head-start movement");
+        Require(result.pictureNation == NAT_Spanish,
+                "O40 picture keeps the origin city's nation, not the enemy's");
+    } else {
+        Require(result.shipType == ST_CoastalBarque || result.shipType == ST_Barque ||
+                result.shipType == ST_OceanBarque,
+                "O41 must use one of the three production-selected trader classes");
+        Require(result.shipNation == NAT_English && result.shipDestination == 1,
+                "O41 trader must retain enemy nationality and destination");
+        Require((result.shipFlags & SF_TippedOff) != 0,
+                "O41 trader must retain SF_TippedOff");
+        Require(result.shipManeuverability == 1,
+                "O41 trader must retain Governor maneuverability");
+        Require(result.shipCrew >= 25 && result.shipCrew < 50,
+                "O41 trader crew must reflect the selected class's production crew range");
+        Require(result.shipCannons > 0 && (result.shipCannons & 1) == 0,
+                "O41 trader cannons must remain even");
+        Require(result.shipGold >= 500 && result.shipGold < 600,
+                "O41 trader must retain the production gold range");
+        Require(result.shipSpice == 10 && result.shipLuxuries == 10,
+                "O41 trader must retain its cargo values");
+
+        Require(result.moveCalls == 150 && result.moveWithPassingTime == 150 &&
+                result.moveWithoutPassingTime == 0 && result.lastMovedShip == FLEET_SIZE,
+                "O41 must make exactly 150 head-start moves while GF_PassingTime is set");
+        Require(result.cityLastShipTick == 765432,
+                "O41 must timestamp the port after trader setup");
+        Require(result.pictureNation == NAT_English,
+                "O41 picture keeps the enemy trader's nation");
+    }
+}
+
+std::string LegacyBlockadeTextExpected()
+{
+    char saved[sizeof(g_strBuffer)];
+    std::memcpy(saved, g_strBuffer, sizeof(saved));
+    g_textFormatter.SetText(
+        "I am about to send the Brig '@SHIPNAME' to blockade @CITYNAME. Perhaps you would "
+        "like to tag along and pluck a few @NATIONALITY prizes!\n",
+        g_sTmpShipName, g_cityNames[1], (int)g_cityStats[1].nation);
+    WordWrap(40, 0);
+    const std::string expected(g_strBuffer);
+    std::memcpy(g_strBuffer, saved, sizeof(saved));
+    return expected;
+}
+
+std::string LegacyTraderSightingExpected()
+{
+    char saved[sizeof(g_strBuffer)];
+    std::memcpy(saved, g_strBuffer, sizeof(saved));
+    g_textFormatter.SetText(
+        "In fact a juicy @NATIONALITY @SHIPTYPE was seen this morning headed in that "
+        "direction!\n",
+        (int)g_ships[FLEET_SIZE].nation, (int)g_ships[FLEET_SIZE].type);
+    WordWrap(40, 0);
+    const std::string expected(g_strBuffer);
+    std::memcpy(g_strBuffer, saved, sizeof(saved));
+    return expected;
+}
+
+void RunLegacyOfferAndCompare(bool brig, int language, bool pirateDay)
+{
+    ConfigureBlockadeTraderWorld(brig ? NAT_Indian : NAT_English);
+    g_textFormatter.m_language = language;
+    g_bTalkLikeAPirateDay = pirateDay;
+    std::srand(0x4A31);
+    const bool shown = GovernorTestRunBlockadeTraderOffer(0, 1, brig ? DIF_Adventurer : DIF_Journeyman, 0);
+    Require(shown, "G3E-15 legacy path must preserve successful ship creation and dialogue");
+    const std::string expected = brig ? LegacyBlockadeTextExpected() : LegacyTraderSightingExpected();
+    Require(s_messageBoxText == expected,
+            "G3E-15 non-Russian/Pirate-Day text must match the original SetText and WordWrap result");
+    Require(s_fallbackDiagnostics == 0,
+            "G3E-15 non-Russian/Pirate-Day paths must not enter UTF-8 fallback");
+    Require(s_messageBoxCalls == 1 && CountGovernorShips() == 2,
+            "G3E-15 legacy path must retain exactly one spawned ship and one message box");
+}
+
+BlockadeTraderSnapshot RunBlockadeTraderSnapshot(bool brig, int failure)
+{
+    ConfigureBlockadeTraderWorld(brig ? NAT_Indian : NAT_English);
+    std::srand(0x5D15);
+    const bool shown = GovernorTestRunBlockadeTraderOffer(
+        0, 1, brig ? DIF_Adventurer : DIF_Journeyman, failure);
+    const int nextRandom = std::rand();
+    return CaptureBlockadeTraderSnapshot(shown, nextRandom);
+}
+
+void TestG3E15DifficultyBoundaries()
+{
+    InitializeBlockadeTraderFixture(NAT_English);
+    for (int difficulty = 0; difficulty <= DIF_Swashbuckler; ++difficulty) {
+        ConfigureBlockadeTraderWorld(NAT_English);
+        std::srand(static_cast<unsigned int>(0x3100 + difficulty));
+        const bool brig = difficulty >= DIF_Adventurer;
+        Require(GovernorTestRunBlockadeTraderOffer(0, 1, difficulty, 0),
+                "G3E-15 difficulty boundary must show its offer");
+        const int expectedType = brig ? ST_Brig : g_ships[FLEET_SIZE].type;
+        Require(g_ships[FLEET_SIZE].type == expectedType,
+                "G3E-15 difficulty boundary must select Brig at Adventurer and trader below it");
+        const BlockadeTraderSnapshot result = CaptureBlockadeTraderSnapshot(true, std::rand());
+        VerifyGovernorOfferSuccess(result, brig);
+    }
+}
+
+void TestG3E15RussianText()
+{
+    InitializeBlockadeTraderFixture(NAT_Indian);
+    ConfigureBlockadeTraderWorld(NAT_Indian);
+    std::srand(0x40);
+    Require(GovernorTestRunBlockadeTraderOffer(0, 1, DIF_Adventurer, 0),
+            "O40 Russian blockade offer must be shown");
+    const std::string expectedBrig =
+        "Я собираюсь послать бриг 'Альбатрос' для блокады порта Сан-Хуан. Возможно, вы захотите "
+        "последовать за ним, чтобы перехватить несколько индейских призов!";
+    Require(s_messageBoxText == WrappedOfferExpected(expectedBrig),
+            "O40 Russian text must match the exact SHIPNAME/CITYNAME/NATIONALITY translation");
+
+    bool foundCoastalBarque = false;
+    for (unsigned int seed = 0; seed < 256 && !foundCoastalBarque; ++seed) {
+        ConfigureBlockadeTraderWorld(NAT_English);
+        std::srand(seed);
+        Require(GovernorTestRunBlockadeTraderOffer(0, 1, DIF_Journeyman, 0),
+                "O41 Russian trader sighting must be shown");
+        if (g_ships[FLEET_SIZE].type == ST_CoastalBarque) {
+            foundCoastalBarque = true;
+            const std::string expectedTrader =
+                "Оказалось, что превосходный английский каботажный барк видели сегодня утром "
+                "плывущим в этом направлении!";
+            Require(s_messageBoxText == WrappedOfferExpected(expectedTrader),
+                    "O41 Russian text must match the exact NATIONALITY/SHIPTYPE translation");
+        }
+    }
+    Require(foundCoastalBarque,
+            "O41 production random class selection must reach the Coastal Barque for exact translation coverage");
+}
+
+void TestG3E15TraderClassCoverage()
+{
+    InitializeBlockadeTraderFixture(NAT_English);
+    bool sawCoastalBarque = false;
+    bool sawBarque = false;
+    bool sawOceanBarque = false;
+    for (unsigned int seed = 0; seed < 256 &&
+         !(sawCoastalBarque && sawBarque && sawOceanBarque); ++seed) {
+        ConfigureBlockadeTraderWorld(NAT_English);
+        std::srand(seed);
+        Require(GovernorTestRunBlockadeTraderOffer(0, 1, DIF_Journeyman, 0),
+                "O41 class coverage must successfully spawn a trader");
+        const int selected = g_ships[FLEET_SIZE].type;
+        sawCoastalBarque |= selected == ST_CoastalBarque;
+        sawBarque |= selected == ST_Barque;
+        sawOceanBarque |= selected == ST_OceanBarque;
+        Require(selected == ST_CoastalBarque || selected == ST_Barque || selected == ST_OceanBarque,
+                "O41 random class selection must retain its original three-class domain");
+    }
+    Require(sawCoastalBarque && sawBarque && sawOceanBarque,
+            "O41 production RNG must select all three trader classes across deterministic seeds");
+}
+
+void TestG3E15SpawnFailures()
+{
+    InitializeBlockadeTraderFixture(NAT_English);
+    for (int difficulty : {DIF_Journeyman, DIF_Adventurer}) {
+        ConfigureBlockadeTraderWorld(difficulty >= DIF_Adventurer ? NAT_Indian : NAT_English);
+        for (int ship = FLEET_SIZE; ship < SHIP_COUNT; ++ship) {
+            g_ships[ship].type = ST_Sloop;
+            g_ships[ship].flags = SF_Docked;
+        }
+        const int beforeShips = CountGovernorShips();
+        const int beforeTick = g_cityLastShipTicks[0];
+        const bool shown = GovernorTestRunBlockadeTraderOffer(0, 1, difficulty, 0);
+        Require(!shown, "G3E-15 full ship table must preserve the no-spawn branch");
+        Require(CountGovernorShips() == beforeShips,
+                "G3E-15 failed SpawnShip/SpawnTradeShip must not create another ship");
+        Require(g_cityLastShipTicks[0] == beforeTick,
+                "G3E-15 failed spawn must not update city ship ticks");
+        Require(g_gameFlags == GF_None && g_tavernHighlightMask == 0,
+                "G3E-15 failed spawn must not alter gameplay or tavern flags");
+        Require(s_messagePictureCalls == 0 && s_animationCalls == 0 && s_messageBoxCalls == 0,
+                "G3E-15 failed spawn must not select a picture, animate, or show a message");
+        Require(s_moveShipCalls == 0,
+                "G3E-15 failed spawn must not run follow-up movement");
+    }
+}
+
+void TestG3E15LegacyPaths(bool pirateDay)
+{
+    InitializeBlockadeTraderFixture(NAT_English);
+    const int language = pirateDay ? LANGUAGE_RUSSIAN : LANGUAGE_ENGLISH_US;
+    RunLegacyOfferAndCompare(true, language, pirateDay);
+    RunLegacyOfferAndCompare(false, language, pirateDay);
+}
+
+void TestG3E15FallbackParity(bool brig)
+{
+    InitializeBlockadeTraderFixture(brig ? NAT_Indian : NAT_English);
+    const BlockadeTraderSnapshot baseline = RunBlockadeTraderSnapshot(brig, 0);
+    const BlockadeTraderSnapshot failed = RunBlockadeTraderSnapshot(brig, brig ? 1 : 2);
+    Require(SameBlockadeTraderEffects(baseline, failed),
+            "G3E-15 formatting fallback must not repeat RNG, ship creation, ship setup, flags, movement, or message ownership");
+    Require(baseline.fallbackDiagnostics == 0 && failed.fallbackDiagnostics == 1,
+            "G3E-15 must report one and only one complete-message fallback");
+    Require(baseline.shipCount == 2,
+            "G3E-15 fallback comparison must cover a successful production ship spawn");
+    if (brig) {
+        Require(failed.shipStartingCity == 0 && failed.shipGold == 250,
+                "O40 fallback must not redo the real starting-city/prosperity setup");
+    } else {
+        Require(failed.moveCalls == 150 && failed.moveWithPassingTime == 150,
+                "O41 fallback must occur after all original trader head-start movement");
+    }
+}
+
 } // namespace
 
 int GovernorPackage3ECaptureFianceBox(int x, int y, unsigned int timeoutMs, const char* text)
@@ -1600,11 +2092,29 @@ DuelOutcome* Duel(int stage, DuelOutcome* pOutcome, int playerCrew, int playerLe
     return pOutcome;
 }
 
-int GovernorPackage3ECaptureMessageBox(const char* text)
+int GovernorPackage3ECaptureMessageBox(int x, int y, unsigned int timeoutMs, const char* text)
 {
     ++s_messageBoxCalls;
+    s_lastBoxX = x;
+    s_lastBoxY = y;
+    s_lastBoxTimeout = timeoutMs;
     s_messageBoxText = text != nullptr ? text : "";
     return 1;
+}
+
+void MoveShip(int shipIndex)
+{
+    ++s_moveShipCalls;
+    s_lastMovedShip = shipIndex;
+    if ((g_gameFlags & GF_PassingTime) != 0) ++s_moveShipWithPassingTime;
+    else ++s_moveShipWithoutPassingTime;
+}
+
+void SetMessagePicture(int picture, int nation)
+{
+    ++s_messagePictureCalls;
+    s_lastMessagePicture = picture;
+    s_lastMessagePictureNation = nation;
 }
 
 void GovernorPackage3ERecordJewelryOperation(int operation)
@@ -1724,6 +2234,22 @@ int main(int argc, char** argv)
             TestC11AtomicFallback(1);
         } else if (scenario == "c11_last_fragment_fallback") {
             TestC11AtomicFallback(2);
+        } else if (scenario == "g3e15_russian_text") {
+            TestG3E15RussianText();
+        } else if (scenario == "g3e15_difficulty_boundaries") {
+            TestG3E15DifficultyBoundaries();
+        } else if (scenario == "g3e15_trader_class_coverage") {
+            TestG3E15TraderClassCoverage();
+        } else if (scenario == "g3e15_spawn_failure") {
+            TestG3E15SpawnFailures();
+        } else if (scenario == "g3e15_non_russian_legacy") {
+            TestG3E15LegacyPaths(false);
+        } else if (scenario == "g3e15_pirate_day_legacy") {
+            TestG3E15LegacyPaths(true);
+        } else if (scenario == "g3e15_o40_fallback_parity") {
+            TestG3E15FallbackParity(true);
+        } else if (scenario == "g3e15_o41_fallback_parity") {
+            TestG3E15FallbackParity(false);
         } else {
             throw std::runtime_error("unknown Governor formatter scenario: " + scenario);
         }

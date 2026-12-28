@@ -965,6 +965,22 @@ PR #164's initial Python run exposed one TOP10 fixture mismatch. The fixture was
 
 ### Post-merge integrated CI
 
-The final source tree for this addendum is `53d5bc68fcda1315fe76ee6397f0d6e02f8fd8b1`. The post-merge workflow [#52245308801](https://github.com/knightofflamingsword-beep/pirates-archlinux/actions/runs/52245308801) has passed Python/tool tests, localization tests and Russian-catalogue validation. At the time this entry was written, the Linux/Arch build was still in progress, with native CTest and Arch package build pending. Record the final overall conclusion and native CTest count here once the workflow completes.
+The final code tree for this addendum is `53d5bc68fcda1315fe76ee6397f0d6e02f8fd8b1`. The post-merge integrated workflow [#52245308801](https://github.com/knightofflamingsword-beep/pirates-archlinux/actions/runs/52245308801), attempt 2, completed with conclusion `success`: Python/tool tests, localization tests, Russian-catalogue validation, Linux/Arch build and native CTest **199/199** passed. The Arch package-build step was skipped by its explicit workflow condition because the event was `push` to `main`; it runs for pull requests and manual dispatches. No package artifact is claimed from this push run.
 
 The original 325-operation census remains the Package 3 denominator. The additional 102 operations are real migrations but are not retroactively counted as Package 3 work. Production-linked tests and CI do not establish complete interactive gameplay or visual parity; the Tavern 37-category matrix and in-game visual sign-off remain partial.
+
+
+## 17. PR-branch implementation — Governor G3E-15 O40/O41
+
+**Base:** `22b1c4ed917390c92df62c450a1386627a601ce1` (upstream `main`, after nearest-enemy work).  
+**Branch:** `feat/governor-blockade-trader-utf8`.  
+**Audit case:** G3E-15. **Scope:** O40 Brig blockade notice and O41 trader sighting only.  
+**Status:** implementation recorded on the PR branch; not part of merged upstream `main` until the PR is merged.
+
+The branch adds the two audited O40/O41 operations to the last merged-main Package 3 snapshot. Its branch-only ledger is **279/325 (85.8%)**, with Governor **37/83 migrated / 46 remaining**. The merged-main ledger in §16 intentionally remains **277/325**, with Governor **35/83**, until merge.
+
+The implementation preserves the nearest-enemy eligibility guard and the Apprentice/Journeyman versus Adventurer/Rogue/Swashbuckler difficulty boundary. O40 snapshots the producer-completed ship and city `NameRecord` values and uses `Name, Name, ListIndex`; O41 snapshots the completed trader nationality and randomly selected hull type and uses `ListIndex, ListIndex`. Separate whole-message chains keep each fallback limited to its own original `SetText` call. Ship creation, RNG, state/flag updates, city ticks, picture selection, 150 trader moves, message-box ownership, wrapping and tavern highlight remain outside callbacks.
+
+The existing production-linked Governor test target additionally links `ShipSpawn.cpp`; it exercises actual `SpawnShip`, `SpawnTradeShip`, `GetShipName`, formatting, StringTable, UTF-8 name conversion and WordWrap code. CTest coverage is registered for difficulty boundaries, all three production trader classes, successful/failed spawn, exact Russian output, non-Russian/Pirate-Day legacy paths, independent O40/O41 formatting failures and gameplay/RNG parity. The real `GetCityNearShip` and `GetCityProsperity` implementations are linked from `ShipNavigation.cpp` and `CityEconomy.cpp`; only `MoveShip` (movement observation) and `SetMessagePicture` (UI picture selection) remain test stubs.
+
+Detailed implementation and assertion scope: [Governor O40/O41 implementation note](formatter-package-3e-governor-blockade-trader.md). Final validation status is recorded by the PR workflow; this branch ledger does not imply a green CI result before that run completes.
