@@ -405,6 +405,185 @@ static __forceinline int ShowGovernorBox(int x, int y, unsigned int timeoutMs)
     return ShowMessageBox(x, y, "", 0, timeoutMs, (MessageBoxSceneFn)DrawTownScene, NULL, -1, false, false);
 }
 
+
+static const char s_governorJewelryOpening[] =
+    "'@RANK @PCNAME, I understand you are quite a successful young swashbuckler. ";
+static const char s_governorJewelryContinuation[] =
+    "I have always dreamt of wearing a flashing ruby ring or sparkling diamond necklace. "
+    "Perhaps you shall come upon one in your travels.'";
+static const char s_governorJewelryEmptyAnswer[] = "\n I hope that I shall, madam.\n";
+static const char s_governorJewelryOneAnswer[] = "\n I just happen to have @APROP1!\n";
+static const char s_governorJewelryTwoAnswer[] = "\n I just happen to have @APROP2!\n";
+static const char s_governorJewelryUmmmAnswer[] = " Ummm, I wouldn't know where to look.\n";
+static const char s_governorJewelryThanks[] =
+    "Oh my goodness, you shouldn't.\nWell OK. I'm overwhelmed!\n";
+
+#ifdef PIRATES_MODERN
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+static int s_governorJewelryTestFailure = 0;
+static int s_governorJewelryTestChoice = 0;
+int GovernorPackage3ECaptureJewelryBox(int x, int y, unsigned int timeoutMs,
+                                       const char* text, int choice);
+#endif
+
+static void BuildGovernorJewelryRequestText(TownUtf8Chain& text, int rankIndex)
+{
+    const char* source = s_governorJewelryOpening;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    if (s_governorJewelryTestFailure == 1) {
+        source = "\xC0"; // Fail O53; the callback retains the original production source and arguments.
+    }
+#endif
+    text.SetTokens(source,
+                   {GovernorRankArgument(rankIndex), TownUtf8Chain::Argument::Name(g_playerName)},
+                   [rankIndex] {
+                       g_textFormatter.SetText(s_governorJewelryOpening, rankIndex, g_playerName);
+                   });
+
+    source = s_governorJewelryContinuation;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    if (s_governorJewelryTestFailure == 2) source = "\xC0";
+#endif
+    text.AppendLiteral(source, [] {
+        g_textFormatter.AppendText(s_governorJewelryContinuation);
+    });
+
+    if (g_player.specialItems[IT_Jewelry] == 0) {
+        source = s_governorJewelryEmptyAnswer;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        if (s_governorJewelryTestFailure == 3) source = "\xC0";
+#endif
+        text.AppendLiteral(source, [] {
+            g_textFormatter.AppendText(s_governorJewelryEmptyAnswer);
+        });
+    } else {
+        if (g_player.specialItems[IT_Jewelry] == 1) {
+            source = s_governorJewelryOneAnswer;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            if (s_governorJewelryTestFailure == 4) source = "\xC0";
+#endif
+            text.AppendTokens(source, {TownUtf8Chain::Argument::ListIndex(IT_Jewelry)}, [] {
+                g_textFormatter.AppendText(s_governorJewelryOneAnswer, IT_Jewelry);
+            });
+        }
+        if (g_player.specialItems[IT_Jewelry] == 2) {
+            source = s_governorJewelryTwoAnswer;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            if (s_governorJewelryTestFailure == 5) source = "\xC0";
+#endif
+            text.AppendTokens(source, {TownUtf8Chain::Argument::ListIndex(IT_Jewelry)}, [] {
+                g_textFormatter.AppendText(s_governorJewelryTwoAnswer, IT_Jewelry);
+            });
+        }
+        source = s_governorJewelryUmmmAnswer;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        if (s_governorJewelryTestFailure == 6) {
+            source = "\xC0"; // Fail the final O58 after the preceding fragments were staged.
+        }
+#endif
+        text.AppendLiteral(source, [] {
+            g_textFormatter.AppendText(s_governorJewelryUmmmAnswer);
+        });
+    }
+}
+#endif
+
+static void ShowGovernorJewelryRequest(CityStats& stats, City& town)
+{
+#ifdef PIRATES_MODERN
+    TownUtf8Chain jewelryText;
+    const bool useUtf8 = g_textFormatter.m_language == LANGUAGE_RUSSIAN && !g_bTalkLikeAPirateDay;
+    if (useUtf8) {
+        BuildGovernorJewelryRequestText(jewelryText, RankWith(stats.nation));
+        jewelryText.Wrap(56, 0);
+        jewelryText.Publish();
+    } else {
+        g_textFormatter.SetText(s_governorJewelryOpening, RankWith(stats.nation), g_playerName);
+        g_textFormatter.AppendText(s_governorJewelryContinuation);
+        if (g_player.specialItems[IT_Jewelry] == 0) {
+            g_textFormatter.AppendText(s_governorJewelryEmptyAnswer);
+        } else {
+            if (g_player.specialItems[IT_Jewelry] == 1) {
+                g_textFormatter.AppendText(s_governorJewelryOneAnswer, IT_Jewelry);
+            }
+            if (g_player.specialItems[IT_Jewelry] == 2) {
+                g_textFormatter.AppendText(s_governorJewelryTwoAnswer, IT_Jewelry);
+            }
+            g_textFormatter.AppendText(s_governorJewelryUmmmAnswer);
+        }
+        WordWrap(56, 0);
+    }
+#else
+    g_textFormatter.SetText(s_governorJewelryOpening, RankWith(stats.nation), g_playerName);
+    g_textFormatter.AppendText(s_governorJewelryContinuation);
+    if (g_player.specialItems[IT_Jewelry] == 0) {
+        g_textFormatter.AppendText(s_governorJewelryEmptyAnswer);
+    } else {
+        if (g_player.specialItems[IT_Jewelry] == 1) {
+            g_textFormatter.AppendText(s_governorJewelryOneAnswer, IT_Jewelry);
+        }
+        if (g_player.specialItems[IT_Jewelry] == 2) {
+            g_textFormatter.AppendText(s_governorJewelryTwoAnswer, IT_Jewelry);
+        }
+        g_textFormatter.AppendText(s_governorJewelryUmmmAnswer);
+    }
+    WordWrap(56, 0);
+#endif
+
+    g_pendingScreenFlash = s_governorBoxAnchor;
+    PlayTownSceneAnimation(DAUGHTER_ANIM_RING_REQUEST);
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    const int choice = GovernorPackage3ECaptureJewelryBox(
+        g_hudWidth / 8, s_governorDaughterTop, MESSAGE_BOX_NO_TIMEOUT, g_strBuffer,
+        s_governorJewelryTestChoice);
+#else
+    const int choice = ShowGovernorBox(g_hudWidth / 8, s_governorDaughterTop, MESSAGE_BOX_NO_TIMEOUT);
+#endif
+    StopTownDialogSounds();
+    if (choice == JEWELRY_CHOICE_GIVE && g_player.specialItems[IT_Jewelry] != 0) {
+        g_textFormatter.SetText(s_governorJewelryThanks);
+        char jewelry = g_player.specialItems[IT_Jewelry];
+        town.romanceProgress++;
+        town.playerFavor++;
+        town.totalDanceScore += jewelry * s_daughterJewelryDanceScore;
+        g_player.specialItems[IT_Jewelry] = jewelry - 1;
+        PlayTownSceneAnimation(DAUGHTER_ANIM_JEWELRY_GIVEN);
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        GovernorPackage3ECaptureJewelryBox(g_hudWidth / 4, 16, MESSAGE_BOX_NO_TIMEOUT, g_strBuffer, -1);
+#else
+        ShowGovernorBox(g_hudWidth / 4, 16, MESSAGE_BOX_NO_TIMEOUT);
+#endif
+        StopTownDialogSounds();
+    } else {
+        PlayTownSceneAnimation(g_player.specialItems[IT_Jewelry] == 0
+                                   ? DAUGHTER_ANIM_RING_HOPE
+                                   : DAUGHTER_ANIM_JEWELRY_KEPT);
+        g_strBuffer[0] = '\0';
+        g_sceneEndsBoxWait = 1;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        GovernorPackage3ECaptureJewelryBox(g_hudWidth / 4, 16, s_governorWaitTimeout, g_strBuffer, -1);
+#else
+        ShowGovernorBox(g_hudWidth / 4, 16, s_governorWaitTimeout);
+#endif
+        StopTownDialogSounds();
+        town.totalDanceScore -= town.totalDanceScore / 10;
+        g_sceneEndsBoxWait = 0;
+    }
+}
+
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+bool GovernorTestRunJewelryRequest(int cityIndex, int inventory, int choice, int failOperation)
+{
+    s_governorJewelryTestFailure = failOperation;
+    s_governorJewelryTestChoice = choice;
+    g_player.specialItems[IT_Jewelry] = static_cast<char>(inventory);
+    ShowGovernorJewelryRequest(g_cityStats[cityIndex], g_cities[cityIndex]);
+    s_governorJewelryTestFailure = 0;
+    s_governorJewelryTestChoice = 0;
+    return true;
+}
+#endif
+
 static bool CompleteGovernorPromotion(CityStats& stats, City& town, int cityIndex)
 {
 #ifdef PIRATES_MODERN
@@ -1311,46 +1490,8 @@ fencingMaster:
     }
 
     if (romance == RP_DancedWell) {
-        // The jewelry she dreams of.
-        g_textFormatter.SetText("'@RANK @PCNAME, I understand you are quite a successful young swashbuckler. ",
-                          RankWith(stats.nation), g_playerName);
-        g_textFormatter.AppendText("I have always dreamt of wearing a flashing ruby ring or sparkling diamond necklace. "
-                             "Perhaps you shall come upon one in your travels.'");
-        if (g_player.specialItems[IT_Jewelry] == 0) {
-            g_textFormatter.AppendText("\n I hope that I shall, madam.\n");
-        } else {
-            if (g_player.specialItems[IT_Jewelry] == 1) {
-                g_textFormatter.AppendText("\n I just happen to have @APROP1!\n", IT_Jewelry);
-            }
-            if (g_player.specialItems[IT_Jewelry] == 2) {
-                g_textFormatter.AppendText("\n I just happen to have @APROP2!\n", IT_Jewelry);
-            }
-            g_textFormatter.AppendText(" Ummm, I wouldn't know where to look.\n");
-        }
-        WordWrap(56, 0);
-        g_pendingScreenFlash = s_governorBoxAnchor;
-        PlayTownSceneAnimation(DAUGHTER_ANIM_RING_REQUEST);
-        int choice = ShowGovernorBox(g_hudWidth / 8, s_governorDaughterTop, MESSAGE_BOX_NO_TIMEOUT);
-        StopTownDialogSounds();
-        if (choice == JEWELRY_CHOICE_GIVE && g_player.specialItems[IT_Jewelry] != 0) {
-            g_textFormatter.SetText("Oh my goodness, you shouldn't.\nWell OK. I'm overwhelmed!\n");
-            char jewelry = g_player.specialItems[IT_Jewelry];
-            town.romanceProgress++;
-            town.playerFavor++;
-            town.totalDanceScore += jewelry * s_daughterJewelryDanceScore;
-            g_player.specialItems[IT_Jewelry] = jewelry - 1;
-            PlayTownSceneAnimation(DAUGHTER_ANIM_JEWELRY_GIVEN);
-            ShowGovernorBox(g_hudWidth / 4, 16, MESSAGE_BOX_NO_TIMEOUT);
-            StopTownDialogSounds();
-        } else {
-            PlayTownSceneAnimation(g_player.specialItems[IT_Jewelry] == 0 ? DAUGHTER_ANIM_RING_HOPE : DAUGHTER_ANIM_JEWELRY_KEPT);
-            g_strBuffer[0] = '\0';
-            g_sceneEndsBoxWait = 1;
-            ShowGovernorBox(g_hudWidth / 4, 16, s_governorWaitTimeout);
-            StopTownDialogSounds();
-            town.totalDanceScore -= town.totalDanceScore / 10;
-            g_sceneEndsBoxWait = 0;
-        }
+        // C08 (O53-O58) is staged as one message before the original choice/state sequence.
+        ShowGovernorJewelryRequest(stats, town);
     } else if (romance == RP_GaveJewelry) {
         // The jealous fiance's challenge.
         g_textFormatter.SetText("'@RANK @PCNAME, I was so hoping you would return. ", RankWith(stats.nation), g_playerName);
