@@ -842,7 +842,7 @@ class EventLogUtf8MigrationTests(unittest.TestCase):
         driver = driver.replace("__TOP_NAME__", cpp_string("Морган"))
         driver = driver.replace("__EVIL_NAME__", cpp_string("Раймондо"))
         driver = driver.replace("__CRIMINAL_NAME__", cpp_string("Кидд"))
-        driver = driver.replace("__CITY_UTF8__", "Гавана")
+        driver = driver.replace("__CITY_UTF8__", '"Гавана"')
 
         (cls.temp_root / "harness.cpp").write_text(driver, encoding="utf-8")
         cls.executable = cls.temp_root / "event-log-utf8"
@@ -854,7 +854,6 @@ class EventLogUtf8MigrationTests(unittest.TestCase):
                 str(cls.temp_root / "harness.cpp"),
                 str(ROOT / "src/core/Utf8.cpp"),
                 str(ROOT / "src/core/Utf8Text.cpp"),
-                str(ROOT / "src/core/Cp1251.cpp"),
                 str(ROOT / "src/core/Utf8FormatName.cpp"),
                 "-o", str(cls.executable),
             ],
