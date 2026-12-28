@@ -33,10 +33,15 @@ choices = (
 require(invitation in SOURCE, "C07 O42 invitation literal or source text changed")
 require(choices in SOURCE, "C07 O43 choice literal or source text changed")
 
+format_helpers_end = (
+    "\n// Governor fiancé challenge, C09"
+    if "\n// Governor fiancé challenge, C09" in SOURCE
+    else "\n#endif\n\n// g_warPeace"
+)
 format_helpers = section(
     SOURCE,
     "static void SetGovernorFencingMasterInvitation(",
-    "\n#endif\n\n// g_warPeace",
+    format_helpers_end,
 )
 require("text.SetLiteral(source, [] {" in format_helpers,
         "C07 O42 must stage its literal as a separate SetLiteral operation")
