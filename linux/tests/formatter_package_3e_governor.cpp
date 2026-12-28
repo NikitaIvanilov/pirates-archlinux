@@ -733,11 +733,11 @@ void TestFencingMasterAtomicFallback(int failOperation)
 
 
 void SetDiplomacyScenario(const std::vector<int>& wars, const std::vector<int>& treaties,
-                          int nation, int rank)
+                          int nation, int rank, int language = LANGUAGE_RUSSIAN)
 {
     Initialize(nation, rank);
     g_cityStats[0].nation = static_cast<eNation>(nation);
-    g_textFormatter.m_language = LANGUAGE_RUSSIAN;
+    g_textFormatter.m_language = language;
     g_bTalkLikeAPirateDay = false;
     std::memset(g_warPeace, 0, sizeof(g_warPeace));
     for (int other : wars) {
@@ -782,6 +782,27 @@ void TestC02DiplomacyParity()
     VerifyDiplomacyParity({NAT_Spanish, NAT_English, NAT_French}, {NAT_Dutch}, NAT_Pirate, R_None);
     VerifyDiplomacyParity({NAT_Spanish, NAT_English, NAT_French, NAT_Dutch}, {}, NAT_Pirate, R_Captain);
     VerifyDiplomacyParity({}, {NAT_Spanish, NAT_English, NAT_French, NAT_Dutch}, NAT_Pirate, R_None);
+}
+
+void TestC02EnglishRunOn()
+{
+    const std::vector<int> wars = {NAT_Spanish, NAT_English, NAT_French, NAT_Dutch};
+    const std::vector<int> treaties = {NAT_Spanish, NAT_English, NAT_French};
+    SetDiplomacyScenario(wars, treaties, NAT_Pirate, R_Captain, LANGUAGE_ENGLISH_US);
+    const int expectedMask = (1 << NAT_Spanish) | (1 << NAT_English) |
+                             (1 << NAT_French) | (1 << NAT_Dutch);
+    Require(GovernorTestRunDiplomacySummary(0, 0, expectedMask, 4),
+            "the English legacy route must preserve the four-nation war mask and count");
+    const std::string output(g_strBuffer);
+    Require(output.find("the evil Spanish,") != std::string::npos &&
+                output.find("the perfidious English,") != std::string::npos &&
+                output.find("the slimy French and the greedy Dutch.") != std::string::npos,
+            "the English run-on war list must retain comma and final-and separators");
+    Require(output.find("We have a peace treaty with the Spanish,") != std::string::npos &&
+                output.find("the English and the French.") != std::string::npos,
+            "the English run-on treaty list must retain its heading, comma and final conjunction");
+    Require(s_fallbackDiagnostics == 0,
+            "the English C02 legacy route must not enter UTF-8 fallback");
 }
 
 void TestC02AtomicFallback()
@@ -1027,6 +1048,8 @@ int main(int argc, char** argv)
             TestC02DiplomacyParity();
         } else if (scenario == "c02_atomic_fallback") {
             TestC02AtomicFallback();
+        } else if (scenario == "c02_english_run_on") {
+            TestC02EnglishRunOn();
         } else {
             throw std::runtime_error("unknown Governor formatter scenario: " + scenario);
         }
