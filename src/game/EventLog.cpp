@@ -15,6 +15,9 @@
 #include "render/InterfaceTexture.h"
 #include "ui/FFont.h"
 #include "town/TavernUtf8Chain.h"
+#ifdef PIRATES_MODERN
+#include "core/StringTable.h"
+#endif
 
 // Set in LogEntry::type on an entry the logbook does not show (yet).
 static const int LOG_ENTRY_HIDDEN = 0x80;
@@ -356,94 +359,116 @@ void DescribeLogEvent(int eventIndex, TavernUtf8Chain* textChain)
 
 void FormatLogbookEntry(int arg1, int eventIndex, int arg2, int arg3, int* pImportance)
 {
+#ifdef PIRATES_MODERN
+    // Stage only when the active Russian catalogue was loaded and validated as UTF-8.
+    // Pirate Day must keep the original synchronous legacy formatter route.
+    TavernUtf8Chain eventLogTextChain;
+    const bool useEventLogUtf8 =
+        g_textFormatter.m_language == LANGUAGE_RUSSIAN &&
+        !g_bTalkLikeAPirateDay &&
+        g_textFormatter.m_stringTable != NULL &&
+        g_textFormatter.m_stringTable->IsUtf8Catalogue();
+    #define EVENT_LOG_SET_TEXT(...) do { \
+        if (useEventLogUtf8) eventLogTextChain.SetText(__VA_ARGS__); \
+        else g_textFormatter.SetText(__VA_ARGS__); \
+    } while (0)
+    #define EVENT_LOG_APPEND_TEXT(...) do { \
+        if (useEventLogUtf8) eventLogTextChain.AppendText(__VA_ARGS__); \
+        else g_textFormatter.AppendText(__VA_ARGS__); \
+    } while (0)
+#else
+    #define EVENT_LOG_SET_TEXT(...) g_textFormatter.SetText(__VA_ARGS__)
+    #define EVENT_LOG_APPEND_TEXT(...) g_textFormatter.AppendText(__VA_ARGS__)
+#endif
+
     *pImportance = LI_News;
     int months = g_eventLog[eventIndex].time / TICKS_PER_MONTH;
-    g_textFormatter.SetText("@MONTH @NUM: ", months % 12, months / 12 + g_eraStartYear);
+    EVENT_LOG_SET_TEXT("@MONTH @NUM: ", months % 12, months / 12 + g_eraStartYear);
     switch (g_eventLog[eventIndex].type) {
     case LE_ImmigrantsFlockingToCity:
-        g_textFormatter.AppendText("Immigrants are flocking to @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Immigrants are flocking to @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_MalariaStruckCity:
-        g_textFormatter.AppendText("Malaria strikes @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Malaria strikes @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_NewGovernorOutcome:
         if (arg2 == -1) {
-            g_textFormatter.AppendText("New Governor for @CITYNAME disappears.", g_cityNames[arg1]);
+            EVENT_LOG_APPEND_TEXT("New Governor for @CITYNAME disappears.", g_cityNames[arg1]);
         } else {
-            g_textFormatter.AppendText("New Governor in @CITYNAME.", g_cityNames[arg1]);
+            EVENT_LOG_APPEND_TEXT("New Governor in @CITYNAME.", g_cityNames[arg1]);
         }
         break;
     case LE_PiratesAttackedCity:
-        g_textFormatter.AppendText("Pirates attack @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Pirates attack @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_NationCapturedCity:
-        g_textFormatter.AppendText("@NATION captures the city of @CITYNAME.", arg1, g_cityNames[arg2]);
+        EVENT_LOG_APPEND_TEXT("@NATION captures the city of @CITYNAME.", arg1, g_cityNames[arg2]);
         break;
     case LE_HealthySugarCrop:
-        g_textFormatter.AppendText("Healthy sugar crop in @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Healthy sugar crop in @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_IndiansAttackedCity:
-        g_textFormatter.AppendText("Indians attack @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Indians attack @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_ReinforcementsArrive:
-        g_textFormatter.AppendText("Reinforcements arrive in @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Reinforcements arrive in @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_GoldDiscoveredInCity:
-        g_textFormatter.AppendText("Gold discovered in @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Gold discovered in @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_BountyOnPlayerInCity:
-        g_textFormatter.AppendText("Price on your head in @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Price on your head in @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_PirateHunterFromCity:
-        g_textFormatter.AppendText("Pirate hunter sails from @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Pirate hunter sails from @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_WarDeclared:
-        g_textFormatter.AppendText("@NATION at war with @NATION.", arg1 & 0xf, arg1 >> 4);
+        EVENT_LOG_APPEND_TEXT("@NATION at war with @NATION.", arg1 & 0xf, arg1 >> 4);
         break;
     case LE_TruceDeclared:
-        g_textFormatter.AppendText("@NATION no longer at war with @NATION.", arg1 & 0xf, arg1 >> 4);
+        EVENT_LOG_APPEND_TEXT("@NATION no longer at war with @NATION.", arg1 & 0xf, arg1 >> 4);
         break;
     case LE_PeaceTreatySigned:
-        g_textFormatter.AppendText("@NATION and @NATION sign Peace Treaty.", arg1 & 0xf, arg1 >> 4);
+        EVENT_LOG_APPEND_TEXT("@NATION and @NATION sign Peace Treaty.", arg1 & 0xf, arg1 >> 4);
         break;
     case LE_PeaceTreatyCanceled:
-        g_textFormatter.AppendText("@NATION and @NATION cancel Peace Treaty.", arg1 & 0xf, arg1 >> 4);
+        EVENT_LOG_APPEND_TEXT("@NATION and @NATION cancel Peace Treaty.", arg1 & 0xf, arg1 >> 4);
         break;
     case LE_NationOfferingPirateAmnesty:
-        g_textFormatter.AppendText("@NATION offers Pirate Amnesty.", arg1 & 0xf);
+        EVENT_LOG_APPEND_TEXT("@NATION offers Pirate Amnesty.", arg1 & 0xf);
         break;
     case LE_NationCapturedSettlement:
-        g_textFormatter.AppendText("@NATION captures settlement of @CITYNAME.", arg1, g_cityNames[arg2]);
+        EVENT_LOG_APPEND_TEXT("@NATION captures settlement of @CITYNAME.", arg1, g_cityNames[arg2]);
         break;
     case LE_PlayerAttackedShip:
-        g_textFormatter.AppendText("Engaged @ANATIONALITY @SHIPTYPE near @CITYNAME.", arg1 >> 8, arg1 & 0xff,
+        EVENT_LOG_APPEND_TEXT("Engaged @ANATIONALITY @SHIPTYPE near @CITYNAME.", arg1 >> 8, arg1 & 0xff,
                         g_cityNames[arg2]);
         break;
     case LE_PlayerCapturedShip:
         switch (arg3) {
         case MT_PiratesAttackTown:
-            g_textFormatter.AppendText("Captured Pirate raiders near @CITYNAME.", g_cityNames[arg2]);
+            EVENT_LOG_APPEND_TEXT("Captured Pirate raiders near @CITYNAME.", g_cityNames[arg2]);
             break;
         case MT_NationAttacksTown:
-            g_textFormatter.AppendText("Intercepted @ANATIONALITY invasion force.", arg1 >> 8);
+            EVENT_LOG_APPEND_TEXT("Intercepted @ANATIONALITY invasion force.", arg1 >> 8);
             break;
         case MT_IndiansAttackTown:
-            g_textFormatter.AppendText("Captured an Indian war canoe near @CITYNAME.", g_cityNames[arg2]);
+            EVENT_LOG_APPEND_TEXT("Captured an Indian war canoe near @CITYNAME.", g_cityNames[arg2]);
             break;
         case MT_DeliverTreasure:
-            g_textFormatter.AppendText("Captured @ANATIONALITY treasure ship near @CITYNAME.", arg1 >> 8,
+            EVENT_LOG_APPEND_TEXT("Captured @ANATIONALITY treasure ship near @CITYNAME.", arg1 >> 8,
                             g_cityNames[arg2]);
             break;
         case MT_DeliverMilitaryPayroll:
-            g_textFormatter.AppendText("Captured @ANATIONALITY payroll courier near @CITYNAME.", arg1 >> 8,
+            EVENT_LOG_APPEND_TEXT("Captured @ANATIONALITY payroll courier near @CITYNAME.", arg1 >> 8,
                             g_cityNames[arg2]);
             break;
         case MT_DeliverGrain:
-            g_textFormatter.AppendText("Captured @ANATIONALITY grain transport near @CITYNAME.", arg1 >> 8,
+            EVENT_LOG_APPEND_TEXT("Captured @ANATIONALITY grain transport near @CITYNAME.", arg1 >> 8,
                             g_cityNames[arg2]);
             break;
         default:
-            g_textFormatter.AppendText("Captured @ANATIONALITY @SHIPTYPE near @CITYNAME.", arg1 >> 8, arg1 & 0xff,
+            EVENT_LOG_APPEND_TEXT("Captured @ANATIONALITY @SHIPTYPE near @CITYNAME.", arg1 >> 8, arg1 & 0xff,
                             g_cityNames[arg2]);
             break;
         }
@@ -451,28 +476,28 @@ void FormatLogbookEntry(int arg1, int eventIndex, int arg2, int arg3, int* pImpo
     case LE_PlayerSunkShip:
         switch (arg3) {
         case MT_PiratesAttackTown:
-            g_textFormatter.AppendText("Sank Pirate raiders near @CITYNAME.", g_cityNames[arg2]);
+            EVENT_LOG_APPEND_TEXT("Sank Pirate raiders near @CITYNAME.", g_cityNames[arg2]);
             break;
         case MT_NationAttacksTown:
-            g_textFormatter.AppendText("Intercepted @ANATIONALITY invasion force.", arg1 >> 8);
+            EVENT_LOG_APPEND_TEXT("Intercepted @ANATIONALITY invasion force.", arg1 >> 8);
             break;
         case MT_IndiansAttackTown:
-            g_textFormatter.AppendText("Sank an Indian war canoe near @CITYNAME.", g_cityNames[arg2]);
+            EVENT_LOG_APPEND_TEXT("Sank an Indian war canoe near @CITYNAME.", g_cityNames[arg2]);
             break;
         case MT_DeliverTreasure:
-            g_textFormatter.AppendText("Sank @ANATIONALITY treasure ship near @CITYNAME.", arg1 >> 8,
+            EVENT_LOG_APPEND_TEXT("Sank @ANATIONALITY treasure ship near @CITYNAME.", arg1 >> 8,
                             g_cityNames[arg2]);
             break;
         case MT_DeliverMilitaryPayroll:
-            g_textFormatter.AppendText("Sank @ANATIONALITY payroll courier near @CITYNAME.", arg1 >> 8,
+            EVENT_LOG_APPEND_TEXT("Sank @ANATIONALITY payroll courier near @CITYNAME.", arg1 >> 8,
                             g_cityNames[arg2]);
             break;
         case MT_DeliverGrain:
-            g_textFormatter.AppendText("Sank @ANATIONALITY grain transport near @CITYNAME.", arg1 >> 8,
+            EVENT_LOG_APPEND_TEXT("Sank @ANATIONALITY grain transport near @CITYNAME.", arg1 >> 8,
                             g_cityNames[arg2]);
             break;
         default:
-            g_textFormatter.AppendText("Sank @ANATIONALITY @SHIPTYPE near @CITYNAME.", arg1 >> 8, arg1 & 0xff,
+            EVENT_LOG_APPEND_TEXT("Sank @ANATIONALITY @SHIPTYPE near @CITYNAME.", arg1 >> 8, arg1 & 0xff,
                             g_cityNames[arg2]);
             break;
         }
@@ -480,19 +505,19 @@ void FormatLogbookEntry(int arg1, int eventIndex, int arg2, int arg3, int* pImpo
     case LE_PlayerVisitedCity:
         switch (g_cityStats[arg1].type) {
         case CT_PirateHaven:
-            g_textFormatter.AppendText("Visited the haven of @CITYNAME.", g_cityNames[arg1]);
+            EVENT_LOG_APPEND_TEXT("Visited the haven of @CITYNAME.", g_cityNames[arg1]);
             break;
         case CT_IndianVillage:
-            g_textFormatter.AppendText("Visited the village of @CITYNAME.", g_cityNames[arg1]);
+            EVENT_LOG_APPEND_TEXT("Visited the village of @CITYNAME.", g_cityNames[arg1]);
             break;
         case CT_JesuitMission:
-            g_textFormatter.AppendText("Visited the mission of @CITYNAME.", g_cityNames[arg1]);
+            EVENT_LOG_APPEND_TEXT("Visited the mission of @CITYNAME.", g_cityNames[arg1]);
             break;
         case CT_Settlement:
-            g_textFormatter.AppendText("Visited the settlement of @CITYNAME.", g_cityNames[arg1]);
+            EVENT_LOG_APPEND_TEXT("Visited the settlement of @CITYNAME.", g_cityNames[arg1]);
             break;
         default:
-            g_textFormatter.AppendText("Visited the town of @CITYNAME.", g_cityNames[arg1]);
+            EVENT_LOG_APPEND_TEXT("Visited the town of @CITYNAME.", g_cityNames[arg1]);
             break;
         }
         break;
@@ -500,9 +525,9 @@ void FormatLogbookEntry(int arg1, int eventIndex, int arg2, int arg3, int* pImpo
         int rank = arg1 & 0xf;
         if (rank > 1) {
             *pImportance = LI_PlayerDeed;
-            g_textFormatter.AppendText("Promoted to @NATIONALITY @RANK.", arg1 >> 4, rank);
+            EVENT_LOG_APPEND_TEXT("Promoted to @NATIONALITY @RANK.", arg1 >> 4, rank);
         } else if (arg2 == 0) {
-            g_textFormatter.AppendText("Received @NATIONALITY Letter of Marque.", arg1 >> 4);
+            EVENT_LOG_APPEND_TEXT("Received @NATIONALITY Letter of Marque.", arg1 >> 4);
         } else {
             // arg2: the nations the governor wants plundered, one bit per nation
             int first = -1;
@@ -523,12 +548,12 @@ void FormatLogbookEntry(int arg1, int eventIndex, int arg2, int arg3, int* pImpo
                 break;
             }
             if (second == -1) {
-                g_textFormatter.AppendText("Governor encourages plundering @NATIONALITY ships.", first);
+                EVENT_LOG_APPEND_TEXT("Governor encourages plundering @NATIONALITY ships.", first);
             } else if (third == -1) {
-                g_textFormatter.AppendText("Governor encourages plundering @NATIONALITY and @NATIONALITY ships.",
+                EVENT_LOG_APPEND_TEXT("Governor encourages plundering @NATIONALITY and @NATIONALITY ships.",
                                 first, second);
             } else {
-                g_textFormatter.AppendText("Governor encourages plundering @NATIONALITY, @NATIONALITY and @NATIONALITY ships.",
+                EVENT_LOG_APPEND_TEXT("Governor encourages plundering @NATIONALITY, @NATIONALITY and @NATIONALITY ships.",
                                 first, second, third);
             }
         }
@@ -536,131 +561,140 @@ void FormatLogbookEntry(int arg1, int eventIndex, int arg2, int arg3, int* pImpo
     }
     case LE_PlayerGotItem:
         if (arg2 == 0) {
-            g_textFormatter.AppendText("Acquired @APROP1.", arg1);
+            EVENT_LOG_APPEND_TEXT("Acquired @APROP1.", arg1);
         } else if (arg2 == 1) {
-            g_textFormatter.AppendText("Acquired @APROP2.", arg1);
+            EVENT_LOG_APPEND_TEXT("Acquired @APROP2.", arg1);
         }
         break;
     case LE_PlayerGotSpecialist:
-        g_textFormatter.AppendText("Recruited a skilled @SPEC.", arg1);
+        EVENT_LOG_APPEND_TEXT("Recruited a skilled @SPEC.", arg1);
         break;
     case LE_PlayerCapturedVillain:
         switch (arg1) {
         case MT_ApprehendCriminal:
-            g_textFormatter.AppendText("Captured wanted criminal in @CITYNAME.", g_cityNames[arg2]);
+            EVENT_LOG_APPEND_TEXT("Captured wanted criminal in @CITYNAME.", g_cityNames[arg2]);
             break;
         case MT_DefeatRaymondo:
-            g_textFormatter.AppendText("Captured the evil Baron Raymondo.");
+            EVENT_LOG_APPEND_TEXT("Captured the evil Baron Raymondo.");
             *pImportance = LI_PlayerDeed;
             break;
         case MT_DefeatMendoza:
-            g_textFormatter.AppendText("Captured the evil Colonel Mendoza.");
+            EVENT_LOG_APPEND_TEXT("Captured the evil Colonel Mendoza.");
             *pImportance = LI_PlayerDeed;
             break;
         case MT_DefeatMontalban:
-            g_textFormatter.AppendText("Captured the Marquis de la Montalban.");
+            EVENT_LOG_APPEND_TEXT("Captured the Marquis de la Montalban.");
             break;
         }
         break;
     case LE_PlayerMetDaughter:
-        g_textFormatter.AppendText("Met Governor of @CITYNAME's @BEAUTY daughter.", g_cityNames[arg1],
+        EVENT_LOG_APPEND_TEXT("Met Governor of @CITYNAME's @BEAUTY daughter.", g_cityNames[arg1],
                         g_cities[arg1].daughterBeauty & 3);
         break;
     case LE_PlayerDueledSuitor:
         *pImportance = LI_PlayerDeed;
-        g_textFormatter.AppendText("Dueled daughter's jealous suitor in @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Dueled daughter's jealous suitor in @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_PlayerRescuedDaughter:
         *pImportance = LI_PlayerDeed;
-        g_textFormatter.AppendText("Rescued Governor of @CITYNAME's @BEAUTY daughter.", g_cityNames[arg1],
+        EVENT_LOG_APPEND_TEXT("Rescued Governor of @CITYNAME's @BEAUTY daughter.", g_cityNames[arg1],
                         g_cities[arg1].daughterBeauty & 3);
         break;
     case LE_PlayerMarried:
         *pImportance = LI_PlayerDeed;
-        g_textFormatter.AppendText("Married Governor of @CITYNAME's @BEAUTY daughter.", g_cityNames[arg1],
+        EVENT_LOG_APPEND_TEXT("Married Governor of @CITYNAME's @BEAUTY daughter.", g_cityNames[arg1],
                         g_cities[arg1].daughterBeauty & 3);
         break;
     case LE_PlayerFoundTreasure:
         *pImportance = LI_PlayerDeed;
-        g_textFormatter.AppendText("Found @TOP10's treasure worth @NUM gold!", g_topPirateNames[arg1], arg2);
+        EVENT_LOG_APPEND_TEXT("Found @TOP10's treasure worth @NUM gold!", g_topPirateNames[arg1], arg2);
         break;
     case LE_PlayerRescuedRelative:
         *pImportance = LI_PlayerDeed;
-        g_textFormatter.AppendText("Rescued my @RELATIVE.", arg1);
+        EVENT_LOG_APPEND_TEXT("Rescued my @RELATIVE.", arg1);
         break;
     case LE_PlayerFoundLostCity:
         *pImportance = LI_PlayerDeed;
-        g_textFormatter.AppendText("Found great lost treasure!");
+        EVENT_LOG_APPEND_TEXT("Found great lost treasure!");
         break;
     case LE_PlayerCapturedTown:
         if (arg2 == -1) {
-            g_textFormatter.AppendText("Sacked the town of @CITYNAME.", g_cityNames[arg1]);
+            EVENT_LOG_APPEND_TEXT("Sacked the town of @CITYNAME.", g_cityNames[arg1]);
         } else {
-            g_textFormatter.AppendText("Installed @ANATIONALITY Governor in @CITYNAME.", arg2, g_cityNames[arg1]);
+            EVENT_LOG_APPEND_TEXT("Installed @ANATIONALITY Governor in @CITYNAME.", arg2, g_cityNames[arg1]);
         }
         break;
     case LE_PlayerDefeatedTopPirate:
         *pImportance = LI_PlayerDeed;
-        g_textFormatter.AppendText("Defeated notorious pirate @TOP10.", g_topPirateNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Defeated notorious pirate @TOP10.", g_topPirateNames[arg1]);
         break;
     case LE_PlayerMaroonedOrImprisoned:
         if (arg1 == -1) {
-            g_textFormatter.AppendText("Marooned on a deserted island.");
+            EVENT_LOG_APPEND_TEXT("Marooned on a deserted island.");
         } else {
-            g_textFormatter.AppendText("Imprisoned in the city of @CITYNAME.", g_cityNames[arg1]);
+            EVENT_LOG_APPEND_TEXT("Imprisoned in the city of @CITYNAME.", g_cityNames[arg1]);
         }
         break;
     case LE_PlayerDefeatedEvilCaptain:
-        g_textFormatter.AppendText("Took command of a Pirate ship.");
+        EVENT_LOG_APPEND_TEXT("Took command of a Pirate ship.");
         break;
     case LE_PlayerDefeatedMontalban:
         *pImportance = LI_Montalban;
-        g_textFormatter.AppendText("Vanquished the Marquis Montalban!");
+        EVENT_LOG_APPEND_TEXT("Vanquished the Marquis Montalban!");
         break;
     case LE_SpanishTreasureFleetGoingToCity:
-        g_textFormatter.AppendText("Treasure fleet headed for @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Treasure fleet headed for @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_SilverTrainInCity:
-        g_textFormatter.AppendText("Silver train in @CITYNAME.", g_cityNames[arg1]);
+        EVENT_LOG_APPEND_TEXT("Silver train in @CITYNAME.", g_cityNames[arg1]);
         break;
     case LE_SmugglerGoingToCity:
-        g_textFormatter.AppendText("@NATIONALITY smuggler headed for @CITYNAME.", arg1, g_cityNames[arg2]);
+        EVENT_LOG_APPEND_TEXT("@NATIONALITY smuggler headed for @CITYNAME.", arg1, g_cityNames[arg2]);
         break;
     case LE_TopPirateBasedInCity: {
         const CityStats& base = g_cityStats[g_topPirates[arg1].baseCity];
         int nearCity = GetClosestCity(base.xPosLo, base.yPosLo, NM_All, ANY_DISTANCE,
                                       CF_Unreachable);
-        g_textFormatter.AppendText("@TOP10 sails out of @CITYNAME near @CITYNAME.", g_topPirateNames[arg1],
+        EVENT_LOG_APPEND_TEXT("@TOP10 sails out of @CITYNAME near @CITYNAME.", g_topPirateNames[arg1],
                         g_cityNames[g_topPirates[arg1].baseCity], g_cityNames[nearCity]);
         break;
     }
     case LE_VillainSeenInCity:
         if (arg2 >= MT_DefeatRaymondo) {
-            g_textFormatter.AppendText("@EVILNAME seen in @CITYNAME.", g_evilNames[arg2 - MT_DefeatRaymondo],
+            EVENT_LOG_APPEND_TEXT("@EVILNAME seen in @CITYNAME.", g_evilNames[arg2 - MT_DefeatRaymondo],
                             g_cityNames[arg1]);
         } else if (arg2 >= MT_ApprehendCriminal) {
             if (arg3 != 0) {
-                g_textFormatter.AppendText("Mr. @CHAR. @NPCNAME seen in @CITYNAME.", arg3,
+                EVENT_LOG_APPEND_TEXT("Mr. @CHAR. @NPCNAME seen in @CITYNAME.", arg3,
                                 g_criminalNames[arg2 - MT_ApprehendCriminal], g_cityNames[arg1]);
             } else {
-                g_textFormatter.AppendText("Mr. @NPCNAME seen in @CITYNAME.",
+                EVENT_LOG_APPEND_TEXT("Mr. @NPCNAME seen in @CITYNAME.",
                                 g_criminalNames[arg2 - MT_ApprehendCriminal], g_cityNames[arg1]);
             }
         } else {
-            g_textFormatter.AppendText("@TOP10 seen in @CITYNAME.", g_topPirateNames[arg2], g_cityNames[arg1]);
+            EVENT_LOG_APPEND_TEXT("@TOP10 seen in @CITYNAME.", g_topPirateNames[arg2], g_cityNames[arg1]);
         }
         break;
     case LE_BountyOfferedForCharacter:
         if (arg1 == BOUNTY_PRIVATEER_ANNOYS_GOVERNOR) {
-            g_textFormatter.AppendText("Gov. of @CITYNAME annoyed by @NATIONALITY privateer.", g_cityNames[arg2],
+            EVENT_LOG_APPEND_TEXT("Gov. of @CITYNAME annoyed by @NATIONALITY privateer.", g_cityNames[arg2],
                             (arg3 >> 8) & 0xff);
         } else if (arg1 == MT_ApprehendCriminal) {
-            g_textFormatter.AppendText("Wanted criminal hiding in @CITYNAME.", g_cityNames[arg2]);
+            EVENT_LOG_APPEND_TEXT("Wanted criminal hiding in @CITYNAME.", g_cityNames[arg2]);
         }
         break;
     }
-}
 
+#ifdef PIRATES_MODERN
+    // Publish once, after every fragment has succeeded. On failure the chain
+    // replays the complete legacy formatter sequence without re-running gameplay.
+    if (useEventLogUtf8) {
+        eventLogTextChain.PublishAndReset();
+    }
+#endif
+#undef EVENT_LOG_SET_TEXT
+#undef EVENT_LOG_APPEND_TEXT
+}
 void ShowLogbookPage(int backdrop, const char* backgroundImage, int showTypes, int unhideTypes, int x)
 {
     int importance = LI_News;
