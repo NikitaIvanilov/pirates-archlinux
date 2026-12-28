@@ -504,10 +504,12 @@ int main(int argc, char** argv) {
         file.available_length = static_cast<size_t>(std::strtoull(argv[3], NULL, 10));
         file.max_read = static_cast<size_t>(std::strtoull(argv[4], NULL, 10));
         WideString emptyWideSentinel;
-        const wchar_t* sharedEmptyWide = emptyWideSentinel.m_chars;
+        wchar_t* sharedEmptyWide = emptyWideSentinel.m_chars;
+        sharedEmptyWide[0] = 0x5a5a;
         Load(&file);
         int wideUsesSharedEmpty = file.m_wideText.m_chars == sharedEmptyWide
-                                  && sharedEmptyWide[0] == 0 ? 1 : 0;
+                                  && sharedEmptyWide[0] == 0x5a5a ? 1 : 0;
+        sharedEmptyWide[0] = 0;
         std::printf("%d %d %d %d %d %zu %d\t", file.m_bWide, file.m_textStart,
                     file.m_text.Length(), file.m_wideText.Length(), file.m_readPos, file.position,
                     wideUsesSharedEmpty);
