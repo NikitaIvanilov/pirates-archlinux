@@ -469,9 +469,12 @@ void TestC08RussianInventory(int inventory)
         const std::string otherReply = ExpectedUtf8Fragment(
             isOne ? kJewelryTwoAnswer : kJewelryOneAnswer,
             {Utf8FormatArgument::ListIndex(IT_Jewelry)});
-        Require(expectedRaw.find(selectedReply) != std::string::npos &&
+        const std::string o58Reply = ExpectedUtf8Fragment(kJewelryUmmmAnswer, {});
+        Require(!selectedReply.empty() && !otherReply.empty() &&
+                    selectedReply != otherReply && !o58Reply.empty() &&
+                    expectedRaw.find(selectedReply) != std::string::npos &&
                     expectedRaw.find(otherReply) == std::string::npos &&
-                    expectedRaw.find("Ummm, I wouldn't know where to look.") != std::string::npos,
+                    expectedRaw.find(o58Reply) != std::string::npos,
                 isOne
                     ? "inventory one must select APROP1 then O58 and must not select APROP2"
                     : "inventory two must select APROP2 then O58 and must not select APROP1");
@@ -882,20 +885,27 @@ void TestC02CapacityFallback()
 
 void TestC02EnglishRunOn()
 {
+    // A nation cannot be both at war and under a peace treaty with the same player.
+    // Exercise the two run-on lists in separate, internally consistent diplomacy states.
     const std::vector<int> wars = {NAT_Spanish, NAT_English, NAT_French, NAT_Dutch};
-    const std::vector<int> treaties = {NAT_Spanish, NAT_English, NAT_French};
-    SetDiplomacyScenario(wars, treaties, NAT_Pirate, R_Captain, LANGUAGE_ENGLISH_US);
-    const int expectedMask = (1 << NAT_Spanish) | (1 << NAT_English) |
-                             (1 << NAT_French) | (1 << NAT_Dutch);
-    Require(GovernorTestRunDiplomacySummary(0, 0, false, expectedMask, 4),
+    SetDiplomacyScenario(wars, {}, NAT_Pirate, R_Captain, LANGUAGE_ENGLISH_US);
+    const int expectedWarMask = (1 << NAT_Spanish) | (1 << NAT_English) |
+                                (1 << NAT_French) | (1 << NAT_Dutch);
+    Require(GovernorTestRunDiplomacySummary(0, 0, false, expectedWarMask, 4),
             "the English legacy route must preserve the four-nation war mask and count");
-    const std::string output(g_strBuffer);
-    Require(output.find("the evil Spanish,") != std::string::npos &&
-                output.find("the perfidious English,") != std::string::npos &&
-                output.find("the slimy French and the greedy Dutch.") != std::string::npos,
+    const std::string warOutput(g_strBuffer);
+    Require(warOutput.find("the evil Spanish,") != std::string::npos &&
+                warOutput.find("the perfidious English,") != std::string::npos &&
+                warOutput.find("the slimy French and the greedy Dutch.") != std::string::npos,
             "the English run-on war list must retain comma and final-and separators");
-    Require(output.find("We have a peace treaty with the Spanish,") != std::string::npos &&
-                output.find("the English and the French.") != std::string::npos,
+
+    const std::vector<int> treaties = {NAT_Spanish, NAT_English, NAT_French};
+    SetDiplomacyScenario({}, treaties, NAT_Pirate, R_Captain, LANGUAGE_ENGLISH_US);
+    Require(GovernorTestRunDiplomacySummary(0, 0, false, 0, 0),
+            "the English treaty-only route must preserve an empty war mask and enemy count");
+    const std::string treatyOutput(g_strBuffer);
+    Require(treatyOutput.find("We have a peace treaty with the Spanish,") != std::string::npos &&
+                treatyOutput.find("the English and the French.") != std::string::npos,
             "the English run-on treaty list must retain its heading, comma and final conjunction");
     Require(s_fallbackDiagnostics == 0,
             "the English C02 legacy route must not enter UTF-8 fallback");
