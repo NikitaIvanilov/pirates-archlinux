@@ -1794,7 +1794,7 @@ void RunLegacyOfferAndCompare(bool brig, int language, bool pirateDay)
     ConfigureBlockadeTraderWorld(brig ? NAT_Indian : NAT_English);
     g_textFormatter.m_language = language;
     g_bTalkLikeAPirateDay = pirateDay;
-    std::srand(0x4A31);
+    srand(0x4A31);
     const bool shown = GovernorTestRunBlockadeTraderOffer(0, 1, brig ? DIF_Adventurer : DIF_Journeyman, 0);
     Require(shown, "G3E-15 legacy path must preserve successful ship creation and dialogue");
     const std::string expected = brig ? LegacyBlockadeTextExpected() : LegacyTraderSightingExpected();
@@ -1809,10 +1809,10 @@ void RunLegacyOfferAndCompare(bool brig, int language, bool pirateDay)
 BlockadeTraderSnapshot RunBlockadeTraderSnapshot(bool brig, int failure)
 {
     ConfigureBlockadeTraderWorld(brig ? NAT_Indian : NAT_English);
-    std::srand(0x5D15);
+    srand(0x5D15);
     const bool shown = GovernorTestRunBlockadeTraderOffer(
         0, 1, brig ? DIF_Adventurer : DIF_Journeyman, failure);
-    const int nextRandom = std::rand();
+    const int nextRandom = rand();
     return CaptureBlockadeTraderSnapshot(shown, nextRandom);
 }
 
@@ -1821,14 +1821,14 @@ void TestG3E15DifficultyBoundaries()
     InitializeBlockadeTraderFixture(NAT_English);
     for (int difficulty = 0; difficulty <= DIF_Swashbuckler; ++difficulty) {
         ConfigureBlockadeTraderWorld(NAT_English);
-        std::srand(static_cast<unsigned int>(0x3100 + difficulty));
+        srand(static_cast<unsigned int>(0x3100 + difficulty));
         const bool brig = difficulty >= DIF_Adventurer;
         Require(GovernorTestRunBlockadeTraderOffer(0, 1, difficulty, 0),
                 "G3E-15 difficulty boundary must show its offer");
         const int expectedType = brig ? ST_Brig : g_ships[FLEET_SIZE].type;
         Require(g_ships[FLEET_SIZE].type == expectedType,
                 "G3E-15 difficulty boundary must select Brig at Adventurer and trader below it");
-        const BlockadeTraderSnapshot result = CaptureBlockadeTraderSnapshot(true, std::rand());
+        const BlockadeTraderSnapshot result = CaptureBlockadeTraderSnapshot(true, rand());
         VerifyGovernorOfferSuccess(result, brig);
     }
 }
@@ -1837,7 +1837,7 @@ void TestG3E15RussianText()
 {
     InitializeBlockadeTraderFixture(NAT_Indian);
     ConfigureBlockadeTraderWorld(NAT_Indian);
-    std::srand(0x40);
+    srand(0x40);
     Require(GovernorTestRunBlockadeTraderOffer(0, 1, DIF_Adventurer, 0),
             "O40 Russian blockade offer must be shown");
     const std::string expectedBrig =
@@ -1849,7 +1849,7 @@ void TestG3E15RussianText()
     bool foundCoastalBarque = false;
     for (unsigned int seed = 0; seed < 256 && !foundCoastalBarque; ++seed) {
         ConfigureBlockadeTraderWorld(NAT_English);
-        std::srand(seed);
+        srand(seed);
         Require(GovernorTestRunBlockadeTraderOffer(0, 1, DIF_Journeyman, 0),
                 "O41 Russian trader sighting must be shown");
         if (g_ships[FLEET_SIZE].type == ST_CoastalBarque) {
@@ -1874,7 +1874,7 @@ void TestG3E15TraderClassCoverage()
     for (unsigned int seed = 0; seed < 256 &&
          !(sawCoastalBarque && sawBarque && sawOceanBarque); ++seed) {
         ConfigureBlockadeTraderWorld(NAT_English);
-        std::srand(seed);
+        srand(seed);
         Require(GovernorTestRunBlockadeTraderOffer(0, 1, DIF_Journeyman, 0),
                 "O41 class coverage must successfully spawn a trader");
         const int selected = g_ships[FLEET_SIZE].type;
