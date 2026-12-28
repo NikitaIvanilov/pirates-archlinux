@@ -738,9 +738,11 @@ def cpp_string(value: str) -> str:
 
 
 def hash33(data: bytes) -> int:
+    # Mirror the production C++ loop over char, including sign extension on Linux.
     value = 0
     for byte in data:
-        value = (value * 33 + byte) & 0xFFFFFFFF
+        signed_byte = byte if byte < 0x80 else byte - 0x100
+        value = (value * 33 + signed_byte) & 0xFFFFFFFF
     return value
 
 
