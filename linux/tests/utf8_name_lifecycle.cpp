@@ -35,9 +35,10 @@ void TestSignupResetAndReconciliation() {
     Require(std::strcmp(g_cityNames[0].text.m_chars, "City_signup_0") == 0,
             "production city publisher did not publish the new career");
 
-    // Observe the exact interval between production publication and save preparation.
-    // ResetUtf8NamesFromLegacy ran before LoadCityNames, so retain its city snapshot and
-    // compare every slot against the newly published 128-slot legacy table.
+    // Characterization test for the current R3 interval: this assertion deliberately
+    // requires the UTF-8 store to remain at its pre-load reset values until SaveGame.
+    // If production synchronization is later added after successful publication, update
+    // this expectation rather than treating the changed behavior as an accidental regression.
     bool staleCitySlotObserved = false;
     for (std::size_t i = 0; i < CITY_COUNT; ++i) {
         const std::string expected = i < 47 ? "City_signup_" + std::to_string(i) : "";
