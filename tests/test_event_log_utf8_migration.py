@@ -761,7 +761,7 @@ class EventLogUtf8MigrationTests(unittest.TestCase):
         # Add a test-only counter while retaining the complete production lookup body.
         lookup = lookup.replace(
             "bool StringTable::LookupUtf8(unsigned int keyHash, Utf8Text* out) {",
-            "bool StringTable::LookupUtf8(unsigned int keyHash, Utf8Text* out) {\\n    ++lookupCalls;",
+            "bool StringTable::LookupUtf8(unsigned int keyHash, Utf8Text* out) {\n    ++lookupCalls;",
             1,
         )
 
