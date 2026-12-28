@@ -93,6 +93,10 @@ require(BUILD.count("text.AppendLiteral(source, [] {") == 3,
         "O54, O55 and O58 must remain three distinct AppendText-equivalent fragments")
 require(BUILD.count(token_call) == 2,
         "O56/APROP1 and O57/APROP2 must remain separate typed ListIndex operations")
+require("GovernorPackage3ERecordJewelryOperation(55)" in BUILD and
+        "GovernorPackage3ERecordJewelryOperation(56)" in BUILD and
+        "GovernorPackage3ERecordJewelryOperation(57)" in BUILD,
+        "the test-only trace must observe the actual O55/O56/O57 production branches")
 require("GovernorRankArgument(rankIndex), TownUtf8Chain::Argument::Name(g_playerName)" in BUILD,
         "O53 must use typed RANK then validated PCNAME arguments")
 require("g_textFormatter.SetText(s_governorJewelryOpening, rankIndex, g_playerName);" in BUILD,
