@@ -438,13 +438,13 @@ static void BuildGovernorDiplomacySummaryUtf8(TownUtf8Chain& text, CityStats& st
     int warCount = 0;
     for (int other = 0; other < NAT_Pirate; ++other) {
         if (RelationOf(stats.nation, other) == WP_War) {
+            atWarMask |= 1 << other;
             warCount++;
         }
     }
     enemies = 0;
     for (int other = 0; other < NAT_Pirate; ++other) {
         if (RelationOf(stats.nation, other) == WP_War) {
-            atWarMask |= 1 << other;
             if (!runOn) {
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
                 const char* bullet = s_governorDiplomacyTestFailure == 2 ? "\xC0" : "\n- ";
@@ -705,14 +705,15 @@ static void ShowGovernorDiplomacySummary(CityStats& stats, int& atWarMask, int& 
 }
 
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-bool GovernorTestRunDiplomacySummary(int cityIndex, int failOperation)
+bool GovernorTestRunDiplomacySummary(int cityIndex, int failOperation,
+                                      int expectedAtWarMask, int expectedEnemies)
 {
     s_governorDiplomacyTestFailure = failOperation;
     int atWarMask = 0;
     int enemies = 0;
     ShowGovernorDiplomacySummary(g_cityStats[cityIndex], atWarMask, enemies);
     s_governorDiplomacyTestFailure = 0;
-    return atWarMask >= 0 && enemies >= 0;
+    return atWarMask == expectedAtWarMask && enemies == expectedEnemies;
 }
 #endif
 
