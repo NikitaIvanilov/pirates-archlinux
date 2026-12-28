@@ -24,7 +24,7 @@ bool GovernorTestRunPromotion(int cityIndex, int failOperation);
 bool GovernorTestRunFencingMasterOffer(int cityIndex, unsigned int gameFlags,
                                        int difficulty, int choice, int failOperation);
 bool GovernorTestRunJewelryRequest(int cityIndex, int inventory, int choice, int failOperation);
-bool GovernorTestRunDiplomacySummary(int cityIndex, int failOperation,
+bool GovernorTestRunDiplomacySummary(int cityIndex, int failOperation, bool forceLegacy,
                                       int expectedAtWarMask, int expectedEnemies);
 
 float g_pendingScreenFlash = 0.0f;
@@ -811,15 +811,13 @@ void VerifyDiplomacyParity(const std::vector<int>& wars, const std::vector<int>&
     int expectedMask = 0;
     for (int other : wars) expectedMask |= 1 << other;
 
-    // Capture the original CP1251 legacy replay for fallback, then compare successful staging with UTF-8 output.
-    g_bTalkLikeAPirateDay = true;
-    Require(GovernorTestRunDiplomacySummary(0, 0, expectedMask, static_cast<int>(wars.size())),
+    // Capture the original CP1251 legacy replay without enabling Pirate-Day text transformations.
+    Require(GovernorTestRunDiplomacySummary(0, 0, true, expectedMask, static_cast<int>(wars.size())),
             "the legacy C02 path must preserve its war mask and enemy count");
     const std::string expectedLegacy(g_strBuffer);
 
     g_strBuffer[0] = '\0';
-    g_bTalkLikeAPirateDay = false;
-    Require(GovernorTestRunDiplomacySummary(0, failOperation, expectedMask,
+    Require(GovernorTestRunDiplomacySummary(0, failOperation, false, expectedMask,
                                             static_cast<int>(wars.size())),
             "the UTF-8 C02 path must preserve its war mask and enemy count");
     const std::string expected = failOperation == 0
@@ -866,14 +864,12 @@ void TestC02CapacityFallback()
     SetDiplomacyScenario({}, {NAT_Spanish}, NAT_Pirate, R_Captain);
     SetOversizedLegacyDiplomacyNationality();
 
-    g_bTalkLikeAPirateDay = true;
-    Require(GovernorTestRunDiplomacySummary(0, 0, 0, 0),
+    Require(GovernorTestRunDiplomacySummary(0, 0, true, 0, 0),
             "the oversized C02 legacy fixture must preserve empty-war outputs");
     const std::string expectedLegacy(g_strBuffer);
 
     g_strBuffer[0] = '\0';
-    g_bTalkLikeAPirateDay = false;
-    Require(GovernorTestRunDiplomacySummary(0, 0, 0, 0),
+    Require(GovernorTestRunDiplomacySummary(0, 0, false, 0, 0),
             "C02 capacity fallback must preserve empty-war outputs");
     Require(s_fallbackDiagnostics == 1,
             "an oversized UTF-8 NATIONALITY token must trigger one whole-chain fallback");
@@ -891,7 +887,7 @@ void TestC02EnglishRunOn()
     SetDiplomacyScenario(wars, treaties, NAT_Pirate, R_Captain, LANGUAGE_ENGLISH_US);
     const int expectedMask = (1 << NAT_Spanish) | (1 << NAT_English) |
                              (1 << NAT_French) | (1 << NAT_Dutch);
-    Require(GovernorTestRunDiplomacySummary(0, 0, expectedMask, 4),
+    Require(GovernorTestRunDiplomacySummary(0, 0, false, expectedMask, 4),
             "the English legacy route must preserve the four-nation war mask and count");
     const std::string output(g_strBuffer);
     Require(output.find("the evil Spanish,") != std::string::npos &&
