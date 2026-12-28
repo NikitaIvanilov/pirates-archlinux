@@ -33,7 +33,9 @@ class GovernorG3E15SourceContract(unittest.TestCase):
         self.assertIn("SpawnShip(cityIndex, ST_Brig)", helper)
         self.assertIn("SpawnTradeShip(cityIndex)", helper)
         self.assertIn("rand() % s_governorShipTiers * s_governorShipClasses + ST_CoastalBarque", helper)
-        speak = extract_function(GOVERNOR, "void SpeakToLeader(")
+        speak_start = GOVERNOR.index("void SpeakToLeader(")
+        speak_end = GOVERNOR.index("fencingMaster:", speak_start)
+        speak = GOVERNOR[speak_start:speak_end]
         for condition in (
             "g_player.allegiance == stats.nation",
             "GetRoughDistanceBetweenCities(enemyCity, cityIndex) > s_governorBlockadeMinDistance",
