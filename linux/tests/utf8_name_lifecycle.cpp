@@ -28,6 +28,7 @@ void TestSignupResetAndReconciliation() {
     g_textFormatter.m_language = LANGUAGE_RUSSIAN;
     SetRecord(g_playerName, "Signup captain", NG_FEMALE, 0);
     Require(ResetUtf8NamesFromLegacy(), "production signup reset failed");
+    const auto resetCityNames = GetUtf8Names().cityNames;
 
     cityVersion = "signup";
     Require(LoadCityNames(), "production signup city-table load failed");
@@ -37,7 +38,6 @@ void TestSignupResetAndReconciliation() {
     // Observe the exact interval between production publication and save preparation.
     // ResetUtf8NamesFromLegacy ran before LoadCityNames, so retain its city snapshot and
     // compare every slot against the newly published 128-slot legacy table.
-    const auto resetCityNames = GetUtf8Names().cityNames;
     bool staleCitySlotObserved = false;
     for (std::size_t i = 0; i < CITY_COUNT; ++i) {
         const std::string expected = i < 47 ? "City_signup_" + std::to_string(i) : "";
