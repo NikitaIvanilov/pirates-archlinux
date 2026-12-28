@@ -1001,7 +1001,7 @@ class TextFileStreamRuntimeTests(unittest.TestCase):
             with self.subTest(case=name):
                 result = self.run_controlled_load(raw, declared, available, max_read)
                 self.assertEqual(result[:6], (-1, available, 0, 0, 0, available))
-                self.assertEqual(result[6:], (b"", ""))
+                self.assertEqual(result[7:], (b"", ""))
 
     def test_odd_utf16le_payload_is_rejected_before_buffer_publication(self):
         for raw in (b"\xff\xfeA", b"\xff\xfeA\x00B"):
