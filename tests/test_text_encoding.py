@@ -503,9 +503,14 @@ int main(int argc, char** argv) {
         file.declared_length = static_cast<DWORD>(std::strtoul(argv[2], NULL, 10));
         file.available_length = static_cast<size_t>(std::strtoull(argv[3], NULL, 10));
         file.max_read = static_cast<size_t>(std::strtoull(argv[4], NULL, 10));
+        WideString emptyWideSentinel;
+        const wchar_t* sharedEmptyWide = emptyWideSentinel.m_chars;
         Load(&file);
-        std::printf("%d %d %d %d %d %zu\t", file.m_bWide, file.m_textStart,
-                    file.m_text.Length(), file.m_wideText.Length(), file.m_readPos, file.position);
+        int wideUsesSharedEmpty = file.m_wideText.m_chars == sharedEmptyWide
+                                  && sharedEmptyWide[0] == 0 ? 1 : 0;
+        std::printf("%d %d %d %d %d %zu %d\t", file.m_bWide, file.m_textStart,
+                    file.m_text.Length(), file.m_wideText.Length(), file.m_readPos, file.position,
+                    wideUsesSharedEmpty);
         PrintNarrow(file.m_text);
         std::printf("\t");
         PrintWide(file.m_wideText);
@@ -952,8 +957,9 @@ class TextFileStreamRuntimeTests(unittest.TestCase):
         wide, text_start, narrow_length, wide_length, read_pos, raw_pos = (
             int(value) for value in header.split()
         )
+        wide_uses_shared_empty = int(header.split()[6])
         return (wide, text_start, narrow_length, wide_length, read_pos, raw_pos,
-                bytes.fromhex(narrow_hex), wide_hex)
+                wide_uses_shared_empty, bytes.fromhex(narrow_hex), wide_hex)
 
     def test_load_text_fully_reads_short_utf8_and_utf16le_chunks(self):
         utf8 = b"\xef\xbb\xbf" + "café € 🦜".encode("utf-8")
@@ -964,17 +970,17 @@ class TextFileStreamRuntimeTests(unittest.TestCase):
             with self.subTest(encoding="UTF-8", max_read=max_read):
                 result = self.run_controlled_load(utf8, len(utf8), len(utf8), max_read)
                 self.assertEqual(result[:6], (0, 3, len(utf8) - 3, 0, 0, len(utf8)))
-                self.assertEqual(result[6], utf8[3:])
-                self.assertEqual(result[7], "")
+                self.assertEqual(result[7], utf8[3:])
+                self.assertEqual(result[8], "")
             with self.subTest(encoding="UTF-16LE", max_read=max_read):
                 result = self.run_controlled_load(utf16, len(utf16), len(utf16), max_read)
                 self.assertEqual(result[:6], (1, 2, 0, len(utf16_payload) // 2, 0, len(utf16)))
-                self.assertEqual(result[6], b"")
+                self.assertEqual(result[7], b"")
                 expected_units = "".join(
                     f"{int.from_bytes(utf16_payload[i:i + 2], 'little'):04x}"
                     for i in range(0, len(utf16_payload), 2)
                 )
-                self.assertEqual(result[7], expected_units)
+                self.assertEqual(result[8], expected_units)
 
     def test_early_eof_rejects_truncated_narrow_and_wide_payloads_atomically(self):
         cases = (
@@ -985,7 +991,7 @@ class TextFileStreamRuntimeTests(unittest.TestCase):
             with self.subTest(encoding=name):
                 result = self.run_controlled_load(raw, declared, available, max_read)
                 self.assertEqual(result[:6], (-1, 3 if name == "narrow" else 2, 0, 0, 0, available))
-                self.assertEqual(result[6:], (b"", ""))
+                self.assertEqual(result[7:], (b"", ""))
 
     def test_partial_bom_and_probe_eof_are_rejected_deterministically(self):
         cases = (
@@ -1008,7 +1014,7 @@ class TextFileStreamRuntimeTests(unittest.TestCase):
     def test_empty_utf16le_bom_loads_an_empty_wide_buffer(self):
         raw = b"\xff\xfe"
         result = self.run_controlled_load(raw, len(raw), len(raw), 1)
-        self.assertEqual(result, (1, 2, 0, 0, 0, 2, b"", ""))
+        self.assertEqual(result, (1, 2, 0, 0, 0, 2, 1, b"", ""))
 
 
 
