@@ -669,6 +669,7 @@ int main() {
 
     TestRussianTranslationAndLiteralPath(__DATE_HASH__, __IMMIGRANTS_HASH__);
     TestAllEventGroupsAndVariants();
+    std::printf("event groups and variants exercised\\n");
     TestLegacyGates();
     TestAtomicFallbackAndNoGameplayReplay();
 
@@ -834,10 +835,11 @@ class EventLogUtf8MigrationTests(unittest.TestCase):
 
     def test_exactly_75_production_formatter_operations_are_staged(self):
         switch_body = self.event_function[self.event_function.index("*pImportance = LI_News;"):]
-        self.assertEqual(len(re.findall(r"\bEVENT_LOG_SET_TEXT\s*\(", switch_body)), 1)
-        self.assertEqual(len(re.findall(r"\bEVENT_LOG_APPEND_TEXT\s*\(", switch_body)), 74)
-        self.assertIn("FormatUtf8Literal", (ROOT / "src/town/TavernUtf8Chain.h").read_text(encoding="utf-8"))
-        self.assertIn("FormatUtf8(source", (ROOT / "src/town/TavernUtf8Chain.h").read_text(encoding="utf-8"))
+        self.assertEqual(len(re.findall(r"(?m)^\s*EVENT_LOG_SET_TEXT\s*\(", switch_body)), 1)
+        self.assertEqual(len(re.findall(r"(?m)^\s*EVENT_LOG_APPEND_TEXT\s*\(", switch_body)), 74)
+        chain = (ROOT / "src/town/TownUtf8Chain.h").read_text(encoding="utf-8")
+        self.assertIn("FormatUtf8Literal(source", chain)
+        self.assertIn("g_textFormatter.FormatUtf8(source", chain)
 
     def test_production_event_log_and_formatter_runtime(self):
         result = subprocess.run(
