@@ -771,7 +771,9 @@ class EventLogUtf8MigrationTests(unittest.TestCase):
             if token not in sections:
                 raise AssertionError(f"EventLog token @{token} has no text.ini section")
         for token, expected in EXPECTED_TOKEN_TYPES.items():
-            self.assertEqual(sections.get(token, {}).get("type"), expected, token)
+            actual = sections.get(token, {}).get("type")
+            if actual != expected:
+                raise AssertionError(f"Unexpected text.ini token type for @{token}: {actual!r} != {expected!r}")
         if not source_tokens.issubset(EXPECTED_TOKEN_TYPES):
             raise AssertionError(f"Add explicit expected token types: {sorted(source_tokens - set(EXPECTED_TOKEN_TYPES))}")
 
