@@ -34,6 +34,24 @@ void TestSignupResetAndReconciliation() {
     Require(std::strcmp(g_cityNames[0].text.m_chars, "City_signup_0") == 0,
             "production city publisher did not publish the new career");
 
+    // Observe the exact interval between production publication and save preparation.
+    // ResetUtf8NamesFromLegacy ran before LoadCityNames, so retain its city snapshot and
+    // compare every slot against the newly published 128-slot legacy table.
+    const auto resetCityNames = GetUtf8Names().cityNames;
+    bool staleCitySlotObserved = false;
+    for (std::size_t i = 0; i < CITY_COUNT; ++i) {
+        const std::string expected = i < 47 ? "City_signup_" + std::to_string(i) : "";
+        const std::string legacy = g_cityNames[i].text.m_chars;
+        const std::string utf8 = GetUtf8Names().cityNames[i];
+        Require(legacy == expected,
+                "production city publisher produced an unexpected city slot");
+        Require(utf8 == resetCityNames[i],
+                "LoadCityNames unexpectedly changed the reset UTF-8 city store");
+        if (utf8 != expected) staleCitySlotObserved = true;
+    }
+    Require(staleCitySlotObserved,
+            "signup load did not reproduce the pre-reconciliation city-name interval");
+
     // Exercise the real pre-persistence route rather than calling reconciliation
     // directly: SaveGame must reconcile the city table before opening the file.
     PrepareSaveWorld();
