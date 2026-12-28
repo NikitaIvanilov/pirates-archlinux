@@ -606,7 +606,8 @@ set_tests_properties(game.formatter_package_3e.governor.c08_source_contract PROP
 
 foreach(case_name IN ITEMS
     c02_diplomacy_parity
-    c02_atomic_fallback)
+    c02_atomic_fallback
+    c02_english_run_on)
   add_test(NAME game.formatter_package_3e.governor.${case_name}
     COMMAND formatter_package_3e_governor_check ${case_name})
   set_tests_properties(game.formatter_package_3e.governor.${case_name} PROPERTIES
