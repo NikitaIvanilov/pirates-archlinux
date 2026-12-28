@@ -112,9 +112,11 @@ def cpp_string(value: str) -> str:
 
 
 def hash33(data: bytes) -> int:
+    # Match TextFormatter::FormatUtf8, which accumulates legacySourceKey as char.
     result = 0
     for byte in data:
-        result = (result * 33 + byte) & 0xFFFFFFFF
+        signed_byte = byte if byte < 0x80 else byte - 0x100
+        result = (result * 33 + signed_byte) & 0xFFFFFFFF
     return result
 
 
