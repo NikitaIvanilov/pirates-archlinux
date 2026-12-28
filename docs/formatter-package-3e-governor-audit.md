@@ -597,6 +597,7 @@ The formatter helper returns atWarMask and enemies through the same references c
 
 The existing formatter_package_3e_governor_check target now includes:
 - Russian parity cases for empty, one-, multiple- and four-nation war/treaty lists, rank variants and mixed war/treaty states.
+- An English run-on legacy case covering four wars and three treaties, including comma and final-conjunction output.
 - Exact comparison against the original Russian legacy output after WordWrap(48, 0).
 - Atomic fallback cases for the opening fragment, war-list separator/item, typed treaty nationality and final newline.
 - Assertions that atWarMask and enemies remain unchanged.
