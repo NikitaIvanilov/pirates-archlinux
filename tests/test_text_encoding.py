@@ -954,10 +954,9 @@ class TextFileStreamRuntimeTests(unittest.TestCase):
             "load-controlled", raw, declared_length, available_length, max_read
         )[0]
         header, narrow_hex, wide_hex = line.split("\t")
-        wide, text_start, narrow_length, wide_length, read_pos, raw_pos = (
+        wide, text_start, narrow_length, wide_length, read_pos, raw_pos, wide_uses_shared_empty = (
             int(value) for value in header.split()
         )
-        wide_uses_shared_empty = int(header.split()[6])
         return (wide, text_start, narrow_length, wide_length, read_pos, raw_pos,
                 wide_uses_shared_empty, bytes.fromhex(narrow_hex), wide_hex)
 
