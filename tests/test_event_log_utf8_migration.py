@@ -168,8 +168,8 @@ struct NameRecord {
 };
 
 enum {
-    CITY_COUNT = 64, FLEET_SIZE = 8, TOP_PIRATE_COUNT = 10,
-    TICKS_PER_MONTH = 1,
+    CITY_COUNT = 128, FLEET_SIZE = 8, TOP_PIRATE_COUNT = 10,
+    TICKS_PER_MONTH = 6000,
     NATION_SLOTS = __NATION_SLOTS__,
     NATION_ADJECTIVE_LIST_COUNT = __NATION_ADJECTIVE_LIST_COUNT__,
     SPECIAL_ITEM_COUNT = __SPECIAL_ITEM_COUNT__,
@@ -426,7 +426,7 @@ static int LegacyCalls() { return g_legacySetCalls + g_legacyAppendCalls; }
 static void RunCase(const char* label, int eventType, int arg1, int arg2, int arg3,
                     int expectedImportance, const char* expectedText = nullptr) {
     g_eventLog[7].type = eventType;
-    g_eventLog[7].time = 12;
+    g_eventLog[7].time = 12 * TICKS_PER_MONTH;
     std::strcpy(g_strBuffer, "STALE-BUFFER");
     const int legacyBefore = LegacyCalls();
     const int lookupsBefore = g_stringTable.lookupCalls;
@@ -457,7 +457,7 @@ static void TestRussianTranslationAndLiteralPath(unsigned int dateHash, unsigned
     ResetLegacy();
 
     g_eventLog[7].type = LE_ImmigrantsFlockingToCity;
-    g_eventLog[7].time = 12;
+    g_eventLog[7].time = 12 * TICKS_PER_MONTH;
     std::strcpy(g_strBuffer, "STALE-BUFFER");
     int importance = -1;
     FormatLogbookEntry(0, 7, 0, 0, &importance);
@@ -466,7 +466,7 @@ static void TestRussianTranslationAndLiteralPath(unsigned int dateHash, unsigned
     Check(importance == LI_News && LegacyCalls() == 0, "Russian success does not enter legacy fallback");
 
     g_eventLog[7].type = LE_PlayerDefeatedMontalban;
-    g_eventLog[7].time = 12;
+    g_eventLog[7].time = 12 * TICKS_PER_MONTH;
     std::strcpy(g_strBuffer, "STALE-BUFFER");
     FormatLogbookEntry(0, 7, 0, 0, &importance);
     Check(std::string(g_strBuffer).find("Vanquished the Marquis Montalban!") != std::string::npos,
@@ -596,7 +596,7 @@ static void TestLegacyGates() {
         std::strcpy(g_strBuffer, "STALE-BUFFER");
         int importance = -1;
         g_eventLog[7].type = LE_ImmigrantsFlockingToCity;
-        g_eventLog[7].time = 12;
+        g_eventLog[7].time = 12 * TICKS_PER_MONTH;
         FormatLogbookEntry(0, 7, 0, 0, &importance);
         Check(g_legacySetCalls == 1 && g_legacyAppendCalls == 1, label);
         Check(g_stringTable.lookupCalls == lookupsBefore, "legacy gate bypasses UTF-8 formatter APIs");
@@ -616,7 +616,7 @@ static void TestLegacyGates() {
     std::strcpy(g_strBuffer, "STALE-BUFFER");
     int missingTableImportance = -1;
     g_eventLog[7].type = LE_ImmigrantsFlockingToCity;
-    g_eventLog[7].time = 12;
+    g_eventLog[7].time = 12 * TICKS_PER_MONTH;
     FormatLogbookEntry(0, 7, 0, 0, &missingTableImportance);
     Check(g_legacySetCalls == 1 && g_legacyAppendCalls == 1, "missing string table stays legacy");
     Check(g_stringTable.lookupCalls == lookupsBeforeMissingTable, "missing string table bypasses UTF-8 lookup");
@@ -639,7 +639,7 @@ static void TestAtomicFallbackAndNoGameplayReplay() {
     ResetLegacy();
     std::strcpy(g_strBuffer, "STALE-BUFFER");
     g_eventLog[7].type = LE_PlayerDefeatedMontalban;
-    g_eventLog[7].time = 12;
+    g_eventLog[7].time = 12 * TICKS_PER_MONTH;
     int importance = -1;
     FormatLogbookEntry(0, 7, 0, 0, &importance);
     Check(g_legacySetCalls == 1 && g_legacyAppendCalls == 1, "initial-fragment failure replays the whole record");
@@ -656,7 +656,7 @@ static void TestAtomicFallbackAndNoGameplayReplay() {
     ResetLegacy();
     std::strcpy(g_strBuffer, "STALE-BUFFER");
     g_eventLog[7].type = LE_PlayerAttackedShip;
-    g_eventLog[7].time = 12;
+    g_eventLog[7].time = 12 * TICKS_PER_MONTH;
     importance = -1;
     const int lookupsBefore = g_stringTable.lookupCalls;
     FormatLogbookEntry((1 << 8) | 2, 7, 0, 0, &importance);
@@ -674,7 +674,7 @@ static void TestAtomicFallbackAndNoGameplayReplay() {
     g_closestCalls = 0;
     std::strcpy(g_strBuffer, "STALE-BUFFER");
     g_eventLog[7].type = LE_TopPirateBasedInCity;
-    g_eventLog[7].time = 12;
+    g_eventLog[7].time = 12 * TICKS_PER_MONTH;
     FormatLogbookEntry(0, 7, 0, 0, &importance);
     Check(g_closestCalls == 1, "formatting fallback does not replay GetClosestCity");
     Check(g_legacySetCalls == 1 && g_legacyAppendCalls == 1, "top-pirate chain fallback remains atomic");
