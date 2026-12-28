@@ -24,6 +24,8 @@ bool GovernorTestRunPromotion(int cityIndex, int failOperation);
 bool GovernorTestRunFencingMasterOffer(int cityIndex, unsigned int gameFlags,
                                        int difficulty, int choice, int failOperation);
 bool GovernorTestRunJewelryRequest(int cityIndex, int inventory, int choice, int failOperation);
+bool GovernorTestRunDiplomacySummary(int cityIndex, int failOperation,
+                                      int expectedAtWarMask, int expectedEnemies);
 
 float g_pendingScreenFlash = 0.0f;
 Sound2D* g_sceneSpeech = nullptr;
@@ -729,6 +731,73 @@ void TestFencingMasterAtomicFallback(int failOperation)
             "formatter fallback must not change the scratch choice into a duel");
 }
 
+
+void SetDiplomacyScenario(const std::vector<int>& wars, const std::vector<int>& treaties,
+                          int nation, int rank)
+{
+    Initialize(nation, rank);
+    g_cityStats[0].nation = static_cast<eNation>(nation);
+    g_textFormatter.m_language = LANGUAGE_RUSSIAN;
+    g_bTalkLikeAPirateDay = false;
+    std::memset(g_warPeace, 0, sizeof(g_warPeace));
+    for (int other : wars) {
+        g_warPeace[nation * 8 + other] = WP_War;
+    }
+    for (int other : treaties) {
+        g_warPeace[nation * 8 + other] = WP_PeaceTreaty;
+    }
+}
+
+void VerifyDiplomacyParity(const std::vector<int>& wars, const std::vector<int>& treaties,
+                           int nation, int rank, int failOperation = 0)
+{
+    SetDiplomacyScenario(wars, treaties, nation, rank);
+    int expectedMask = 0;
+    for (int other : wars) expectedMask |= 1 << other;
+
+    // Capture the exact original Russian legacy output, then compare the UTF-8 chain and fallback to it.
+    g_bTalkLikeAPirateDay = true;
+    Require(GovernorTestRunDiplomacySummary(0, 0, expectedMask, static_cast<int>(wars.size())),
+            "the legacy C02 path must preserve its war mask and enemy count");
+    const std::string expected(g_strBuffer);
+
+    g_strBuffer[0] = '\0';
+    g_bTalkLikeAPirateDay = false;
+    Require(GovernorTestRunDiplomacySummary(0, failOperation, expectedMask,
+                                            static_cast<int>(wars.size())),
+            "the UTF-8 C02 path must preserve its war mask and enemy count");
+    Require(std::string(g_strBuffer) == expected,
+            failOperation == 0
+                ? "the Russian UTF-8 C02 chain must exactly match legacy wrapped output"
+                : "a failed C02 fragment must discard the staged prefix and replay the complete legacy chain");
+    Require(s_fallbackDiagnostics == (failOperation == 0 ? 0 : 1),
+            "C02 must publish once on success and emit one diagnostic for whole-chain fallback");
+}
+
+void TestC02DiplomacyParity()
+{
+    VerifyDiplomacyParity({}, {}, NAT_Pirate, R_None);
+    VerifyDiplomacyParity({NAT_Spanish}, {}, NAT_Pirate, R_Captain);
+    VerifyDiplomacyParity({NAT_Spanish, NAT_English}, {NAT_French}, NAT_Pirate, R_Captain);
+    VerifyDiplomacyParity({NAT_Spanish, NAT_English, NAT_French}, {NAT_Dutch}, NAT_Pirate, R_None);
+    VerifyDiplomacyParity({NAT_Spanish, NAT_English, NAT_French, NAT_Dutch}, {}, NAT_Pirate, R_Captain);
+    VerifyDiplomacyParity({}, {NAT_Spanish, NAT_English, NAT_French, NAT_Dutch}, NAT_Pirate, R_None);
+}
+
+void TestC02AtomicFallback()
+{
+    VerifyDiplomacyParity({NAT_Spanish, NAT_English, NAT_French}, {NAT_Dutch},
+                          NAT_Pirate, R_Captain, 1);
+    VerifyDiplomacyParity({NAT_Spanish, NAT_English, NAT_French}, {NAT_Dutch},
+                          NAT_Pirate, R_Captain, 2);
+    VerifyDiplomacyParity({NAT_Spanish, NAT_English, NAT_French}, {NAT_Dutch},
+                          NAT_Pirate, R_Captain, 3);
+    VerifyDiplomacyParity({NAT_Spanish, NAT_English}, {NAT_French, NAT_Dutch},
+                          NAT_Pirate, R_Captain, 6);
+    VerifyDiplomacyParity({}, {NAT_Spanish, NAT_English, NAT_French, NAT_Dutch},
+                          NAT_Pirate, R_None, 8);
+}
+
 void TestFencingMasterConditionAndPracticeChoice()
 {
     InitializeFencingMaster();
@@ -954,6 +1023,10 @@ int main(int argc, char** argv)
             TestC08AtomicFallback(6);
         } else if (scenario == "c08_copy_capacity_fallback") {
             TestC08CopyCapacityFallback();
+        } else if (scenario == "c02_diplomacy_parity") {
+            TestC02DiplomacyParity();
+        } else if (scenario == "c02_atomic_fallback") {
+            TestC02AtomicFallback();
         } else {
             throw std::runtime_error("unknown Governor formatter scenario: " + scenario);
         }
