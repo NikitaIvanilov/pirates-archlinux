@@ -545,7 +545,7 @@ static void TestAllEventGroupsAndVariants() {
 
     CASE("promoted rank", LE_PlayerGotPromoted, (1 << 4) | 2, 0, 0, LI_PlayerDeed, "Капитан");
     CASE("letter of marque", LE_PlayerGotPromoted, 1 << 4, 0, 0, LI_News, "Letter of Marque");
-    CASE("plunder one nation", LE_PlayerGotPromoted, 1 << 4, 1, 0, LI_News, "английский");
+    CASE("plunder one nation", LE_PlayerGotPromoted, 1 << 4, 1, 0, LI_News, "испанский");
     CASE("plunder two nations", LE_PlayerGotPromoted, 1 << 4, 3, 0, LI_News, "and");
     CASE("plunder three nations", LE_PlayerGotPromoted, 1 << 4, 7, 0, LI_News, "ships");
 
@@ -773,7 +773,7 @@ class EventLogUtf8MigrationTests(unittest.TestCase):
         # Add a test-only counter while retaining the complete production lookup body.
         lookup = lookup.replace(
             "bool StringTable::LookupUtf8(unsigned int keyHash, Utf8Text* out) {",
-            "bool StringTable::LookupUtf8(unsigned int keyHash, Utf8Text* out) {\n    ++lookupCalls;",
+            "bool StringTable::LookupUtf8(unsigned int keyHash, Utf8Text* out) {\n    ++lookupCalls; std::fprintf(stderr, \"LookupUtf8 hash=%08X\\\\n\", keyHash);",
             1,
         )
 
@@ -845,7 +845,7 @@ class EventLogUtf8MigrationTests(unittest.TestCase):
         driver = driver.replace("__EVENT_LOG_FUNCTION__", cls.event_function)
         driver = driver.replace("__TOKEN_SETUP__", "static void AddAllTokens() {\n" + "\n".join(setup) + "\n}")
         date_key = sections["MONTH"]["values"][0].encode("cp1251") + b" @__NUM0: "
-        event_key = b"immigrants are flocking to @CITYNAME__FEMALE0"
+        event_key = b"Immigrants are flocking to @CITYNAME__FEMALE0."
         driver = driver.replace("__DATE_HASH__", f"0x{hash33(date_key):08X}u")
         driver = driver.replace("__IMMIGRANTS_HASH__", f"0x{hash33(event_key):08X}u")
         driver = driver.replace("__CITY_NAME__", cpp_string("Гавана"))
