@@ -391,9 +391,15 @@ class FileStream {
 public:
     std::string raw;
     size_t position = 0;
+    size_t available_length = static_cast<size_t>(-1);
+    size_t max_read = static_cast<size_t>(-1);
+    DWORD declared_length = 0;
+    bool override_declared_length = false;
     int mode = FM_Read;
 
-    DWORD GetLength() const { return static_cast<DWORD>(raw.size()); }
+    DWORD GetLength() const {
+        return override_declared_length ? declared_length : static_cast<DWORD>(raw.size());
+    }
     DWORD Seek(LONG distance, DWORD origin) {
         long long base = 0;
         if (origin == FILE_CURRENT) base = static_cast<long long>(position);
@@ -405,8 +411,10 @@ public:
         return static_cast<DWORD>(position);
     }
     DWORD Read(void* destination, DWORD count) {
-        size_t available = position <= raw.size() ? raw.size() - position : 0;
+        size_t accessible = raw.size() < available_length ? raw.size() : available_length;
+        size_t available = position <= accessible ? accessible - position : 0;
         size_t copied = count < available ? count : available;
+        if (copied > max_read) copied = max_read;
         if (copied != 0) std::memcpy(destination, raw.data() + position, copied);
         position += copied;
         return static_cast<DWORD>(copied);
@@ -489,6 +497,21 @@ int main(int argc, char** argv) {
     TextFileStream file;
     file.raw = input;
 
+    if (operation == "load-controlled") {
+        if (argc < 5) return 3;
+        file.override_declared_length = true;
+        file.declared_length = static_cast<DWORD>(std::strtoul(argv[2], NULL, 10));
+        file.available_length = static_cast<size_t>(std::strtoull(argv[3], NULL, 10));
+        file.max_read = static_cast<size_t>(std::strtoull(argv[4], NULL, 10));
+        Load(&file);
+        std::printf("%d %d %d %d %d %zu\t", file.m_bWide, file.m_textStart,
+                    file.m_text.Length(), file.m_wideText.Length(), file.m_readPos, file.position);
+        PrintNarrow(file.m_text);
+        std::printf("\t");
+        PrintWide(file.m_wideText);
+        std::printf("\n");
+        return 0;
+    }
     if (operation == "load") {
         Load(&file);
         std::printf("%d %d %u %d\t", file.m_bWide, file.m_textStart, file.GetLength(), file.m_text.Length());
@@ -919,6 +942,73 @@ class TextFileStreamRuntimeTests(unittest.TestCase):
         load = self.run_stream("load", raw)[0].split("\t")[1]
         self.assertEqual(bytes.fromhex(load), "Я€🦜".encode("utf-8"))
         self.assertEqual(self.run_stream("chars", "é".encode("utf-8"), 2), ["1 c3", "1 a9"])
+
+
+    def run_controlled_load(self, raw, declared_length, available_length, max_read):
+        line = self.run_stream(
+            "load-controlled", raw, declared_length, available_length, max_read
+        )[0]
+        header, narrow_hex, wide_hex = line.split("\t")
+        wide, text_start, narrow_length, wide_length, read_pos, raw_pos = (
+            int(value) for value in header.split()
+        )
+        return (wide, text_start, narrow_length, wide_length, read_pos, raw_pos,
+                bytes.fromhex(narrow_hex), wide_hex)
+
+    def test_load_text_fully_reads_short_utf8_and_utf16le_chunks(self):
+        utf8 = b"\xef\xbb\xbf" + "café € 🦜".encode("utf-8")
+        utf16_payload = "AЖ€".encode("utf-16le")
+        utf16 = b"\xff\xfe" + utf16_payload
+
+        for max_read in (1, 2):
+            with self.subTest(encoding="UTF-8", max_read=max_read):
+                result = self.run_controlled_load(utf8, len(utf8), len(utf8), max_read)
+                self.assertEqual(result[:6], (0, 3, len(utf8) - 3, 0, 0, len(utf8)))
+                self.assertEqual(result[6], utf8[3:])
+                self.assertEqual(result[7], "")
+            with self.subTest(encoding="UTF-16LE", max_read=max_read):
+                result = self.run_controlled_load(utf16, len(utf16), len(utf16), max_read)
+                self.assertEqual(result[:6], (1, 2, 0, len(utf16_payload) // 2, 0, len(utf16)))
+                self.assertEqual(result[6], b"")
+                expected_units = "".join(
+                    f"{int.from_bytes(utf16_payload[i:i + 2], 'little'):04x}"
+                    for i in range(0, len(utf16_payload), 2)
+                )
+                self.assertEqual(result[7], expected_units)
+
+    def test_early_eof_rejects_truncated_narrow_and_wide_payloads_atomically(self):
+        cases = (
+            ("narrow", b"\xef\xbb\xbfabc", len(b"\xef\xbb\xbfabc") + 3, len(b"\xef\xbb\xbfabc"), 2),
+            ("wide", b"\xff\xfeA\x00", len(b"\xff\xfeA\x00") + 2, len(b"\xff\xfeA\x00"), 1),
+        )
+        for name, raw, declared, available, max_read in cases:
+            with self.subTest(encoding=name):
+                result = self.run_controlled_load(raw, declared, available, max_read)
+                self.assertEqual(result[:6], (-1, 3 if name == "narrow" else 2, 0, 0, 0, available))
+                self.assertEqual(result[6:], (b"", ""))
+
+    def test_partial_bom_and_probe_eof_are_rejected_deterministically(self):
+        cases = (
+            ("partial UTF-8 probe", b"\xef\xbb", 4, 2, 1),
+            ("partial UTF-16LE BOM", b"\xff", 2, 1, 1),
+        )
+        for name, raw, declared, available, max_read in cases:
+            with self.subTest(case=name):
+                result = self.run_controlled_load(raw, declared, available, max_read)
+                self.assertEqual(result[:6], (-1, available, 0, 0, 0, available))
+                self.assertEqual(result[6:], (b"", ""))
+
+    def test_odd_utf16le_payload_is_rejected_before_buffer_publication(self):
+        for raw in (b"\xff\xfeA", b"\xff\xfeA\x00B"):
+            with self.subTest(raw=raw):
+                result = self.run_controlled_load(raw, len(raw), len(raw), 2)
+                self.assertEqual(result[:6], (-1, 2, 0, 0, 0, 2))
+                self.assertEqual(result[6:], (b"", ""))
+
+    def test_empty_utf16le_bom_loads_an_empty_wide_buffer(self):
+        raw = b"\xff\xfe"
+        result = self.run_controlled_load(raw, len(raw), len(raw), 1)
+        self.assertEqual(result, (1, 2, 0, 0, 0, 2, b"", ""))
 
 
 
