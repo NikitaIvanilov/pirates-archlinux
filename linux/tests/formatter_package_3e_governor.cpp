@@ -748,6 +748,62 @@ void SetDiplomacyScenario(const std::vector<int>& wars, const std::vector<int>& 
     }
 }
 
+std::string ExpectedDiplomacyUtf8Literal(const char* source)
+{
+    Utf8Text formatted;
+    Require(g_textFormatter.FormatUtf8Literal(source, &formatted),
+            std::string("reference FormatUtf8Literal failed for C02 fragment: ") + source);
+    const std::string_view bytes = formatted.Bytes();
+    return std::string(bytes.data(), bytes.size());
+}
+
+std::string ExpectedDiplomacyUtf8Nationality(int nation)
+{
+    Utf8Text formatted;
+    const std::vector<Utf8FormatArgument> arguments = {
+        Utf8FormatArgument::ListIndex(static_cast<std::size_t>(nation))
+    };
+    Require(g_textFormatter.FormatUtf8("the @NATIONALITY", arguments, &formatted),
+            "reference FormatUtf8 failed for C02 NATIONALITY");
+    const std::string_view bytes = formatted.Bytes();
+    return std::string(bytes.data(), bytes.size());
+}
+
+std::string ExpectedDiplomacyUtf8Raw(const std::vector<int>& wars,
+                                     const std::vector<int>& treaties, int rank)
+{
+    std::string output;
+    if (wars.empty()) {
+        output += ExpectedDiplomacyUtf8Literal(
+            rank == R_None
+                ? "You may be interested to know that we are at peace with our neighbors."
+                : "As you know we are at peace with our neighbors.");
+    } else {
+        output += ExpectedDiplomacyUtf8Literal(
+            rank == R_None
+                ? "You may be interested to know that we are at War with:"
+                : "As you know we are at War with:");
+        for (int other : wars) {
+            output += ExpectedDiplomacyUtf8Literal("\n- ");
+            switch (other) {
+                case NAT_Spanish: output += ExpectedDiplomacyUtf8Literal("the evil Spanish"); break;
+                case NAT_English: output += ExpectedDiplomacyUtf8Literal("the perfidious English"); break;
+                case NAT_French: output += ExpectedDiplomacyUtf8Literal("the slimy French"); break;
+                case NAT_Dutch: output += ExpectedDiplomacyUtf8Literal("the greedy Dutch"); break;
+                default: break;
+            }
+        }
+        output += ExpectedDiplomacyUtf8Literal("\n");
+    }
+    for (std::size_t i = 0; i < treaties.size(); ++i) {
+        if (i == 0) output += ExpectedDiplomacyUtf8Literal("We have a peace treaty with:");
+        output += ExpectedDiplomacyUtf8Literal("\n- ");
+        output += ExpectedDiplomacyUtf8Nationality(treaties[i]);
+    }
+    output += ExpectedDiplomacyUtf8Literal("\n");
+    return output;
+}
+
 void VerifyDiplomacyParity(const std::vector<int>& wars, const std::vector<int>& treaties,
                            int nation, int rank, int failOperation = 0)
 {
@@ -755,21 +811,24 @@ void VerifyDiplomacyParity(const std::vector<int>& wars, const std::vector<int>&
     int expectedMask = 0;
     for (int other : wars) expectedMask |= 1 << other;
 
-    // Capture the exact original Russian legacy output, then compare the UTF-8 chain and fallback to it.
+    // Capture the original CP1251 legacy replay for fallback, then compare successful staging with UTF-8 output.
     g_bTalkLikeAPirateDay = true;
     Require(GovernorTestRunDiplomacySummary(0, 0, expectedMask, static_cast<int>(wars.size())),
             "the legacy C02 path must preserve its war mask and enemy count");
-    const std::string expected(g_strBuffer);
+    const std::string expectedLegacy(g_strBuffer);
 
     g_strBuffer[0] = '\0';
     g_bTalkLikeAPirateDay = false;
     Require(GovernorTestRunDiplomacySummary(0, failOperation, expectedMask,
                                             static_cast<int>(wars.size())),
             "the UTF-8 C02 path must preserve its war mask and enemy count");
+    const std::string expected = failOperation == 0
+        ? WrappedExpectedAtWidth(ExpectedDiplomacyUtf8Raw(wars, treaties, rank), 48)
+        : expectedLegacy;
     Require(std::string(g_strBuffer) == expected,
             failOperation == 0
-                ? "the Russian UTF-8 C02 chain must exactly match legacy wrapped output"
-                : "a failed C02 fragment must discard the staged prefix and replay the complete legacy chain");
+                ? "the Russian UTF-8 C02 chain must match the independently formatted UTF-8 reference output"
+                : "a failed C02 fragment must discard the staged prefix and replay the complete legacy CP1251 chain");
     Require(s_fallbackDiagnostics == (failOperation == 0 ? 0 : 1),
             "C02 must publish once on success and emit one diagnostic for whole-chain fallback");
 }
