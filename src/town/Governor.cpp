@@ -406,6 +406,317 @@ static __forceinline int ShowGovernorBox(int x, int y, unsigned int timeoutMs)
 }
 
 
+// Diplomatic war/treaty summary, C02 (O07-O18). The complete chain owns the buffer through
+// WordWrap(48, 0); atWarMask and enemies remain outputs consumed by later gameplay logic.
+#ifdef PIRATES_MODERN
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+static int s_governorDiplomacyTestFailure = 0;
+#endif
+
+static void BuildGovernorDiplomacySummaryUtf8(TownUtf8Chain& text, CityStats& stats,
+                                               int& atWarMask, int& enemies)
+{
+    const bool runOn = GovernorListsRunOn();
+    const int rank = RankWith(stats.nation);
+    const char* source = runOn
+        ? (rank == R_None ? "You may be interested to know that we are at War with "
+                          : "As you know we are at War with ")
+        : (rank == R_None ? "You may be interested to know that we are at War with:"
+                          : "As you know we are at War with:");
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    if (s_governorDiplomacyTestFailure == 1) source = "\xC0";
+#endif
+    text.SetLiteral(source, [source = (rank == R_None
+        ? (runOn ? "You may be interested to know that we are at War with "
+                 : "You may be interested to know that we are at War with:")
+        : (runOn ? "As you know we are at War with "
+                 : "As you know we are at War with:"))] {
+        g_textFormatter.SetText(source);
+    });
+
+    atWarMask = 0;
+    int warCount = 0;
+    for (int other = 0; other < NAT_Pirate; ++other) {
+        if (RelationOf(stats.nation, other) == WP_War) {
+            warCount++;
+        }
+    }
+    enemies = 0;
+    for (int other = 0; other < NAT_Pirate; ++other) {
+        if (RelationOf(stats.nation, other) == WP_War) {
+            atWarMask |= 1 << other;
+            if (!runOn) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                const char* bullet = s_governorDiplomacyTestFailure == 2 ? "\xC0" : "\n- ";
+#else
+                const char* bullet = "\n- ";
+#endif
+                text.AppendLiteral(bullet, [] { strcat(g_strBuffer, "\n- "); });
+            } else if (enemies != 0) {
+                if (enemies == warCount - 1) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                    const char* conjunction = s_governorDiplomacyTestFailure == 2 ? "\xC0" : " and ";
+#else
+                    const char* conjunction = " and ";
+#endif
+                    text.AppendLiteral(conjunction, [] { g_textFormatter.AppendText(" and "); });
+                } else {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                    const char* comma = s_governorDiplomacyTestFailure == 2 ? "\xC0" : ", ";
+#else
+                    const char* comma = ", ";
+#endif
+                    text.AppendLiteral(comma, [] { strcat(g_strBuffer, ", "); });
+                }
+            }
+            const char* nationText = nullptr;
+            switch (other) {
+                case NAT_Spanish: nationText = "the evil Spanish"; break;
+                case NAT_English: nationText = "the perfidious English"; break;
+                case NAT_French: nationText = "the slimy French"; break;
+                case NAT_Dutch: nationText = "the greedy Dutch"; break;
+            }
+            if (nationText != nullptr) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                if (s_governorDiplomacyTestFailure == 3) nationText = "\xC0";
+#endif
+                text.AppendLiteral(nationText, [other] {
+                    switch (other) {
+                        case NAT_Spanish: g_textFormatter.AppendText("the evil Spanish"); break;
+                        case NAT_English: g_textFormatter.AppendText("the perfidious English"); break;
+                        case NAT_French: g_textFormatter.AppendText("the slimy French"); break;
+                        case NAT_Dutch: g_textFormatter.AppendText("the greedy Dutch"); break;
+                    }
+                });
+            }
+            enemies++;
+        }
+    }
+    if (enemies == 0) {
+        source = rank == R_None
+            ? "You may be interested to know that we are at peace with our neighbors."
+            : "As you know we are at peace with our neighbors.";
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        if (s_governorDiplomacyTestFailure == 4) source = "\xC0";
+#endif
+        text.SetLiteral(source, [rank] {
+            g_textFormatter.SetText(rank == R_None
+                ? "You may be interested to know that we are at peace with our neighbors."
+                : "As you know we are at peace with our neighbors.");
+        });
+    } else {
+        if (runOn) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            source = s_governorDiplomacyTestFailure == 4 ? "\xC0" : ".";
+#else
+            source = ".";
+#endif
+            text.AppendLiteral(source, [] { strcat(g_strBuffer, "."); });
+        } else {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            source = s_governorDiplomacyTestFailure == 4 ? "\xC0" : "\n";
+#else
+            source = "\n";
+#endif
+            text.AppendLiteral(source, [] { strcat(g_strBuffer, "\n"); });
+        }
+    }
+
+    int treatyCount = 0;
+    for (int other = 0; other < NAT_Pirate; ++other) {
+        if (RelationOf(stats.nation, other) == WP_PeaceTreaty) {
+            treatyCount++;
+        }
+    }
+    int treaties = 0;
+    for (int other = 0; other < NAT_Pirate; ++other) {
+        if (RelationOf(stats.nation, other) == WP_PeaceTreaty) {
+            if (runOn) {
+                if (treaties == 0) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                    source = s_governorDiplomacyTestFailure == 5 ? "\xC0" : " We have a peace treaty with ";
+#else
+                    source = " We have a peace treaty with ";
+#endif
+                    text.AppendLiteral(source, [] { g_textFormatter.AppendText(" We have a peace treaty with "); });
+                } else if (treaties == treatyCount - 1) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                    source = s_governorDiplomacyTestFailure == 5 ? "\xC0" : " and ";
+#else
+                    source = " and ";
+#endif
+                    text.AppendLiteral(source, [] { g_textFormatter.AppendText(" and "); });
+                } else {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                    source = s_governorDiplomacyTestFailure == 5 ? "\xC0" : ", ";
+#else
+                    source = ", ";
+#endif
+                    text.AppendLiteral(source, [] { strcat(g_strBuffer, ", "); });
+                }
+            } else {
+                if (treaties == 0) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                    source = s_governorDiplomacyTestFailure == 5 ? "\xC0" : "We have a peace treaty with:";
+#else
+                    source = "We have a peace treaty with:";
+#endif
+                    text.AppendLiteral(source, [] { g_textFormatter.AppendText("We have a peace treaty with:"); });
+                }
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                source = s_governorDiplomacyTestFailure == 5 ? "\xC0" : "\n- ";
+#else
+                source = "\n- ";
+#endif
+                text.AppendLiteral(source, [] { strcat(g_strBuffer, "\n- "); });
+            }
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            source = s_governorDiplomacyTestFailure == 6 ? "\xC0" : "the @NATIONALITY";
+#else
+            source = "the @NATIONALITY";
+#endif
+            text.AppendTokens(source, {TownUtf8Chain::Argument::ListIndex(static_cast<std::size_t>(other))},
+                              [other] { g_textFormatter.AppendText("the @NATIONALITY", other); });
+            treaties++;
+        }
+    }
+    if (runOn && treaties != 0) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        source = s_governorDiplomacyTestFailure == 7 ? "\xC0" : ".";
+#else
+        source = ".";
+#endif
+        text.AppendLiteral(source, [] { strcat(g_strBuffer, "."); });
+    }
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    source = s_governorDiplomacyTestFailure == 8 ? "\xC0" : "\n";
+#else
+    source = "\n";
+#endif
+    text.AppendLiteral(source, [] { strcat(g_strBuffer, "\n"); });
+}
+#endif
+
+static void BuildGovernorDiplomacySummaryLegacy(CityStats& stats, int& atWarMask, int& enemies)
+{
+    const char* format;
+    if (GovernorListsRunOn()) {
+        if (RankWith(stats.nation) == R_None) {
+            format = "You may be interested to know that we are at War with ";
+        } else {
+            format = "As you know we are at War with ";
+        }
+    } else if (RankWith(stats.nation) == R_None) {
+        format = "You may be interested to know that we are at War with:";
+    } else {
+        format = "As you know we are at War with:";
+    }
+    g_textFormatter.SetText(format);
+    atWarMask = 0;
+    int warCount = 0;
+    for (int other = 0; other < NAT_Pirate; ++other) {
+        if (RelationOf(stats.nation, other) == WP_War) {
+            atWarMask |= 1 << other;
+            warCount++;
+        }
+    }
+    enemies = 0;
+    for (int other = 0; other < NAT_Pirate; ++other) {
+        if (RelationOf(stats.nation, other) == WP_War) {
+            if (!GovernorListsRunOn()) {
+                strcat(g_strBuffer, "\n- ");
+            } else if (enemies != 0) {
+                if (enemies == warCount - 1) {
+                    g_textFormatter.AppendText(" and ");
+                } else {
+                    strcat(g_strBuffer, ", ");
+                }
+            }
+            switch (other) {
+                case NAT_Spanish: g_textFormatter.AppendText("the evil Spanish"); break;
+                case NAT_English: g_textFormatter.AppendText("the perfidious English"); break;
+                case NAT_French: g_textFormatter.AppendText("the slimy French"); break;
+                case NAT_Dutch: g_textFormatter.AppendText("the greedy Dutch"); break;
+            }
+            enemies++;
+        }
+    }
+    if (enemies == 0) {
+        if (RankWith(stats.nation) == R_None) {
+            g_textFormatter.SetText("You may be interested to know that we are at peace with our neighbors.");
+        } else {
+            g_textFormatter.SetText("As you know we are at peace with our neighbors.");
+        }
+    } else if (GovernorListsRunOn()) {
+        strcat(g_strBuffer, ".");
+    } else {
+        strcat(g_strBuffer, "\n");
+    }
+    int treatyCount = 0;
+    for (int other = 0; other < NAT_Pirate; ++other) {
+        if (RelationOf(stats.nation, other) == WP_PeaceTreaty) {
+            treatyCount++;
+        }
+    }
+    int treaties = 0;
+    for (int other = 0; other < NAT_Pirate; ++other) {
+        if (RelationOf(stats.nation, other) == WP_PeaceTreaty) {
+            if (GovernorListsRunOn()) {
+                if (treaties == 0) {
+                    g_textFormatter.AppendText(" We have a peace treaty with ");
+                } else if (treaties == treatyCount - 1) {
+                    g_textFormatter.AppendText(" and ");
+                } else {
+                    strcat(g_strBuffer, ", ");
+                }
+            } else {
+                if (treaties == 0) {
+                    g_textFormatter.AppendText("We have a peace treaty with:");
+                }
+                strcat(g_strBuffer, "\n- ");
+            }
+            g_textFormatter.AppendText("the @NATIONALITY", other);
+            treaties++;
+        }
+    }
+    if (GovernorListsRunOn() && treaties != 0) {
+        strcat(g_strBuffer, ".");
+    }
+    strcat(g_strBuffer, "\n");
+}
+
+static void ShowGovernorDiplomacySummary(CityStats& stats, int& atWarMask, int& enemies)
+{
+#ifdef PIRATES_MODERN
+    const bool useUtf8 = g_textFormatter.m_language == LANGUAGE_RUSSIAN && !g_bTalkLikeAPirateDay;
+    if (useUtf8) {
+        TownUtf8Chain text;
+        BuildGovernorDiplomacySummaryUtf8(text, stats, atWarMask, enemies);
+        text.Wrap(48, 0);
+        text.Publish();
+    } else {
+        BuildGovernorDiplomacySummaryLegacy(stats, atWarMask, enemies);
+        WordWrap(48, 0);
+    }
+#else
+    BuildGovernorDiplomacySummaryLegacy(stats, atWarMask, enemies);
+    WordWrap(48, 0);
+#endif
+}
+
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+bool GovernorTestRunDiplomacySummary(int cityIndex, int failOperation)
+{
+    s_governorDiplomacyTestFailure = failOperation;
+    int atWarMask = 0;
+    int enemies = 0;
+    ShowGovernorDiplomacySummary(g_cityStats[cityIndex], atWarMask, enemies);
+    s_governorDiplomacyTestFailure = 0;
+    return atWarMask >= 0 && enemies >= 0;
+}
+#endif
+
+
 static const char s_governorJewelryOpening[] =
     "'@RANK @PCNAME, I understand you are quite a successful young swashbuckler. ";
 static const char s_governorJewelryContinuation[] =
@@ -882,99 +1193,7 @@ void SpeakToLeader(int cityIndex)
 
     // The nation's wars and treaties.
     {
-        const char* format;
-        if (GovernorListsRunOn()) {
-            if (RankWith(stats.nation) == R_None) {
-                format = "You may be interested to know that we are at War with ";
-            } else {
-                format = "As you know we are at War with ";
-            }
-        } else if (RankWith(stats.nation) == R_None) {
-            format = "You may be interested to know that we are at War with:";
-        } else {
-            format = "As you know we are at War with:";
-        }
-        g_textFormatter.SetText(format);
-        atWarMask = 0;
-        int warCount = 0;
-        for (int other = 0; other < NAT_Pirate; ++other) {
-            if (RelationOf(stats.nation, other) == WP_War) {
-                atWarMask |= 1 << other;
-                warCount++;
-            }
-        }
-        enemies = 0;
-        for (int other = 0; other < NAT_Pirate; ++other) {
-            if (RelationOf(stats.nation, other) == WP_War) {
-                if (!GovernorListsRunOn()) {
-                    strcat(g_strBuffer, "\n- ");
-                } else if (enemies != 0) {
-                    if (enemies == warCount - 1) {
-                        g_textFormatter.AppendText(" and ");
-                    } else {
-                        strcat(g_strBuffer, ", ");
-                    }
-                }
-                switch (other) {
-                    case NAT_Spanish:
-                        g_textFormatter.AppendText("the evil Spanish");
-                        break;
-                    case NAT_English:
-                        g_textFormatter.AppendText("the perfidious English");
-                        break;
-                    case NAT_French:
-                        g_textFormatter.AppendText("the slimy French");
-                        break;
-                    case NAT_Dutch:
-                        g_textFormatter.AppendText("the greedy Dutch");
-                        break;
-                }
-                enemies++;
-            }
-        }
-        if (enemies == 0) {
-            if (RankWith(stats.nation) == R_None) {
-                g_textFormatter.SetText("You may be interested to know that we are at peace with our neighbors.");
-            } else {
-                g_textFormatter.SetText("As you know we are at peace with our neighbors.");
-            }
-        } else if (GovernorListsRunOn()) {
-            strcat(g_strBuffer, ".");
-        } else {
-            strcat(g_strBuffer, "\n");
-        }
-        int treatyCount = 0;
-        for (int other = 0; other < NAT_Pirate; ++other) {
-            if (RelationOf(stats.nation, other) == WP_PeaceTreaty) {
-                treatyCount++;
-            }
-        }
-        int treaties = 0;
-        for (int other = 0; other < NAT_Pirate; ++other) {
-            if (RelationOf(stats.nation, other) == WP_PeaceTreaty) {
-                if (GovernorListsRunOn()) {
-                    if (treaties == 0) {
-                        g_textFormatter.AppendText(" We have a peace treaty with ");
-                    } else if (treaties == treatyCount - 1) {
-                        g_textFormatter.AppendText(" and ");
-                    } else {
-                        strcat(g_strBuffer, ", ");
-                    }
-                } else {
-                    if (treaties == 0) {
-                        g_textFormatter.AppendText("We have a peace treaty with:");
-                    }
-                    strcat(g_strBuffer, "\n- ");
-                }
-                g_textFormatter.AppendText("the @NATIONALITY", other);
-                treaties++;
-            }
-        }
-        if (GovernorListsRunOn() && treaties != 0) {
-            strcat(g_strBuffer, ".");
-        }
-        strcat(g_strBuffer, "\n");
-        WordWrap(48, 0);
+        ShowGovernorDiplomacySummary(stats, atWarMask, enemies);
         PlayTownSceneAnimation(GOVERNOR_ANIM_WAR);
         g_pendingScreenFlash = s_governorBoxAnchor;
         ShowGovernorBox(g_hudWidth / 12, g_hudHeight / 16, MESSAGE_BOX_NO_TIMEOUT);
