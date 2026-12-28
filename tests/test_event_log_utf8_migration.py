@@ -691,7 +691,7 @@ int main() {
 
     TestRussianTranslationAndLiteralPath(__DATE_HASH__, __IMMIGRANTS_HASH__);
     TestAllEventGroupsAndVariants();
-    std::printf("event groups and variants exercised\\n");
+    std::printf("all event groups and variants exercised\\n");
     TestLegacyGates();
     TestAtomicFallbackAndNoGameplayReplay();
 
