@@ -79,7 +79,7 @@ require(BUILD.index("atWarMask |= 1 << other;") < BUILD.index("enemies = 0;"),
         "atWarMask must be computed before the second war-list pass")
 require("if (enemies == warCount - 1)" in BUILD,
         "the original final-conjunction condition must remain exact")
-require("text.SetLiteral(source" in BUILD and "text.SetTokens(source" in BUILD,
+require("text.SetLiteral(source" in BUILD and "text.AppendTokens(source" in BUILD,
         "O07/O13/O14 and NATIONALITY output must be staged through typed formatter APIs")
 require("TownUtf8Chain::Argument::ListIndex(static_cast<std::size_t>(other))" in BUILD,
         "O18 must use a typed NATIONALITY list index")
