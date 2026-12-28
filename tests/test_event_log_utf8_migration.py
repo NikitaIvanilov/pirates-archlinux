@@ -440,6 +440,10 @@ static void RunCase(const char* label, int eventType, int arg1, int arg2, int ar
     Check(importance == expectedImportance, "importance preserved for event branch");
     Check(g_stringTable.lookupCalls > lookupsBefore, "production UTF-8 formatter used for this event");
     if (expectedText != nullptr && *expectedText != '\0') {
+        if (output.find(expectedText) == std::string::npos) {
+            std::fprintf(stderr, "Event case [%s] expected substring=[%s] actual=[%s]\\\\n",
+                         label, expectedText, output.c_str());
+        }
         Check(output.find(expectedText) != std::string::npos, "event output contains its typed token/value");
     }
 }
@@ -463,7 +467,13 @@ static void TestRussianTranslationAndLiteralPath(unsigned int dateHash, unsigned
     std::strcpy(g_strBuffer, "STALE-BUFFER");
     int importance = -1;
     FormatLogbookEntry(0, 7, 0, 0, &importance);
-    Check(std::string(g_strBuffer) == "В январе 1501: Поселенцы стекаются в " __CITY_UTF8__ ".",
+    const std::string russianActual(g_strBuffer);
+    const std::string russianExpected = "В январе 1501: Поселенцы стекаются в " __CITY_UTF8__ ".";
+    if (russianActual != russianExpected) {
+        std::fprintf(stderr, "Russian record mismatch: expected=[%s] actual=[%s]\\n",
+                     russianExpected.c_str(), russianActual.c_str());
+    }
+    Check(russianActual == russianExpected,
           "Russian UTF-8 translations and typed city name are resolved in one published record");
     Check(importance == LI_News && LegacyCalls() == 0, "Russian success does not enter legacy fallback");
 
