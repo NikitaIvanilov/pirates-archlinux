@@ -168,7 +168,7 @@ struct NameRecord {
 };
 
 enum {
-    CITY_COUNT = 64, FLEET_SIZE = 10, TOP_PIRATE_COUNT = 10,
+    CITY_COUNT = 64, FLEET_SIZE = 8, TOP_PIRATE_COUNT = 10,
     TICKS_PER_MONTH = 1,
     NATION_SLOTS = __NATION_SLOTS__,
     NATION_ADJECTIVE_LIST_COUNT = __NATION_ADJECTIVE_LIST_COUNT__,
@@ -743,6 +743,12 @@ class EventLogUtf8MigrationTests(unittest.TestCase):
         lookup = extract_cpp_definition(
             string_table,
             "bool StringTable::LookupUtf8(unsigned int keyHash, Utf8Text* out) {",
+        )
+        # Add a test-only counter while retaining the complete production lookup body.
+        lookup = lookup.replace(
+            "bool StringTable::LookupUtf8(unsigned int keyHash, Utf8Text* out) {",
+            "bool StringTable::LookupUtf8(unsigned int keyHash, Utf8Text* out) {\\n    ++lookupCalls;",
+            1,
         )
 
         sections = parse_text_ini()
