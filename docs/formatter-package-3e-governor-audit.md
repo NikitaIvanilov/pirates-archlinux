@@ -601,6 +601,7 @@ The existing formatter_package_3e_governor_check target now includes:
 - Exact comparison against the original Russian legacy output after WordWrap(48, 0).
 - Atomic fallback cases for the opening fragment, war-list separator/item, typed treaty nationality and final newline.
 - Assertions that atWarMask and enemies remain unchanged.
+- A bounded-copy capacity failure using an oversized CP1251 NATIONALITY value, proving that the complete legacy message is published rather than partial UTF-8.
 
 A dedicated C02 source-contract test checks the chain owner, typed nationality argument, first-pass war mask, legacy path, wrapping/publication boundary and placement before the existing war animation/box.
 
