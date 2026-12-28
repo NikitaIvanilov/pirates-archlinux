@@ -221,6 +221,7 @@ void TestWrongCityNation()
 void TestRussianUtf8Fallback()
 {
     ResetWorld();
+    g_player.favorWithNations[NAT_Pirate] = HAVEN_HOSTILE_FAVOR_BELOW - 1;
     bool usedUtf8 = false;
     Utf8Text formatted;
     Require(g_textFormatter.FormatUtf8Literal(g_textPirateHunter, &formatted),
@@ -236,6 +237,7 @@ void TestRussianUtf8Fallback()
 void TestLegacyPirateDay()
 {
     ResetWorld();
+    g_player.favorWithNations[NAT_Pirate] = HAVEN_HOSTILE_FAVOR_BELOW - 1;
     const std::string expected = LegacyWrapped(g_textPirateHunter, LANGUAGE_RUSSIAN, true);
     g_bTalkLikeAPirateDay = true;
     bool usedUtf8 = true;
@@ -249,6 +251,7 @@ void TestLegacyPirateDay()
 void TestLegacyNonRussian()
 {
     ResetWorld();
+    SetResidentCaptainGrudge();
     const std::string expected = LegacyWrapped(g_textCaptainGrudge, LANGUAGE_ENGLISH_US, false);
     g_textFormatter.m_language = LANGUAGE_ENGLISH_US;
     bool usedUtf8 = true;
@@ -261,6 +264,7 @@ void TestLegacyNonRussian()
 void TestUtf8FormattingFailure()
 {
     ResetWorld();
+    g_player.favorWithNations[NAT_Pirate] = HAVEN_HOSTILE_FAVOR_BELOW - 1;
     const std::string expected = LegacyWrapped(g_textPirateHunter, LANGUAGE_RUSSIAN, false);
     bool usedUtf8 = true;
     Require(Show(true, sizeof(g_strBuffer), &usedUtf8),
@@ -272,6 +276,7 @@ void TestUtf8FormattingFailure()
 void TestUtf8BufferCopyFailure()
 {
     ResetWorld();
+    SetResidentCaptainGrudge();
     const std::string expected = LegacyWrapped(g_textCaptainGrudge, LANGUAGE_RUSSIAN, false);
     std::strcpy(g_strBuffer, "stale partial content");
     bool usedUtf8 = true;
