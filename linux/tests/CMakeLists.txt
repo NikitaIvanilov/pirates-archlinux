@@ -537,7 +537,9 @@ add_executable(formatter_package_3e_governor_check
   ${ROOT}/src/core/Utf8FormatName.cpp
   ${ROOT}/src/core/TextWrap.cpp
   ${ROOT}/src/game/EventLog.cpp
-  ${ROOT}/src/game/ShipSpawn.cpp)
+  ${ROOT}/src/game/ShipSpawn.cpp
+  ${ROOT}/src/game/CityEconomy.cpp
+  ${ROOT}/src/sailing/ShipNavigation.cpp)
 target_include_directories(formatter_package_3e_governor_check PRIVATE
   ${ROOT}/src
   ${CMAKE_BINARY_DIR}/generated
