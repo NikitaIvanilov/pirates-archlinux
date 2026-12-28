@@ -243,9 +243,6 @@ inline int WordWrapToThreeLines(int) { return 1; }
 #pragma once
 inline void OutputRemarkStringF(const char*, ...) {}
 """,
-    "game/Utf8Names.h": r"""
-#pragma once
-""",
     "game/GameGlobals.h": r"""
 #pragma once
 #include "core/TextFormat.h"
@@ -266,6 +263,8 @@ extern LogEntry g_eventLog[32];
 extern CityStats g_cityStats[CITY_COUNT];
 extern City g_cities[CITY_COUNT];
 extern TopPirate g_topPirates[TOP_PIRATE_COUNT];
+extern NameRecord g_playerName;
+extern NameRecord g_playerShipNames[FLEET_SIZE];
 extern NameRecord g_cityNames[CITY_COUNT];
 extern NameRecord g_topPirateNames[TOP_PIRATE_COUNT];
 extern NameRecord g_evilNames[3];
@@ -301,10 +300,16 @@ LogEntry g_eventLog[32];
 CityStats g_cityStats[CITY_COUNT];
 City g_cities[CITY_COUNT];
 TopPirate g_topPirates[TOP_PIRATE_COUNT];
+NameRecord g_playerName;
+NameRecord g_playerShipNames[FLEET_SIZE];
 NameRecord g_cityNames[CITY_COUNT];
 NameRecord g_topPirateNames[TOP_PIRATE_COUNT];
 NameRecord g_evilNames[3];
 NameRecord g_criminalNames[5];
+static Utf8NamesCodec::Names g_utf8Names;
+
+bool EnsureUtf8NamesInitialized() { return true; }
+const Utf8NamesCodec::Names& GetUtf8Names() { return g_utf8Names; }
 
 enum eLogbookImportance { LI_News = 0, LI_PlayerDeed = 1, LI_Montalban = 2 };
 static const int BOUNTY_PRIVATEER_ANNOYS_GOVERNOR = 2;
@@ -392,7 +397,10 @@ static void SetName(NameRecord& name, int gender, const char* bytes) {
 static void SetupNamesAndWorld() {
     for (int i = 0; i < CITY_COUNT; ++i) {
         SetName(g_cityNames[i], NG_FEMALE, __CITY_NAME__);
+        g_utf8Names.cityNames[i] = "Гавана";
     }
+    g_utf8Names.cityNames[1] = "Нассау";
+    g_utf8Names.cityNames[2] = "Каракас";
     SetName(g_cityNames[1], NG_FEMALE, __CITY_NAME_1__);
     SetName(g_cityNames[2], NG_FEMALE, __CITY_NAME_2__);
     for (int i = 0; i < TOP_PIRATE_COUNT; ++i) SetName(g_topPirateNames[i], NG_MALE, __TOP_NAME__);
