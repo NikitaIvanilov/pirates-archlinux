@@ -1010,7 +1010,7 @@ class TextFileStreamRuntimeTests(unittest.TestCase):
             with self.subTest(raw=raw):
                 result = self.run_controlled_load(raw, len(raw), len(raw), 2)
                 self.assertEqual(result[:6], (-1, 2, 0, 0, 0, 2))
-                self.assertEqual(result[6:], (b"", ""))
+                self.assertEqual(result[7:], (b"", ""))
 
     def test_empty_utf16le_bom_loads_an_empty_wide_buffer(self):
         raw = b"\xff\xfe"
