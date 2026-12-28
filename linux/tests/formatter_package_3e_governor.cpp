@@ -843,6 +843,47 @@ void TestC02DiplomacyParity()
     VerifyDiplomacyParity({}, {NAT_Spanish, NAT_English, NAT_French, NAT_Dutch}, NAT_Pirate, R_None);
 }
 
+void SetOversizedLegacyDiplomacyNationality()
+{
+    TextVariable* variable = nullptr;
+    for (unsigned int i = 0; i < g_textFormatter.m_variables.GetSize(); ++i) {
+        TextVariable* candidate = g_textFormatter.m_variables.GetAt(i);
+        if (candidate != nullptr && _stricmp(candidate->name.m_chars, "NATIONALITY") == 0) {
+            variable = candidate;
+            break;
+        }
+    }
+    Require(variable != nullptr && variable->values != nullptr &&
+                variable->values->GetSize() > static_cast<unsigned int>(NAT_Spanish),
+            "the real NATIONALITY text.ini token/list must be loaded");
+    const std::string cp1251Value(sizeof(g_strBuffer) / 2 + 64, static_cast<char>(0xDF));
+    variable->values->SetAt(NAT_Spanish, String(cp1251Value.c_str()));
+    variable->valuesAreUtf8 = false;
+}
+
+void TestC02CapacityFallback()
+{
+    SetDiplomacyScenario({}, {NAT_Spanish}, NAT_Pirate, R_Captain);
+    SetOversizedLegacyDiplomacyNationality();
+
+    g_bTalkLikeAPirateDay = true;
+    Require(GovernorTestRunDiplomacySummary(0, 0, 0, 0),
+            "the oversized C02 legacy fixture must preserve empty-war outputs");
+    const std::string expectedLegacy(g_strBuffer);
+
+    g_strBuffer[0] = '\0';
+    g_bTalkLikeAPirateDay = false;
+    Require(GovernorTestRunDiplomacySummary(0, 0, 0, 0),
+            "C02 capacity fallback must preserve empty-war outputs");
+    Require(s_fallbackDiagnostics == 1,
+            "an oversized UTF-8 NATIONALITY token must trigger one whole-chain fallback");
+    Require(std::string(g_strBuffer) == expectedLegacy,
+            "C02 staging capacity failure must publish the complete legacy CP1251 chain");
+    Utf8Text utf8;
+    Require(!Utf8Text::TryCreate(g_strBuffer, utf8),
+            "C02 capacity fallback must not publish a partial or mixed UTF-8 message");
+}
+
 void TestC02EnglishRunOn()
 {
     const std::vector<int> wars = {NAT_Spanish, NAT_English, NAT_French, NAT_Dutch};
@@ -1109,6 +1150,8 @@ int main(int argc, char** argv)
             TestC02AtomicFallback();
         } else if (scenario == "c02_english_run_on") {
             TestC02EnglishRunOn();
+        } else if (scenario == "c02_capacity_fallback") {
+            TestC02CapacityFallback();
         } else {
             throw std::runtime_error("unknown Governor formatter scenario: " + scenario);
         }
