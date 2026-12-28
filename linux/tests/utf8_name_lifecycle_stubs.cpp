@@ -80,9 +80,11 @@ unsigned short g_shipWakeAges[SHIP_COUNT];
 ShipWake* g_shipWakes[SHIP_WAKE_COUNT];
 HCURSOR g_hWaitCursor;
 char g_strBuffer[4096];
+#ifndef PIRATES_SHIPWRIGHT_REFUSAL_TESTING
 bool g_bIronManCareer, g_bIronManResolving;
 char g_ironManSaveName[IRON_MAN_SAVE_NAME_SIZE];
 IronManFight g_ironManFight;
+#endif
 String g_emptyString, g_numberText;
 int g_daysPerMonth[12] = {31,28,31,30,31,30,31,31,30,31,30,31};
 int g_elapsedYears;
