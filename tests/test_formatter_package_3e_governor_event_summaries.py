@@ -28,8 +28,8 @@ C03_C04 = section(
 )
 SELECTORS = section(
     GOVERNOR,
-    "static int SelectGovernorPleasedEventIndexes(int nation, int* selectedIndexes, int maxAccepted)\\n{",
-    "static void SetGovernorEventSummaryLeadIn(TavernUtf8Chain* text, const char* format, int failurePoint)\\n{",
+    "static int SelectGovernorPleasedEventIndexes(int nation, int* selectedIndexes, int maxAccepted)\n{",
+    "static void SetGovernorEventSummaryLeadIn(TavernUtf8Chain* text, const char* format, int failurePoint)\n{",
 )
 
 require("event > g_logEventCount - s_governorPleasedEvents" in SELECTORS,
