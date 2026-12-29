@@ -506,6 +506,10 @@ static bool CanPledgeAllegiance(int nation)
 enum {
     PLEDGE_CHOICE_YES = 0,  // "Yes, I will serve the ... crown."
 };
+
+static const char s_governorAllegiancePledgeText[] =
+    "@RANK @PCNAME, your deeds have not gone unnoticed at court. Would you swear your "
+    "allegiance to the @NATIONALITY crown?\n I would be honored.\n Perhaps another time.\n";
 #endif
 
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
@@ -514,6 +518,15 @@ static int s_governorEstateTestFailure = 0;
 static int s_governorEstateLegacySetCalls = 0;
 static int s_governorEstateLastLegacyMessage = 0;
 static bool s_governorBlockadeTraderTestCapture = false;
+static bool s_governorPledgeTestStopAfterPledge = false;
+static bool s_governorPledgeTestExpectBox = false;
+static int s_governorPledgeTestChoice = 1;
+static int s_governorPledgeTestFailure = 0;
+static int s_governorPledgeTestBoxCount = 0;
+static int s_governorPledgeTestWrapCount = 0;
+static int s_governorPledgeTestLegacyReplayCalls = 0;
+static int s_governorPledgeTestDirectLegacySetCalls = 0;
+static char s_governorPledgeTestBuffer[sizeof(g_strBuffer)] = {};
 static bool s_governorOpeningTestCapture = false;
 static bool s_governorOpeningTestStopAfterGreeting = false;
 static bool s_governorEventSummaryTestStopAfterSummaries = false;
@@ -562,7 +575,14 @@ static __forceinline int ShowGovernorBox(int x, int y, unsigned int timeoutMs)
         if (s_governorEventSummaryTestCountingBoxes) {
             ++s_governorEventSummaryTestBoxCount;
         }
-        return GovernorPackage3ECaptureMessageBox(x, y, timeoutMs, g_strBuffer);
+        const int capturedChoice = GovernorPackage3ECaptureMessageBox(x, y, timeoutMs, g_strBuffer);
+        if (s_governorPledgeTestExpectBox) {
+            s_governorPledgeTestExpectBox = false;
+            ++s_governorPledgeTestBoxCount;
+            memcpy(s_governorPledgeTestBuffer, g_strBuffer, sizeof(s_governorPledgeTestBuffer));
+            return s_governorPledgeTestChoice;
+        }
+        return capturedChoice;
     }
     if (s_governorEstateTestCapture) {
         return GovernorPackage3ECaptureEstateBox(x, y, timeoutMs, g_strBuffer);
@@ -1995,6 +2015,52 @@ bool GovernorTestRunSpeakToLeaderEventSummaries(int cityIndex, int failOperation
     return true;
 }
 
+bool GovernorTestRunSpeakToLeaderPledge(int cityIndex, int choice, int failure)
+{
+    s_governorPledgeTestChoice = choice;
+    s_governorPledgeTestFailure = failure;
+    s_governorPledgeTestStopAfterPledge = true;
+    s_governorPledgeTestExpectBox = false;
+    s_governorPledgeTestBoxCount = 0;
+    s_governorPledgeTestWrapCount = 0;
+    s_governorPledgeTestLegacyReplayCalls = 0;
+    s_governorPledgeTestDirectLegacySetCalls = 0;
+    s_governorPledgeTestBuffer[0] = '\0';
+    s_governorOpeningTestCapture = true;
+    SpeakToLeader(cityIndex);
+    s_governorOpeningTestCapture = false;
+    s_governorPledgeTestStopAfterPledge = false;
+    s_governorPledgeTestExpectBox = false;
+    s_governorPledgeTestChoice = 1;
+    s_governorPledgeTestFailure = 0;
+    return true;
+}
+
+const char* GovernorTestPledgeBuffer()
+{
+    return s_governorPledgeTestBuffer;
+}
+
+int GovernorTestPledgeBoxCount()
+{
+    return s_governorPledgeTestBoxCount;
+}
+
+int GovernorTestPledgeWrapCount()
+{
+    return s_governorPledgeTestWrapCount;
+}
+
+int GovernorTestPledgeLegacyReplayCalls()
+{
+    return s_governorPledgeTestLegacyReplayCalls;
+}
+
+int GovernorTestPledgeDirectLegacySetCalls()
+{
+    return s_governorPledgeTestDirectLegacySetCalls;
+}
+
 const char* GovernorTestEventSummaryBuffer()
 {
     return s_governorEventSummaryTestBuffer;
@@ -2534,19 +2600,63 @@ grantEstate:
 
 nearestEnemy:
 #ifdef PIRATES_MODERN
-    // The pledge of allegiance (CanPledgeAllegiance): asked once a visit, free; the player's dress follows it.
+    // The pledge remains at the original nearestEnemy boundary; only its complete message changes encoding.
     if (IsFixEnabled(FIX_AllegiancePledge) && CanPledgeAllegiance(stats.nation)) {
-        g_textFormatter.SetText("@RANK @PCNAME, your deeds have not gone unnoticed at court. Would you swear your "
-                                "allegiance to the @NATIONALITY crown?\n I would be honored.\n Perhaps another time.\n",
-                                RankWith(stats.nation), g_playerName, (int)stats.nation);
-        WordWrap(48, 0);
+        const int rankSnapshot = RankWith(stats.nation);
+        const NameRecord playerNameSnapshot = g_playerName;
+        const int nationalitySnapshot = (int)stats.nation;
+        const bool useUtf8 = g_textFormatter.m_language == LANGUAGE_RUSSIAN && !g_bTalkLikeAPirateDay;
+        if (useUtf8) {
+            TownUtf8Chain pledgeText;
+            TownUtf8Chain::Argument rankArgument = GovernorRankArgument(rankSnapshot);
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            if (s_governorPledgeTestFailure == 1) {
+                rankArgument = TownUtf8Chain::Argument::Number(rankSnapshot);
+            }
+#endif
+            const TownUtf8Chain::Argument playerNameArgument{
+                Utf8FormatName::TryCreate(playerNameSnapshot)
+            };
+            const TownUtf8Chain::Argument nationalityArgument = GovernorNationalityArgument(nationalitySnapshot);
+            pledgeText.SetTokens(s_governorAllegiancePledgeText,
+                                 {rankArgument, playerNameArgument, nationalityArgument},
+                                 [rankSnapshot, playerNameSnapshot, nationalitySnapshot] {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                                     ++s_governorPledgeTestLegacyReplayCalls;
+#endif
+                                     g_textFormatter.SetText(s_governorAllegiancePledgeText,
+                                                             rankSnapshot, playerNameSnapshot, nationalitySnapshot);
+                                 });
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            ++s_governorPledgeTestWrapCount;
+#endif
+            pledgeText.Wrap(48, 0);
+            pledgeText.Publish();
+        } else {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            ++s_governorPledgeTestDirectLegacySetCalls;
+            ++s_governorPledgeTestWrapCount;
+#endif
+            g_textFormatter.SetText(s_governorAllegiancePledgeText,
+                                    rankSnapshot, playerNameSnapshot, nationalitySnapshot);
+            WordWrap(48, 0);
+        }
         PlayTownSceneAnimation(GOVERNOR_ANIM_AT_PEACE);
         g_pendingScreenFlash = s_governorBoxAnchor;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        s_governorPledgeTestExpectBox = true;
+#endif
         if (ShowGovernorBox(g_hudWidth / 12, g_hudHeight / 16, MESSAGE_BOX_NO_TIMEOUT) == PLEDGE_CHOICE_YES) {
             g_player.allegiance = stats.nation;
             RedressTownScenePlayer(cityIndex, -1);
         }
         StopTownDialogSounds();
+    }
+#endif
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    if (s_governorPledgeTestStopAfterPledge) {
+        farewell = GOVERNOR_FAREWELL_ALONE;
+        goto sayFarewell;
     }
 #endif
     // A new privateer is shown the nearest enemy port and, sailing for his first nation, a ship to follow there.

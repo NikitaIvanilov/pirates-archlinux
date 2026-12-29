@@ -795,7 +795,17 @@ foreach(case_name IN ITEMS
     g3e_c04_first_fallback
     g3e_c04_middle_fallback
     g3e_c04_last_fallback
-    g3e_summary_russian_and_legacy)
+    g3e_summary_russian_and_legacy
+    g3e_o36_russian_accept
+    g3e_o36_russian_decline
+    g3e_o36_non_russian_legacy
+    g3e_o36_pirate_day_legacy
+    g3e_o36_feature_disabled
+    g3e_o36_current_allegiance_ineligible
+    g3e_o36_no_rank_ineligible
+    g3e_o36_higher_rank_ineligible
+    g3e_o36_higher_favor_ineligible
+    g3e_o36_whole_message_fallback)
   add_test(NAME game.formatter_package_3e.governor.${case_name}
     COMMAND formatter_package_3e_governor_check ${case_name})
   set_tests_properties(game.formatter_package_3e.governor.${case_name} PROPERTIES
@@ -813,6 +823,12 @@ add_test(NAME game.formatter_package_3e.governor.g3e_event_summary_source_contra
   COMMAND ${Python3_EXECUTABLE} ${ROOT}/tests/test_formatter_package_3e_governor_event_summaries.py)
 set_tests_properties(game.formatter_package_3e.governor.g3e_event_summary_source_contract PROPERTIES
   LABELS "linux;unit;utf8;formatter;package3e;governor;source;g3e-event-summaries"
+  TIMEOUT 30)
+
+add_test(NAME game.formatter_package_3e.governor.g3e_o36_source_contract
+  COMMAND ${Python3_EXECUTABLE} ${ROOT}/tests/test_formatter_package_3e_governor_pledge.py)
+set_tests_properties(game.formatter_package_3e.governor.g3e_o36_source_contract PROPERTIES
+  LABELS "linux;unit;utf8;formatter;package3e;governor;source;g3e-o36"
   TIMEOUT 30)
 
 # Dedicated non-Headless production-linked coverage for Shipwright's pirate-haven refusal.
