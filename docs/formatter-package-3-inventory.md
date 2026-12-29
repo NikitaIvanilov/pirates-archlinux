@@ -1048,3 +1048,31 @@ No localization/resource changes, gameplay-rule changes, save/P64X changes, glob
 ### Next bounded Governor implementation scope
 
 C03/C04, O19–O28 (ten operations), are the next task-scoped candidate. The exact event-selection and buffer invariants are in `docs/formatter-package-3e-governor-audit.md` §§5.2–5.3. Keep `DescribeLogEvent(eventIndex, TavernUtf8Chain*)` as the production description helper; do not duplicate its event-type switch or re-run the event selection during fallback. The production implementation PR must add production-linked cases and a focused event-summary implementation record.
+
+
+## 21. Current merged-main ledger — PR #176; O36 candidate branch (2026-12-29)
+
+**Verified upstream main:** ebd8bb9767d6d44934faae91ae3205a4ab5ef91b.  
+**PR #176:** [Governor C03/C04 O19–O28](https://github.com/knightofflamingsword-beep/pirates-archlinux/pull/176), merged at ebd8bb9767d6d44934faae91ae3205a4ab5ef91b.  
+**PR #176 CI:** [workflow #1091](https://github.com/knightofflamingsword-beep/pirates-archlinux/actions/runs/52453433264) — success; native CTest 262/262 and Arch package build passed.
+
+### Current Package 3 operation ledger on merged main
+
+| Scope | Original | Migrated | Remaining |
+|---|---:|---:|---:|
+| 3A — TradeScreen + Shipwright | 35 | 35 | 0 |
+| 3B — TownMenu::VisitTown | 20 | 20 | 0 |
+| 3C — TownLeaders + TownGossip | 68 | 68 | 0 |
+| 3D — Tavern | 84 | 84 | 0 |
+| 3E — Governor | 83 | 59 | 24 |
+| 3F — VisitMerchant + DivideLoot + prize-ship panel | 33 | 33 | 0 |
+| Separate residuals | 2 | 2 | 0 |
+| **Total** | **325** | **301** | **24** |
+
+Governor's 59 migrated operations include the ten C03/C04 operations O19–O28 added by PR #176. The historical 325-operation denominator and accepted audit at e5c2cc66c9fa67a8c6df719efb137b207a1d45a5 are unchanged.
+
+### O36 implementation candidate — separate PR branch
+
+O36, the modern-only allegiance pledge, is implemented on branch feat/governor-o36-allegiance-pledge-utf8 from the exact merged-main baseline above. It is not part of merged main and is not included in the 301/325 merged-main count. If its PR is independently reviewed and merged, the candidate ledger would become 302/325 overall and 60/83 for Governor, with 23 Package 3 operations remaining.
+
+The focused implementation record is formatter-package-3e-governor-pledge.md. No visual or complete interactive gameplay parity is inferred from its production-linked tests.

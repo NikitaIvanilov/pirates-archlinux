@@ -1,12 +1,12 @@
 # Formatter migration roadmap — plan after analytical closure
 
-**Status:** PRs #159, #161–#165, #168 and #172–#174 have been squash-merged into upstream `main`. The current merged Package 3 ledger is **291/325 (89.5%)**, with **49/83 Governor operations migrated and 34 remaining**. PR #172 integrated G3E-14 O37/O38/O39, G3E-15 O40/O41 and O63; PR #174 then migrated the six opening operations O01–O06 (O01, O05 and O06 as independent messages, O02–O04 as atomic C01).
-**Current upstream main:** `bc6d9b1d2948c050d81327002d72e47973e87cbe` (after PR #174).  
+**Status:** PRs #159, #161–#165, #168, #172–#176 have been squash-merged into upstream `main`. The current merged Package 3 ledger is **301/325 (92.6%)**, with **59/83 Governor operations migrated and 24 remaining**. PR #176 merged G3E-13 C03/C04 O19–O28 (ten operations) on top of the O01–O06, O34/O35, O37–O41 and O63 migrations.
+**Current upstream main:** `ebd8bb9767d6d44934faae91ae3205a4ab5ef91b` (after PR #176).  
 **Historical audit baseline:** e5c2cc66c9fa67a8c6df719efb137b207a1d45a5  
 **PR #156 historical merge commit:** `ef193d43b0308e8baaab542df0ec6d007a8ceba5`  
 **Resources submodule:** 9670b872380232611887a65837e1841314b07fe7  
 **Platform:** Linux/Arch only.  
-**Remaining Package 3 inventory:** 34 Governor operations on merged `main`.
+**Remaining Package 3 inventory:** 24 Governor operations on merged `main`.
 
 | PR | Scope | Squash merge commit | Individual CI |
 |---|---|---|---|
@@ -19,6 +19,7 @@
 | [#172](https://github.com/knightofflamingsword-beep/pirates-archlinux/pull/172) | Governor G3E-14 O37/O38/O39, G3E-15 O40/O41 and O63, 6 operations | `c8aff93cd611e8286e4a974a0c1007eb5355bde3` | [#1061](https://github.com/knightofflamingsword-beep/pirates-archlinux/actions/runs/52331409739) — passed, CTest 230/230 and Arch package build passed |
 | [#173](https://github.com/knightofflamingsword-beep/pirates-archlinux/pull/173) | Documentation sync after PR #172, five Markdown files | `bd5c1283362a6e19d0a0b7ab5c265f2ebe42eed5` | CI run `52336525543` — passed |
 | [#174](https://github.com/knightofflamingsword-beep/pirates-archlinux/pull/174) | Governor opening/rescued-daughter messages O01–O06, six operations | `bc6d9b1d2948c050d81327002d72e47973e87cbe` | [#1075](https://github.com/knightofflamingsword-beep/pirates-archlinux/actions/runs/52351573897) — passed, CTest 246/246 and Arch package build passed |
+| [#176](https://github.com/knightofflamingsword-beep/pirates-archlinux/pull/176) | Governor C03/C04 O19–O28, ten operations | `ebd8bb9767d6d44934faae91ae3205a4ab5ef91b` | [#1091](https://github.com/knightofflamingsword-beep/pirates-archlinux/actions/runs/52453433264) — passed, CTest 262/262 and Arch package build passed |
 
 PRs #159, #161–#165, #168 and #172–#174 are squash-merged. PR #173 is documentation-only; PR #174 changes the Governor owner, its production-linked test target, the shared test fixture and its focused implementation record. The six O01–O06 operations are now included in the merged-main ledger.
 
@@ -26,7 +27,7 @@ PRs #159, #161–#165, #168 and #172–#174 are squash-merged. PR #173 is docume
 
 ## 1. Current inventory and status
 
-Package 3 retains its historical census of 325 raw formatter operations across seven source files. The current merged-main ledger after PR #162 is:
+Package 3 retains its historical census of 325 raw formatter operations across seven source files. The current merged-main ledger after PR #176 is:
 
 | Group | Total | Migrated | Remaining |
 |---|---:|---:|---:|
@@ -34,12 +35,12 @@ Package 3 retains its historical census of 325 raw formatter operations across s
 | 3B | 20 | 20 | 0 |
 | 3C | 68 | 68 | 0 |
 | 3D | 84 | 84 | 0 |
-| 3E Governor | 83 | 49 | 34 |
+| 3E Governor | 83 | 59 | 24 |
 | 3F Exceptional dialogues | 33 | 33 | 0 |
 | Separate residuals | 2 | 2 | 0 |
-| **Total** | **325** | **291** | **34** |
+| **Total** | **325** | **301** | **24** |
 
-**Merged upstream main: 291/325 (89.5%).** Governor has 49/83 migrated operations: C01/O01–O06 (6), C02/O07–O18 (12), C05/O29–O31 (3), C06/O32–O33 (2), C07/O42–O43 (2), C08/O53–O58 (6), C09/O60–O62 and O63 (4), C10/O64–O68 (5), C11/O70–O71 (2), G3E-12 O34/O35 (2), G3E-14 O37/O38/O39 (3), and G3E-15 O40/O41 (2). Upstream `main` has 34 remaining Governor operations.
+**Merged upstream main: 301/325 (92.6%).** Governor has 59/83 migrated operations: C01/O01–O06 (6), C02/O07–O18 (12), C05/O29–O31 (3), C06/O32–O33 (2), C07/O42–O43 (2), C08/O53–O58 (6), C09/O60–O62 and O63 (4), C10/O64–O68 (5), C11/O70–O71 (2), G3E-12 O34/O35 (2), G3E-14 O37/O38/O39 (3), and G3E-15 O40/O41 (2), and G3E-13 C03/C04 O19–O28 (10). Upstream `main` has 24 remaining Governor operations.
 
 Package 3F is complete: VisitMerchant 3/3, DivideLoot 20/20, and the TradeScreen prize panel 10/10. The two separately scoped residuals are also complete: TradeScreen fleet-full warning (1) and Shipwright refusal (1). See [the full Package 3F audit](formatter-package-3f-exceptional-dialogues-audit.md).
 
@@ -51,7 +52,7 @@ PR #156's Governor implementation comprises:
 - C08/O53–O58: jewelry request/response, 6 operations.
 - C09/O60–O62: fiancé challenge, 3 operations.
 
-The 48 operations remaining on merged upstream `main` all belong to Governor Package 3E. C10/O64–O68 and C11/O70–O71 are implemented, CI-validated, and merged in PR #162.
+The 24 operations remaining on merged upstream `main` all belong to Governor Package 3E. C10/O64–O68 and C11/O70–O71 are implemented, CI-validated, and merged in PR #162.
 
 The original 325-operation source census and accepted read-only audits remain immutable. The current count is an implementation ledger, not blanket authorization for any further migration.
 
@@ -93,15 +94,18 @@ Detailed TownGossip audit: [formatter-package-3c-towngossip-audit.md](formatter-
 - The Linux production-linked target compiles and executes the real `Tavern.cpp`, `TextFormatter`, `WordWrap`, EventLog/delivery producers and real Russian resources through narrow headless seams. Thirty-six production-linked Package 3D CTest scenarios cover typed names/raw separators, event and delivery chains, delivery-type/side-effect behavior, non-Russian replay, actual scene leave, hostile-haven refusal, the four intro variants, five bartender remarks, captain refusal and barmaid apology. CI #844 passed 110/110 native tests, Linux/Arch build and package build. No visual parity check or full 37-category matrix is claimed.
 - Do not invent a stock `DeliveryMission` fixture or infer a modded field contract. The 37-category matrix remains partial; `docs/testing-baseline.md` maps every audit ID to existing evidence and remaining gaps. PR #136 is merged; no complete visual/gameplay parity is claimed.
 
-### Stage 3E — Governor (partial: 49/83 migrated on merged main)
+### Stage 3E — Governor (partial: 59/83 migrated on merged main)
 
 - Inventory: 83 operations; immutable read-only audit baseline `e5c2cc66c9fa67a8c6df719efb137b207a1d45a5`.
 - PR #156 completed C02/O07–O18 (12), C05/O29–O31 (3), C06/O32–O33 (2), C07/O42–O43 (2), C08/O53–O58 (6), and C09/O60–O62 (3): 28 operations.
 - PR #162 added C10/O64–O68 (5) and C11/O70–O71 (2), bringing Governor to 35/83.
 - PR #168 merged G3E-12 O34/O35 (2), bringing Governor to 37/83.
 - PR #172 merged G3E-14 O37/O38/O39 (3), G3E-15 O40/O41 (2), and O63 (1), bringing Governor to 43/83.
-- PR #174 merged the opening batch O01–O06 (six operations): O01, O05 and O06 remain independent complete-message owners; O02/O03/O04 remain distinct source fragments in one atomic C01 chain. The UTF-8 path is gated to Russian/non-Pirate-Day; other locales and Pirate Day retain legacy formatter hooks. Its production-linked tests execute the real `SpeakToLeader` path and compare success/fallback gameplay and presentation snapshots. PR #174 is squash-merged at `bc6d9b1d2948c050d81327002d72e47973e87cbe`; CI [#1075](https://github.com/knightofflamingsword-beep/pirates-archlinux/actions/runs/52351573897) passed Python/tool tests (414), localization tests (89), Russian catalogue validation, Linux/Arch build, native CTest **246/246**, and Arch package build. The review finding about the former formatter-only test seam was corrected; its close-out is recorded in the PR discussion.
-- Governor now has **49/83 migrated; 34 remain**. The next bounded implementation scope is C03/C04, O19–O28; the accepted audit's event-selection, helper and buffer invariants remain controlling.
+- PR #174 merged the opening batch O01–O06 (six operations): O01, O05 and O06 remain independent complete-message owners; O02/O03/O04 remain distinct source fragments in one atomic C01 chain. The UTF-8 path is gated to Russian/non-Pirate-Day; other locales and Pirate Day retain legacy formatter hooks. Its production-linked tests execute the real SpeakToLeader path and compare success/fallback gameplay and presentation snapshots. PR #174 is squash-merged at bc6d9b1d2948c050d81327002d72e47973e87cbe; CI #1075 passed Python/tool tests (414), localization tests (89), Russian catalogue validation, Linux/Arch build, native CTest 246/246, and Arch package build. The review finding about the former formatter-only test seam was corrected; its close-out is recorded in the PR discussion.
+- PR #176 merged G3E-13 C03/C04 O19–O28 (ten operations) at ebd8bb9767d6d44934faae91ae3205a4ab5ef91b; its final workflow #1091 passed Python/tool, localization and Russian catalogue checks, Linux/Arch build, native CTest 262/262, and Arch package build.
+- Governor now has **59/83 migrated; 24 remain**. O36 is a separate candidate on branch feat/governor-o36-allegiance-pledge-utf8 and is not counted as merged.
+- Preserve the audit's B14 conditional overwrite/unconditional consumer behavior and buffer carry-forward. Side-effecting helper ownership remains outside formatter fallback/replay.
+- Do not infer interactive in-game or visual parity from production-linked tests.
 - The O40/O41 implementation preserves the original failed-spawn jump to `fencingMaster`; fallback replay is text-only and does not repeat ship production, RNG, world state or presentation. The O63 second message remains independent of C09.
 - O34/O35 keep separate dynamic source keys and independent typed `Number` lookups. The Russian/non-Pirate-Day gate is based on the `OnTextFormatted` audit. Non-Russian and Pirate Day retain the legacy hook. A single selected `SetText` callback runs before estate/gameplay mutations on failure; `WordWrap(48, 0)` remains at the original box boundary.
 - Preserve the audit's B14 conditional overwrite/unconditional consumer behavior and buffer carry-forward. Side-effecting helper ownership remains outside formatter fallback/replay.
@@ -233,3 +237,17 @@ PR #174 is squash-merged at `bc6d9b1d2948c050d81327002d72e47973e87cbe`. It migra
 Final PR CI [#1075](https://github.com/knightofflamingsword-beep/pirates-archlinux/actions/runs/52351573897) passed Python/tool tests (414), localization tests (89), Russian catalogue validation, Linux/Arch build, native CTest (246/246), and Arch package build. The focused production-path cases execute the real `SpeakToLeader`; the former formatter-only dispatcher was removed after review finding B1 and the resolution was recorded in the PR discussion.
 
 The new merged-main ledger is **291/325 (89.5%)**, with **49/83 Governor operations migrated and 34 remaining**. The next bounded scope is C03/C04 O19–O28. No interactive in-game visual parity is claimed.
+
+
+## 11. Task 1 — O36 allegiance pledge (candidate branch; not merged)
+
+**Merged-main baseline:** ebd8bb9767d6d44934faae91ae3205a4ab5ef91b (PR #176).  
+**Audit baseline:** e5c2cc66c9fa67a8c6df719efb137b207a1d45a5 (unchanged).  
+**Implementation branch:** feat/governor-o36-allegiance-pledge-utf8.  
+**Status:** O36 implemented on the candidate branch; not merged and not included in the merged-main counts above.
+
+O36 remains a modern-only message at nearestEnemy:. The candidate converts its three arguments in the order RANK, PCNAME, NATIONALITY and retains the Russian/non-Pirate-Day UTF-8 gate. All other locales and Pirate Day remain on the direct legacy formatter path. A single whole-message fallback replays only the original SetText and WordWrap work; the choice, allegiance mutation, redress, animation and sound cleanup remain outside the callback.
+
+The current merged-main ledger remains **301/325** overall and **59/83** for Governor. The candidate branch would be **302/325** and **60/83** only after its PR is merged; until then, O36 is not counted as migrated on main. See formatter-package-3e-governor-pledge.md.
+
+The standalone independent Task 3 oracle report was not available during this implementation. The branch's production-linked matrix follows the explicit task scenario classes and the immutable G3E-13 audit; it does not claim to reproduce the unavailable report verbatim. No interactive or visual parity is claimed.
