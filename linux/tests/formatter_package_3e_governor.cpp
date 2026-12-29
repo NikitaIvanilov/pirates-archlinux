@@ -60,6 +60,15 @@ const char* GovernorTestEventSummaryBuffer();
 int GovernorTestEventSummaryBoxCount();
 int GovernorTestSelectPleasedEventIndexes(int nation, int maxAccepted, int* selectedIndexes);
 int GovernorTestSelectOffendedEventIndexes(int nation, int maxAccepted, int* selectedIndexes);
+enum eGovernorEventSummaryFailurePoint {
+    GOV_SUMMARY_FAIL_NONE = 0,
+    GOV_SUMMARY_C03_FIRST = 1,
+    GOV_SUMMARY_C03_MIDDLE = 2,
+    GOV_SUMMARY_C03_LAST = 3,
+    GOV_SUMMARY_C04_FIRST = 4,
+    GOV_SUMMARY_C04_MIDDLE = 5,
+    GOV_SUMMARY_C04_LAST = 6,
+};
 void GovernorTestSetResetFavorOnPromotion(bool enabled);
 int GovernorTestEstateLegacySetCalls();
 int GovernorTestEstateLastLegacyMessage();
@@ -203,8 +212,6 @@ struct GovernorOpeningBoxCall {
     int logCount;
     int lostCities;
     unsigned int gameFlags;
-    std::string summaryBuffer;
-    int summaryBoxCount = 0;
 };
 struct GovernorOpeningMapPieceCall {
     int questType;
@@ -3144,6 +3151,8 @@ struct GovernorOpeningRun {
     int lostCities = 0;
     unsigned int gameFlags = 0;
     float pendingFlash = 0.0f;
+    std::string summaryBuffer;
+    int summaryBoxCount = 0;
 };
 
 void InitializeGovernorOpening(bool ordinary, int lostCityCount = 0, bool married = false,
@@ -3984,8 +3993,6 @@ void TestGovernorSummaryRussianUtf8AndLegacyLocales()
 }
 
 } // namespace
-
-int main(int argc, char** argv)} // namespace
 
 int main(int argc, char** argv)
 {
