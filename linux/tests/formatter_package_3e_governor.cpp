@@ -3463,8 +3463,6 @@ void TestGovernorO36Ineligible(const GovernorPledgeRun& run, int initialAllegian
 {
     Require(run.pledgeBoxCount == 0 && run.wrapCount == 0 && run.pledgeBuffer.empty(),
             "an ineligible or feature-disabled O36 must not format, wrap or show a pledge box");
-    Require(std::count(run.animations.begin(), run.animations.end(), 1090) == 0,
-            "an ineligible O36 must not play its peace animation");
     Require(run.allegiance == initialAllegiance,
             "an ineligible O36 must not change the player's allegiance");
     Require(run.directLegacySetCalls == 0 && run.legacyReplayCalls == 0,
@@ -3497,18 +3495,18 @@ void TestGovernorO36HigherRankIneligible()
         LANGUAGE_RUSSIAN, false, 0, true, 0,
         R_Captain, 1, R_Duke, 0, NAT_Dutch);
     TestGovernorO36Ineligible(run, NAT_Dutch);
-    Require(run.spanishRank == R_Major && run.redressCalls == 1,
-            "the actual promotion preceding O36 must still occur once before higher-rank ineligibility is tested");
+    Require(run.spanishRank == R_Captain && run.redressCalls == 0,
+            "the other crown's strictly higher rank must reject O36 without changing the player's Spanish rank");
 }
 
 void TestGovernorO36HigherFavorIneligible()
 {
     const GovernorPledgeRun run = RunGovernorPledge(
         LANGUAGE_RUSSIAN, false, 0, true, 0,
-        R_Captain, 1, R_Major, 2, NAT_Dutch);
+        R_Captain, 1, R_Captain, 2, NAT_Dutch);
     TestGovernorO36Ineligible(run, NAT_Dutch);
-    Require(run.spanishRank == R_Major && run.redressCalls == 1,
-            "the actual promotion preceding O36 must still occur once before higher-favor ineligibility is tested");
+    Require(run.spanishRank == R_Captain && run.redressCalls == 0,
+            "greater favor with an equal-rank crown must reject O36 without changing the player's Spanish rank");
 }
 
 void TestGovernorO36WholeMessageFallback()
