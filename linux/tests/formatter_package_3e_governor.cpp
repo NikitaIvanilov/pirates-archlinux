@@ -3747,6 +3747,19 @@ std::size_t FindGovernorSummaryBox(const GovernorOpeningRun& run, const std::str
     return run.boxes.size();
 }
 
+
+std::size_t FindGovernorMessageBoxEvent(const GovernorOpeningRun& run, std::size_t boxIndex)
+{
+    std::size_t currentBox = 0;
+    for (std::size_t i = 0; i < run.events.size(); ++i) {
+        if (run.events[i] == "message-box") {
+            if (currentBox == boxIndex) return i;
+            ++currentBox;
+        }
+    }
+    return run.events.size();
+}
+
 void TestGovernorEventSummarySelection()
 {
     InitializeGovernorOpening(true);
@@ -3823,6 +3836,11 @@ void TestGovernorC03RunOnAndWindow()
             expected.find(". Excellent! The King will be pleased.") != std::string::npos &&
             expected.find("Someday you might be promoted to") != std::string::npos,
             "C03 run-on output must place O21, O22 and O23 in the original punctuation order");
+    const std::size_t congratulation = FindOpeningEvent(run.events, "animation:1060");
+    const std::size_t messageBox = FindGovernorMessageBoxEvent(run, boxIndex);
+    const std::size_t soundRelease = FindOpeningEvent(run.events, "release-sound", messageBox);
+    Require(congratulation < messageBox && messageBox < soundRelease,
+            "C03 must animate before the real message-box consumer and release dialogue sounds afterwards");
 }
 
 void TestGovernorC03RankBranches()
@@ -3852,21 +3870,32 @@ void TestGovernorC03EmptyAndC04StandingGate()
 {
     std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
     GovernorOpeningRun run = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, 1, events);
+    const int baselineReleases = run.releaseCalls;
+    const int baselineAnimations = run.animationCalls;
+    const float baselineFlash = run.pendingFlash;
     Require(run.summaryBoxCount == 0 &&
             run.summaryBuffer == "I understand that recently ",
             "O19 must overwrite the buffer for an empty list without wrapping or showing a box");
+    Require(CountOpeningEvent(run.events, "animation:1060") == 0,
+            "an empty pleased list must not play the congratulations animation");
 
     SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, false, true, 0, 0);
     run = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, 1, events);
     Require(run.summaryBoxCount == 0 &&
             run.summaryBuffer == "I understand that recently ",
             "standing > 0 must suppress C04 even when an offended event exists");
+    Require(run.releaseCalls == baselineReleases && run.animationCalls == baselineAnimations &&
+            run.pendingFlash == baselineFlash,
+            "standing > 0 must not introduce C03/C04 sound, animation or flash effects");
 
     events = MakeGovernorSummaryEvents(20);
     run = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, -1, events);
     Require(run.summaryBoxCount == 0 &&
             run.summaryBuffer == "I am troubled to hear that recently ",
             "O26 must overwrite the buffer for an empty offense list without a box");
+    Require(run.releaseCalls == baselineReleases && run.animationCalls == baselineAnimations &&
+            run.pendingFlash == baselineFlash,
+            "an empty C04 offense list must not introduce a message box, sound cleanup, animation or flash");
 }
 
 void TestGovernorC04LeadInVariants()
@@ -3910,10 +3939,19 @@ void TestGovernorC04DuplicateAndWarning()
     const GovernorOpeningRun run = RunGovernorEventSummaries(
         LANGUAGE_ENGLISH_US, false, -1, events);
     const std::string expected = LegacyGovernorOffendedExpected({19, 18}, true, false);
-    Require(FindGovernorSummaryBox(run, expected) < run.boxes.size(),
+    const std::size_t boxIndex = FindGovernorSummaryBox(run, expected);
+    Require(boxIndex < run.boxes.size(),
             "C04 O26/O27/O28 output must match exact run-on punctuation and wrapped production text");
     Require(run.summaryBoxCount == 1,
             "C04 must emit exactly one warning box for two accepted offenses");
+    const GovernorOpeningBoxCall& box = run.boxes[boxIndex];
+    Require(box.x == g_hudWidth / 12 && box.y == g_hudHeight / 16 &&
+            box.timeout == MESSAGE_BOX_NO_TIMEOUT && box.flash == -0.5f,
+            "C04 must preserve its real production message-box coordinates, timeout and flash");
+    const std::size_t boxEvent = FindGovernorMessageBoxEvent(run, boxIndex);
+    const std::size_t soundRelease = FindOpeningEvent(run.events, "release-sound", boxEvent);
+    Require(boxEvent < soundRelease,
+            "C04 must reach the production message-box consumer before its sound cleanup");
     const std::size_t first = expected.find("you found a great lost treasure!");
     Require(first != std::string::npos &&
             expected.find("you found a great lost treasure!", first + 1) != std::string::npos &&

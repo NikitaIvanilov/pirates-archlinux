@@ -19,13 +19,13 @@
 
 ## Event selection semantics
 
-### C03 — pleased events (15-entry window; at most two accepted)
+### C03 — pleased events (15-value lower-bound window; at most two accepted)
 
 The production selector scans newest-first using the original strict condition:
 
 `event > g_logEventCount - s_governorPleasedEvents`
 
-`s_governorPleasedEvents` is 15. Index zero is never inspected. The scan stops immediately after two accepted events. A candidate is eligible only when its `pleased` bit includes the current Governor nation.
+`s_governorPleasedEvents` is 15. Because the loop uses a strict `> count - 15` comparison, the candidate indexes are `count - 1` through `count - 14` (14 possible indexes); `count - 15` is excluded. Index zero is also never inspected. The scan stops immediately after two accepted events. A candidate is eligible only when its `pleased` bit includes the current Governor nation.
 
 The `told` value begins at `-1`. It changes only after an event is accepted. Duplicate suppression compares exactly `(type, arg1)` with the last accepted event. `arg2` is intentionally ignored. This is adjacent-to-the-last-accepted suppression, not global deduplication: an earlier key may be accepted again after a different event is accepted. An ineligible or duplicate candidate does not update `told`.
 
@@ -71,7 +71,7 @@ The existing `formatter_package_3e_governor_check` target calls the real `SpeakT
 
 The CTest scenarios cover:
 
-- C03 newest-first ordering, pleased-bit filtering, 15-window boundary, index-zero exclusion, two-event cap, ignored `arg2`, skipped candidates, last-accepted-only suppression, and repeated keys after an intervening accepted event.
+- C03 newest-first ordering, pleased-bit filtering, strict `count - 15` boundary (14 possible candidate indexes), index-zero exclusion, two-event cap, ignored `arg2`, skipped candidates, last-accepted-only suppression, and repeated keys after an intervening accepted event.
 - O19/O20 run-on and multiline forms; O21 placement; exact punctuation; O22 presence; O23/O24/O25 standing branches; `WordWrap(52, 0)`.
 - C04 all four O26 lead-ins, the 16-boundary/15-candidate window, index-zero exclusion, two-event cap, duplicate offenses, O27 placement, O28 only with offenses, and the positive-standing guard.
 - Empty-list buffer overwrites with no new summary message box; no-offense output and presentation suppression.
