@@ -2978,15 +2978,13 @@ static void AppendGovernorEventSummaryText(TavernUtf8Chain* text, const char* fo
 static void AppendGovernorEventSummaryRank(TavernUtf8Chain* text, const char* format, int rankIndex)
 {
     if (text != NULL) {
-#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-        const char savedTokenPrefix = g_textFormatter.m_tokenPrefix;
-        if (s_governorEventSummaryTestFailure == GOV_SUMMARY_C03_LAST) {
-            g_textFormatter.m_tokenPrefix = 'I';
-        }
-#endif
         text->AppendText(format, rankIndex);
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-        g_textFormatter.m_tokenPrefix = savedTokenPrefix;
+        if (s_governorEventSummaryTestFailure == GOV_SUMMARY_C03_LAST) {
+            // Fail after the last real C03 formatter fragment. The no-op legacy
+            // callback proves that fallback replays only formatting, not rank work.
+            text->AppendLiteral("\\xC0", "");
+        }
 #endif
     } else {
         g_textFormatter.AppendText(format, rankIndex);
@@ -2996,16 +2994,20 @@ static void AppendGovernorEventSummaryRank(TavernUtf8Chain* text, const char* fo
 static void DescribeGovernorEventSummaryEvent(int eventIndex, TavernUtf8Chain* text,
                                                int failurePoint, int selectedIndex)
 {
-#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-    const char savedTokenPrefix = g_textFormatter.m_tokenPrefix;
-    if (text != NULL && selectedIndex == 1 &&
-        s_governorEventSummaryTestFailure == failurePoint) {
-        g_textFormatter.m_tokenPrefix = 'I';
-    }
-#endif
+    // The existing EventLog helper is the sole description owner and is called
+    // exactly once for each selected index.
     DescribeLogEvent(eventIndex, text);
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-    g_textFormatter.m_tokenPrefix = savedTokenPrefix;
+    if (text != NULL && selectedIndex == 1 &&
+        s_governorEventSummaryTestFailure == failurePoint) {
+        // Force a middle-fragment UTF-8 failure after the second description.
+        // Its fallback callback is intentionally a no-op; the event helper is
+        // never called again when the chain replays its captured text operations.
+        text->AppendLiteral("\\xC0", "");
+    }
+#else
+    (void)failurePoint;
+    (void)selectedIndex;
 #endif
 }
 
