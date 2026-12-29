@@ -71,10 +71,10 @@ The existing `formatter_package_3e_governor_check` target calls the real `SpeakT
 
 The CTest scenarios cover:
 
-- C03 newest-first ordering, pleased-bit filtering, strict `count - 15` boundary (14 possible candidate indexes), index-zero exclusion, two-event cap, ignored `arg2`, skipped candidates, last-accepted-only suppression, and repeated keys after an intervening accepted event.
+- C03 newest-first ordering, pleased-bit filtering, strict `count - 15` boundary (runtime proves `count - 14` is eligible and `count - 15` is excluded with the two-event limit), index-zero exclusion, two-event cap, ignored `arg2`, skipped candidates, last-accepted-only suppression, and repeated keys after an intervening accepted event.
 - O19/O20 run-on and multiline forms; O21 placement; exact punctuation; O22 presence; O23/O24/O25 standing branches; `WordWrap(52, 0)`.
 - C04 all four O26 lead-ins, the 16-boundary/15-candidate window, index-zero exclusion, two-event cap, duplicate offenses, O27 placement, O28 only with offenses, and the positive-standing guard.
-- Empty-list buffer overwrites with no new summary message box; no-offense output and presentation suppression.
+- Empty-list buffer overwrites with no new summary message box; successful Russian/non-Pirate-Day typed C03 and C04 publication with exact translated lead-ins; no summary wrap, box, animation, flash, or sound-cleanup effects.
 - First/middle/last failure points in both chains, complete fallback text parity against the legacy formatter and wrap path, and unchanged gameplay/presentation snapshots.
 - Russian UTF-8 output validity, non-Russian legacy behavior, and Pirate-Day legacy behavior.
 

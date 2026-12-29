@@ -519,6 +519,7 @@ static bool s_governorOpeningTestStopAfterGreeting = false;
 static bool s_governorEventSummaryTestStopAfterSummaries = false;
 static bool s_governorEventSummaryTestCountingBoxes = false;
 static int s_governorEventSummaryTestBoxCount = 0;
+static int s_governorEventSummaryTestWrapCount = 0;
 static int s_governorEventSummaryTestFailure = GOV_SUMMARY_FAIL_NONE;
 static char s_governorEventSummaryTestBuffer[sizeof(g_strBuffer)] = {};
 enum eGovernorOpeningTestFailure {
@@ -1964,6 +1965,7 @@ bool GovernorTestRunSpeakToLeaderEventSummaries(int cityIndex, int failOperation
     s_governorEventSummaryTestStopAfterSummaries = true;
     s_governorEventSummaryTestCountingBoxes = false;
     s_governorEventSummaryTestBoxCount = 0;
+    s_governorEventSummaryTestWrapCount = 0;
     s_governorEventSummaryTestBuffer[0] = '\0';
     s_governorOpeningTestCapture = true;
     SpeakToLeader(cityIndex);
@@ -1982,6 +1984,11 @@ const char* GovernorTestEventSummaryBuffer()
 int GovernorTestEventSummaryBoxCount()
 {
     return s_governorEventSummaryTestBoxCount;
+}
+
+int GovernorTestEventSummaryWrapCount()
+{
+    return s_governorEventSummaryTestWrapCount;
 }
 
 #endif
@@ -2329,6 +2336,9 @@ void SpeakToLeader(int cityIndex)
             }
             AppendGovernorEventSummaryRaw(pleasedChain, "\n");
             PlayTownSceneAnimation(GOVERNOR_ANIM_CONGRATS);
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            ++s_governorEventSummaryTestWrapCount;
+#endif
             if (pleasedChain != NULL) pleasedChain->Wrap(52, 0);
             else WordWrap(52, 0);
             g_pendingScreenFlash = s_governorBoxAnchor;
@@ -2378,6 +2388,9 @@ void SpeakToLeader(int cityIndex)
                 }
                 AppendGovernorEventSummarySuffix(
                     offendedChain, " Such offenses will not go unpunished!\n");
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                ++s_governorEventSummaryTestWrapCount;
+#endif
                 if (offendedChain != NULL) offendedChain->Wrap(52, 0);
                 else WordWrap(52, 0);
                 g_pendingScreenFlash = s_governorBoxAnchor;

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <cstdlib>
 #include <iostream>
@@ -58,6 +59,7 @@ bool GovernorTestRunSpeakToLeader(int cityIndex, int failOperation, bool stopAft
 bool GovernorTestRunSpeakToLeaderEventSummaries(int cityIndex, int failOperation);
 const char* GovernorTestEventSummaryBuffer();
 int GovernorTestEventSummaryBoxCount();
+int GovernorTestEventSummaryWrapCount();
 int GovernorTestSelectPleasedEventIndexes(int nation, int maxAccepted, int* selectedIndexes);
 int GovernorTestSelectOffendedEventIndexes(int nation, int maxAccepted, int* selectedIndexes);
 enum eGovernorEventSummaryFailurePoint {
@@ -3153,6 +3155,7 @@ struct GovernorOpeningRun {
     float pendingFlash = 0.0f;
     std::string summaryBuffer;
     int summaryBoxCount = 0;
+    int summaryWrapCount = 0;
 };
 
 void InitializeGovernorOpening(bool ordinary, int lostCityCount = 0, bool married = false,
@@ -3675,6 +3678,7 @@ GovernorOpeningRun RunGovernorEventSummaries(int language, bool pirateDay, int s
     result.pendingFlash = g_pendingScreenFlash;
     result.summaryBuffer = GovernorTestEventSummaryBuffer();
     result.summaryBoxCount = GovernorTestEventSummaryBoxCount();
+    result.summaryWrapCount = GovernorTestEventSummaryWrapCount();
     return result;
 }
 
@@ -3747,6 +3751,36 @@ std::size_t FindGovernorSummaryBox(const GovernorOpeningRun& run, const std::str
     return run.boxes.size();
 }
 
+// WordWrap(52, 0) inserts line breaks and normalizes whitespace. Keep the
+// complete wrapped-message oracle comparison, but use collapsed whitespace for
+// assertions which reason about the order/occurrence of logical text fragments.
+std::string CollapseWrappedWhitespace(const std::string& value)
+{
+    std::string collapsed;
+    collapsed.reserve(value.size());
+    bool pendingSpace = false;
+    for (unsigned char byte : value) {
+        if (std::isspace(byte) != 0) {
+            pendingSpace = !collapsed.empty();
+            continue;
+        }
+        if (pendingSpace) {
+            collapsed.push_back(' ');
+            pendingSpace = false;
+        }
+        collapsed.push_back(static_cast<char>(byte));
+    }
+    return collapsed;
+}
+
+std::string ExpectedRussianGovernorLiteral(const char* source)
+{
+    Utf8Text expected;
+    Require(g_textFormatter.FormatUtf8Literal(source, &expected),
+            "Russian UTF-8 literal oracle must format the source text");
+    return std::string(expected.Bytes());
+}
+
 
 std::size_t FindGovernorMessageBoxEvent(const GovernorOpeningRun& run, std::size_t boxIndex)
 {
@@ -3799,6 +3833,20 @@ void TestGovernorEventSummarySelection()
     Require(GovernorTestSelectOffendedEventIndexes(NAT_Spanish, 3, selected) == 1 && selected[0] == 5,
             "C04's 16-entry boundary contains only 15 candidate indexes: index 5 is included and index 4 excluded");
 
+    events = MakeGovernorSummaryEvents(20);
+    SetGovernorSummaryEvent(events, 6, LE_PlayerFoundLostCity, true, false, 0, 0);
+    std::memcpy(g_eventLog, events.data(), events.size() * sizeof(LogEntry));
+    g_logEventCount = 20;
+    Require(GovernorTestSelectPleasedEventIndexes(NAT_Spanish, 2, selected) == 1 && selected[0] == 6,
+            "C03 must accept count - 14 when it is the only eligible event under the production two-event cap");
+
+    events = MakeGovernorSummaryEvents(20);
+    SetGovernorSummaryEvent(events, 5, LE_PlayerFoundLostCity, true, false, 0, 0);
+    std::memcpy(g_eventLog, events.data(), events.size() * sizeof(LogEntry));
+    g_logEventCount = 20;
+    Require(GovernorTestSelectPleasedEventIndexes(NAT_Spanish, 2, selected) == 0,
+            "C03 must exclude count - 15 when it is the only eligible event under the production two-event cap");
+
     events = MakeGovernorSummaryEvents(2);
     SetGovernorSummaryEvent(events, 1, LE_PlayerFoundLostCity, true, true, 0, 0);
     SetGovernorSummaryEvent(events, 0, LE_PlayerDefeatedEvilCaptain, true, true, 0, 0);
@@ -3832,10 +3880,13 @@ void TestGovernorC03RunOnAndWindow()
     Require(box.x == g_hudWidth / 12 && box.y == g_hudHeight / 16 &&
             box.timeout == MESSAGE_BOX_NO_TIMEOUT && box.flash == -0.5f,
             "C03 must preserve its real production message-box coordinates, timeout and flash");
-    Require(expected.find(" and ") != std::string::npos &&
-            expected.find(". Excellent! The King will be pleased.") != std::string::npos &&
-            expected.find("Someday you might be promoted to") != std::string::npos,
-            "C03 run-on output must place O21, O22 and O23 in the original punctuation order");
+    const std::string normalized = CollapseWrappedWhitespace(expected);
+    const std::size_t conjunction = normalized.find(" and ");
+    const std::size_t pleasedSuffix = normalized.find(". Excellent! The King will be pleased.");
+    const std::size_t rankHint = normalized.find("Someday you might be promoted to");
+    Require(conjunction != std::string::npos && pleasedSuffix != std::string::npos &&
+            rankHint != std::string::npos && conjunction < pleasedSuffix && pleasedSuffix < rankHint,
+            "C03 run-on output must place O21 before O22 and O23 after O22 in the original order");
     const std::size_t congratulation = FindOpeningEvent(run.events, "animation:1060");
     const std::size_t messageBox = FindGovernorMessageBoxEvent(run, boxIndex);
     const std::size_t soundRelease = FindOpeningEvent(run.events, "release-sound", messageBox);
@@ -3869,33 +3920,62 @@ void TestGovernorC03RankBranches()
 void TestGovernorC03EmptyAndC04StandingGate()
 {
     std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
-    GovernorOpeningRun run = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, 1, events);
-    const int baselineReleases = run.releaseCalls;
-    const int baselineAnimations = run.animationCalls;
-    const float baselineFlash = run.pendingFlash;
-    Require(run.summaryBoxCount == 0 &&
-            run.summaryBuffer == "I understand that recently ",
-            "O19 must overwrite the buffer for an empty list without wrapping or showing a box");
-    Require(CountOpeningEvent(run.events, "animation:1060") == 0,
+    GovernorOpeningRun englishC03 = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, 1, events);
+    Require(englishC03.summaryBoxCount == 0 &&
+            englishC03.summaryBuffer == "I understand that recently ",
+            "O19 must overwrite the legacy buffer for an empty list without wrapping or showing a box");
+    Require(CountOpeningEvent(englishC03.events, "animation:1060") == 0,
             "an empty pleased list must not play the congratulations animation");
 
     SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, false, true, 0, 0);
-    run = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, 1, events);
-    Require(run.summaryBoxCount == 0 &&
-            run.summaryBuffer == "I understand that recently ",
+    GovernorOpeningRun standingGate = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, 1, events);
+    Require(standingGate.summaryBoxCount == 0 &&
+            standingGate.summaryBuffer == "I understand that recently ",
             "standing > 0 must suppress C04 even when an offended event exists");
-    Require(run.releaseCalls == baselineReleases && run.animationCalls == baselineAnimations &&
-            run.pendingFlash == baselineFlash,
-            "standing > 0 must not introduce C03/C04 sound, animation or flash effects");
+    Require(standingGate.releaseCalls == englishC03.releaseCalls &&
+            standingGate.animationCalls == englishC03.animationCalls &&
+            standingGate.pendingFlash == englishC03.pendingFlash &&
+            standingGate.summaryWrapCount == 0,
+            "standing > 0 must not introduce C03/C04 wrapping, sound, animation or flash effects");
 
     events = MakeGovernorSummaryEvents(20);
-    run = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, -1, events);
-    Require(run.summaryBoxCount == 0 &&
-            run.summaryBuffer == "I am troubled to hear that recently ",
-            "O26 must overwrite the buffer for an empty offense list without a box");
-    Require(run.releaseCalls == baselineReleases && run.animationCalls == baselineAnimations &&
-            run.pendingFlash == baselineFlash,
-            "an empty C04 offense list must not introduce a message box, sound cleanup, animation or flash");
+    GovernorOpeningRun englishC04 = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, -1, events);
+    Require(englishC04.summaryBoxCount == 0 &&
+            englishC04.summaryBuffer == "I am troubled to hear that recently ",
+            "O26 must overwrite the legacy buffer for an empty offense list without a box");
+    Require(englishC04.releaseCalls == englishC03.releaseCalls &&
+            englishC04.animationCalls == englishC03.animationCalls &&
+            englishC04.pendingFlash == englishC03.pendingFlash &&
+            englishC04.summaryWrapCount == 0,
+            "an empty C04 offense list must not introduce wrapping, message box, sound cleanup, animation or flash");
+
+    // Successful Russian UTF-8 publication: C03 empty while standing suppresses C04.
+    const GovernorOpeningRun russianC03 = RunGovernorEventSummaries(LANGUAGE_RUSSIAN, false, 1, events);
+    const std::string expectedC03 = ExpectedRussianGovernorLiteral("I understand that recently:\n");
+    Require(russianC03.summaryBuffer == expectedC03,
+            "an empty successful Russian C03 chain must publish the exact translated O20 lead-in");
+    Require(russianC03.summaryBoxCount == 0 && russianC03.fallbackDiagnostics == 0 &&
+            russianC03.summaryWrapCount == 0 &&
+            CountOpeningEvent(russianC03.events, "animation:1060") == 0,
+            "an empty successful Russian C03 chain must not wrap, fallback, show a summary box or animate");
+    Require(russianC03.releaseCalls == englishC03.releaseCalls &&
+            russianC03.animationCalls == englishC03.animationCalls &&
+            russianC03.pendingFlash == englishC03.pendingFlash,
+            "an empty successful Russian C03 chain must not add sound cleanup, animation or flash effects");
+
+    // Successful Russian UTF-8 publication: C03 and C04 are both empty.
+    const GovernorOpeningRun russianC04 = RunGovernorEventSummaries(LANGUAGE_RUSSIAN, false, -1, events);
+    const std::string expectedC04 = ExpectedRussianGovernorLiteral("I am troubled to hear that recently:\n");
+    Require(russianC04.summaryBuffer == expectedC04,
+            "an empty successful Russian C04 chain must publish the exact translated O26 lead-in");
+    Require(russianC04.summaryBoxCount == 0 && russianC04.fallbackDiagnostics == 0 &&
+            russianC04.summaryWrapCount == 0 &&
+            CountOpeningEvent(russianC04.events, "animation:1060") == 0,
+            "an empty successful Russian C04 chain must not wrap, fallback, show a summary box or animate");
+    Require(russianC04.releaseCalls == englishC04.releaseCalls &&
+            russianC04.animationCalls == englishC04.animationCalls &&
+            russianC04.pendingFlash == englishC04.pendingFlash,
+            "an empty successful Russian C04 chain must not add sound cleanup, animation or flash effects");
 }
 
 void TestGovernorC04LeadInVariants()
@@ -3952,10 +4032,12 @@ void TestGovernorC04DuplicateAndWarning()
     const std::size_t soundRelease = FindOpeningEvent(run.events, "release-sound", boxEvent);
     Require(boxEvent < soundRelease,
             "C04 must reach the production message-box consumer before its sound cleanup");
-    const std::size_t first = expected.find("you found a great lost treasure!");
+    const std::string normalized = CollapseWrappedWhitespace(expected);
+    const std::size_t first = normalized.find("you found a great lost treasure!");
     Require(first != std::string::npos &&
-            expected.find("you found a great lost treasure!", first + 1) != std::string::npos &&
-            expected.find("vanquished the Marquis Montalban") == std::string::npos,
+            normalized.find("you found a great lost treasure!", first + 1) != std::string::npos &&
+            normalized.find("vanquished the Marquis Montalban") == std::string::npos &&
+            normalized.find("Such offenses will not go unpunished!") != std::string::npos,
             "C04 must keep duplicate offenses, cap at two, and append O28 only with offenses");
 }
 
