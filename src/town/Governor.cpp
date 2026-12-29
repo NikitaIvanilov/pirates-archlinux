@@ -2257,7 +2257,6 @@ static void AppendGovernorEventSummarySuffix(TavernUtf8Chain* text, const char* 
 }
 
 void SpeakToLeader(int cityIndex)
-{void SpeakToLeader(int cityIndex)
 {
     ForgetSound2D(&g_governorSpeech);
     CityStats& stats = g_cityStats[cityIndex];

@@ -780,7 +780,20 @@ foreach(case_name IN ITEMS
     g3e_open_o06_fallback
     g3e_open_non_russian_legacy
     g3e_open_pirate_day_legacy
-    g3e_open_no_duplicate_effects)
+    g3e_open_no_duplicate_effects
+    g3e_summary_selection
+    g3e_c03_run_on_window
+    g3e_c03_rank_branches
+    g3e_c03_empty_and_c04_gate
+    g3e_c04_leadin_variants
+    g3e_c04_duplicate_warning
+    g3e_c03_first_fallback
+    g3e_c03_middle_fallback
+    g3e_c03_last_fallback
+    g3e_c04_first_fallback
+    g3e_c04_middle_fallback
+    g3e_c04_last_fallback
+    g3e_summary_russian_and_legacy)
   add_test(NAME game.formatter_package_3e.governor.${case_name}
     COMMAND formatter_package_3e_governor_check ${case_name})
   set_tests_properties(game.formatter_package_3e.governor.${case_name} PROPERTIES
@@ -792,6 +805,12 @@ add_test(NAME game.formatter_package_3e.governor.g3e_open_source_contract
   COMMAND ${Python3_EXECUTABLE} ${ROOT}/tests/test_formatter_package_3e_governor_opening.py)
 set_tests_properties(game.formatter_package_3e.governor.g3e_open_source_contract PROPERTIES
   LABELS "linux;unit;utf8;formatter;package3e;governor;source;g3e-opening"
+  TIMEOUT 30)
+
+add_test(NAME game.formatter_package_3e.governor.g3e_event_summary_source_contract
+  COMMAND ${Python3_EXECUTABLE} ${ROOT}/tests/test_formatter_package_3e_governor_event_summaries.py)
+set_tests_properties(game.formatter_package_3e.governor.g3e_event_summary_source_contract PROPERTIES
+  LABELS "linux;unit;utf8;formatter;package3e;governor;source;g3e-event-summaries"
   TIMEOUT 30)
 
 # Dedicated non-Headless production-linked coverage for Shipwright's pirate-haven refusal.

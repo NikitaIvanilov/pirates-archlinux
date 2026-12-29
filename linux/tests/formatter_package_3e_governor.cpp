@@ -55,6 +55,11 @@ bool GovernorTestRunNearestEnemyMap(int cityIndex, const int* distances,
 bool GovernorTestRunBlockadeTraderOffer(int cityIndex, int enemyCity, int difficulty, int failure);
 void GovernorTestRunEstateGrant(int cityIndex, int standing, bool promoted, int failOperation);
 bool GovernorTestRunSpeakToLeader(int cityIndex, int failOperation, bool stopAfterGreeting);
+bool GovernorTestRunSpeakToLeaderEventSummaries(int cityIndex, int failOperation);
+const char* GovernorTestEventSummaryBuffer();
+int GovernorTestEventSummaryBoxCount();
+int GovernorTestSelectPleasedEventIndexes(int nation, int maxAccepted, int* selectedIndexes);
+int GovernorTestSelectOffendedEventIndexes(int nation, int maxAccepted, int* selectedIndexes);
 void GovernorTestSetResetFavorOnPromotion(bool enabled);
 int GovernorTestEstateLegacySetCalls();
 int GovernorTestEstateLastLegacyMessage();
@@ -198,6 +203,8 @@ struct GovernorOpeningBoxCall {
     int logCount;
     int lostCities;
     unsigned int gameFlags;
+    std::string summaryBuffer;
+    int summaryBoxCount = 0;
 };
 struct GovernorOpeningMapPieceCall {
     int questType;
@@ -3583,7 +3590,402 @@ void TestGovernorOpeningNoDuplicateEffects()
             "C01 fallback through SpeakToLeader must not duplicate event, reward, animation or sound effects");
 }
 
+
+std::vector<LogEntry> MakeGovernorSummaryEvents(int count = 20)
+{
+    return std::vector<LogEntry>(static_cast<std::size_t>(count));
+}
+
+void SetGovernorSummaryEvent(std::vector<LogEntry>& events, int index, int type,
+                             bool pleased, bool offended, int arg1 = 0, int arg2 = 0, int arg3 = 0)
+{
+    LogEntry entry = {};
+    entry.type = static_cast<char>(type);
+    entry.pleased = pleased ? static_cast<char>(1 << NAT_Spanish) : 0;
+    entry.offended = offended ? static_cast<char>(1 << NAT_Spanish) : 0;
+    entry.arg1 = arg1;
+    entry.arg2 = arg2;
+    entry.arg3 = arg3;
+    events.at(static_cast<std::size_t>(index)) = entry;
+}
+
+GovernorOpeningRun RunGovernorEventSummaries(int language, bool pirateDay, int standing,
+                                              const std::vector<LogEntry>& events,
+                                              int failOperation = 0)
+{
+    InitializeGovernorOpening(true, 0, false, language, pirateDay);
+    g_logEventCount = static_cast<int>(events.size());
+    for (std::size_t i = 0; i < events.size(); ++i) {
+        g_eventLog[i] = events[i];
+    }
+
+    // Match the production standing expression without changing rank or town favor.
+    g_bNoGovernorDiscount = false;
+    g_promotionDifficulty = 1;
+    const int rank = static_cast<unsigned char>(g_player.promotions[NAT_Spanish]);
+    const int required = (rank + 1) * (rank + 1) / 2 + g_player.promotions[NAT_Spanish];
+    g_player.favorWithNations[NAT_Spanish] =
+        static_cast<short>(standing + required - g_cities[0].playerFavor);
+
+    s_captureGovernorOpeningEvents = true;
+    Require(GovernorTestRunSpeakToLeaderEventSummaries(0, failOperation),
+            "event-summary scenario must execute the real SpeakToLeader entry point");
+    s_captureGovernorOpeningEvents = false;
+
+    GovernorOpeningRun result;
+    result.boxes = s_governorOpeningBoxes;
+    result.events = s_governorOpeningEvents;
+    result.animations = s_governorOpeningAnimations;
+    result.mapPieces = s_governorOpeningMapPieces;
+    result.messageBoxes = s_messageBoxCalls;
+    result.animationCalls = s_animationCalls;
+    result.releaseCalls = s_releaseSpeechCalls;
+    result.forgetCalls = s_governorOpeningForgetCalls;
+    result.startMansionCalls = s_governorOpeningStartMansionCalls;
+    result.stopMansionCalls = s_governorOpeningStopMansionCalls;
+    result.beginSceneCalls = s_governorOpeningBeginSceneCalls;
+    result.endSceneCalls = s_governorOpeningEndSceneCalls;
+    result.fallbackDiagnostics = s_fallbackDiagnostics;
+    result.failOperation = failOperation;
+    result.unexpectedExternalCalls = s_governorOpeningUnexpectedExternalCalls;
+    result.redressCalls = s_redressCalls;
+    result.messagePictureCalls = s_messagePictureCalls;
+    result.logCount = g_logEventCount;
+    if (g_logEventCount > 0) {
+        result.eventType = g_eventLog[0].type;
+        result.eventArg1 = g_eventLog[0].arg1;
+        result.eventArg2 = g_eventLog[0].arg2;
+        result.eventArg3 = g_eventLog[0].arg3;
+    }
+    result.romance = g_cities[0].romanceProgress;
+    result.playerFavor = g_cities[0].playerFavor;
+    result.danceScore = g_cities[0].totalDanceScore;
+    result.nationalFavor = g_player.favorWithNations[NAT_Spanish];
+    result.lostCities = static_cast<int>(g_player.nLostCitiesFound);
+    result.gameFlags = g_gameFlags;
+    result.pendingFlash = g_pendingScreenFlash;
+    result.summaryBuffer = GovernorTestEventSummaryBuffer();
+    result.summaryBoxCount = GovernorTestEventSummaryBoxCount();
+    return result;
+}
+
+std::string LegacyGovernorPleasedExpected(const std::vector<int>& selected, int standing, bool listsRunOn)
+{
+    char saved[sizeof(g_strBuffer)];
+    std::memcpy(saved, g_strBuffer, sizeof(saved));
+    const char* leadIn = listsRunOn ? "I understand that recently " : "I understand that recently:\n";
+    g_textFormatter.SetText(leadIn);
+    for (std::size_t i = 0; i < selected.size(); ++i) {
+        if (listsRunOn && i != 0) g_textFormatter.AppendText(" and ");
+        DescribeLogEvent(selected[i]);
+    }
+    if (!selected.empty()) {
+        if (listsRunOn) std::strcat(g_strBuffer, ". ");
+        g_textFormatter.AppendText("Excellent! The King will be pleased.");
+        const int rank = static_cast<unsigned char>(g_player.promotions[NAT_Spanish]);
+        if (rank < R_Duke && standing < 0) {
+            if (standing < -5) {
+                g_textFormatter.AppendText(" Someday you might be promoted to @RANK.", rank + 1);
+            } else if (standing < -2) {
+                g_textFormatter.AppendText(" You're well on your way to the rank of @RANK.", rank + 1);
+            } else {
+                g_textFormatter.AppendText(" Soon you will be promoted to @RANK.", rank + 1);
+            }
+        }
+        std::strcat(g_strBuffer, "\n");
+        WordWrap(52, 0);
+    }
+    const std::string expected(g_strBuffer);
+    std::memcpy(g_strBuffer, saved, sizeof(saved));
+    return expected;
+}
+
+std::string LegacyGovernorOffendedExpected(const std::vector<int>& selected,
+                                            bool listsRunOn, bool pleasedAccepted)
+{
+    char saved[sizeof(g_strBuffer)];
+    std::memcpy(saved, g_strBuffer, sizeof(saved));
+    const char* leadIn;
+    if (listsRunOn) {
+        leadIn = pleasedAccepted
+            ? "However, it has also come to my attention that "
+            : "I am troubled to hear that recently ";
+    } else {
+        leadIn = pleasedAccepted
+            ? "However, it has also come to my attention that:\n"
+            : "I am troubled to hear that recently:\n";
+    }
+    g_textFormatter.SetText(leadIn);
+    for (std::size_t i = 0; i < selected.size(); ++i) {
+        if (listsRunOn && i != 0) g_textFormatter.AppendText(" and ");
+        DescribeLogEvent(selected[i]);
+    }
+    if (!selected.empty()) {
+        if (listsRunOn) std::strcat(g_strBuffer, ". ");
+        g_textFormatter.AppendText(" Such offenses will not go unpunished!\n");
+        WordWrap(52, 0);
+    }
+    const std::string expected(g_strBuffer);
+    std::memcpy(g_strBuffer, saved, sizeof(saved));
+    return expected;
+}
+
+std::size_t FindGovernorSummaryBox(const GovernorOpeningRun& run, const std::string& expected)
+{
+    for (std::size_t i = 0; i < run.boxes.size(); ++i) {
+        if (run.boxes[i].text == expected) return i;
+    }
+    return run.boxes.size();
+}
+
+void TestGovernorEventSummarySelection()
+{
+    InitializeGovernorOpening(true);
+    std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
+    SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, true, false, 3, 10);
+    SetGovernorSummaryEvent(events, 18, LE_PlayerDefeatedMontalban, false, false, 0, 0);
+    SetGovernorSummaryEvent(events, 17, LE_PlayerFoundLostCity, true, false, 3, 999);
+    SetGovernorSummaryEvent(events, 16, LE_PlayerDefeatedMontalban, true, false, 0, 0);
+    SetGovernorSummaryEvent(events, 15, LE_PlayerFoundLostCity, true, false, 3, 42);
+    SetGovernorSummaryEvent(events, 5, LE_PlayerDefeatedEvilCaptain, true, false, 0, 0);
+    SetGovernorSummaryEvent(events, 0, LE_PlayerDefeatedEvilCaptain, true, false, 0, 0);
+    std::memcpy(g_eventLog, events.data(), events.size() * sizeof(LogEntry));
+    g_logEventCount = static_cast<int>(events.size());
+
+    int selected[3] = {-1, -1, -1};
+    const int pleased = GovernorTestSelectPleasedEventIndexes(NAT_Spanish, 3, selected);
+    Require(pleased == 3 && selected[0] == 19 && selected[1] == 16 && selected[2] == 15,
+            "C03 must scan newest-first, filter the pleased bit, ignore arg2 in last-accepted duplicate comparison, and allow a repeated key after an intervening accepted event");
+
+    events = MakeGovernorSummaryEvents(20);
+    SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, false, true, 3, 10);
+    SetGovernorSummaryEvent(events, 18, LE_PlayerFoundLostCity, false, true, 3, 999);
+    SetGovernorSummaryEvent(events, 17, LE_PlayerFoundLostCity, false, true, 3, 42);
+    SetGovernorSummaryEvent(events, 5, LE_PlayerDefeatedEvilCaptain, false, true, 0, 0);
+    SetGovernorSummaryEvent(events, 4, LE_PlayerDefeatedEvilCaptain, false, true, 0, 0);
+    SetGovernorSummaryEvent(events, 0, LE_PlayerDefeatedEvilCaptain, false, true, 0, 0);
+    std::memcpy(g_eventLog, events.data(), events.size() * sizeof(LogEntry));
+    g_logEventCount = static_cast<int>(events.size());
+    const int offended = GovernorTestSelectOffendedEventIndexes(NAT_Spanish, 3, selected);
+    Require(offended == 3 && selected[0] == 19 && selected[1] == 18 && selected[2] == 17,
+            "C04 must retain duplicate offenses and accept them newest-first");
+    events = MakeGovernorSummaryEvents(20);
+    SetGovernorSummaryEvent(events, 5, LE_PlayerDefeatedEvilCaptain, false, true, 0, 0);
+    SetGovernorSummaryEvent(events, 4, LE_PlayerDefeatedMontalban, false, true, 0, 0);
+    std::memcpy(g_eventLog, events.data(), events.size() * sizeof(LogEntry));
+    g_logEventCount = static_cast<int>(events.size());
+    Require(GovernorTestSelectOffendedEventIndexes(NAT_Spanish, 3, selected) == 1 && selected[0] == 5,
+            "C04's 16-entry boundary contains only 15 candidate indexes: index 5 is included and index 4 excluded");
+
+    events = MakeGovernorSummaryEvents(2);
+    SetGovernorSummaryEvent(events, 1, LE_PlayerFoundLostCity, true, true, 0, 0);
+    SetGovernorSummaryEvent(events, 0, LE_PlayerDefeatedEvilCaptain, true, true, 0, 0);
+    std::memcpy(g_eventLog, events.data(), events.size() * sizeof(LogEntry));
+    g_logEventCount = 2;
+    Require(GovernorTestSelectPleasedEventIndexes(NAT_Spanish, 3, selected) == 1 && selected[0] == 1,
+            "C03 must stop before index zero");
+    Require(GovernorTestSelectOffendedEventIndexes(NAT_Spanish, 3, selected) == 1 && selected[0] == 1,
+            "C04 must stop before index zero");
+}
+
+void TestGovernorC03RunOnAndWindow()
+{
+    std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
+    SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, true, false, 0, 3);
+    SetGovernorSummaryEvent(events, 18, LE_PlayerDefeatedEvilCaptain, false, false, 0, 0);
+    SetGovernorSummaryEvent(events, 17, LE_PlayerFoundLostCity, true, false, 0, 9);
+    SetGovernorSummaryEvent(events, 16, LE_PlayerDefeatedMontalban, true, false, 0, 0);
+    SetGovernorSummaryEvent(events, 15, LE_PlayerDefeatedEvilCaptain, true, false, 0, 0);
+    SetGovernorSummaryEvent(events, 5, LE_PlayerDefeatedMontalban, true, false, 0, 0);
+    SetGovernorSummaryEvent(events, 0, LE_PlayerDefeatedMontalban, true, false, 0, 0);
+    const GovernorOpeningRun run = RunGovernorEventSummaries(
+        LANGUAGE_ENGLISH_US, false, -6, events);
+    const std::string expected = LegacyGovernorPleasedExpected({19, 16}, -6, true);
+    const std::size_t boxIndex = FindGovernorSummaryBox(run, expected);
+    Require(boxIndex < run.boxes.size(),
+            "C03 production message must match exact O19/O21/O22/O23 punctuation and WordWrap(52, 0) output");
+    Require(run.summaryBoxCount == 1,
+            "two accepted pleased events must produce exactly one C03 message box; C04 has no accepted offense");
+    const GovernorOpeningBoxCall& box = run.boxes[boxIndex];
+    Require(box.x == g_hudWidth / 12 && box.y == g_hudHeight / 16 &&
+            box.timeout == MESSAGE_BOX_NO_TIMEOUT && box.flash == -0.5f,
+            "C03 must preserve its real production message-box coordinates, timeout and flash");
+    Require(expected.find(" and ") != std::string::npos &&
+            expected.find(". Excellent! The King will be pleased.") != std::string::npos &&
+            expected.find("Someday you might be promoted to") != std::string::npos,
+            "C03 run-on output must place O21, O22 and O23 in the original punctuation order");
+}
+
+void TestGovernorC03RankBranches()
+{
+    std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
+    SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, true, false, 0, 0);
+    const int standings[] = {-6, -3, -1};
+    const char* hints[] = {
+        "Someday you might be promoted to",
+        "You're well on your way to the rank of",
+        "Soon you will be promoted to",
+    };
+    for (int i = 0; i < 3; ++i) {
+        const GovernorOpeningRun run = RunGovernorEventSummaries(
+            LANGUAGE_ENGLISH_US, false, standings[i], events);
+        const std::string expected = LegacyGovernorPleasedExpected({19}, standings[i], true);
+        Require(FindGovernorSummaryBox(run, expected) < run.boxes.size(),
+                "C03 production rank/standing branch must match the original wrapped message");
+        Require(expected.find(hints[i]) != std::string::npos,
+                "O23/O24/O25 must retain their exact -5/-2 standing threshold selection");
+        Require(run.summaryBoxCount == 1,
+                "a pleased event without offenses must not create a C04 message box");
+    }
+}
+
+void TestGovernorC03EmptyAndC04StandingGate()
+{
+    std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
+    GovernorOpeningRun run = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, 1, events);
+    Require(run.summaryBoxCount == 0 &&
+            run.summaryBuffer == "I understand that recently ",
+            "O19 must overwrite the buffer for an empty list without wrapping or showing a box");
+
+    SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, false, true, 0, 0);
+    run = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, 1, events);
+    Require(run.summaryBoxCount == 0 &&
+            run.summaryBuffer == "I understand that recently ",
+            "standing > 0 must suppress C04 even when an offended event exists");
+
+    events = MakeGovernorSummaryEvents(20);
+    run = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, -1, events);
+    Require(run.summaryBoxCount == 0 &&
+            run.summaryBuffer == "I am troubled to hear that recently ",
+            "O26 must overwrite the buffer for an empty offense list without a box");
+}
+
+void TestGovernorC04LeadInVariants()
+{
+    std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
+    GovernorOpeningRun run = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, -1, events);
+    Require(run.summaryBuffer == "I am troubled to hear that recently " && run.summaryBoxCount == 0,
+            "C04 run-on/no-C03-event lead-in must retain O26 and avoid an empty offense box");
+
+    SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, true, false, 0, 0);
+    run = RunGovernorEventSummaries(LANGUAGE_ENGLISH_US, false, -1, events);
+    Require(run.summaryBuffer == "However, it has also come to my attention that " &&
+            run.summaryBoxCount == 1,
+            "C04 run-on/with-C03-event lead-in must select the other O26 branch");
+
+    events = MakeGovernorSummaryEvents(20);
+    run = RunGovernorEventSummaries(
+        LANGUAGE_RUSSIAN, false, -1, events, GOV_SUMMARY_C04_FIRST);
+    const std::string expectedNoEvents = LegacyGovernorOffendedExpected({}, false, false);
+    Require(run.summaryBuffer == expectedNoEvents && run.fallbackDiagnostics == 1,
+            "C04 multiline/no-C03-event lead-in must publish its exact original fallback even with no offenses");
+
+    SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, true, false, 0, 0);
+    run = RunGovernorEventSummaries(
+        LANGUAGE_RUSSIAN, false, -1, events, GOV_SUMMARY_C04_FIRST);
+    const std::string expectedWithEvents = LegacyGovernorOffendedExpected({}, false, true);
+    Require(run.summaryBuffer == expectedWithEvents && run.summaryBoxCount == 1 &&
+            run.fallbackDiagnostics == 1,
+            "C04 multiline/with-C03-event lead-in must select its fourth variant and preserve the no-offense buffer");
+}
+
+void TestGovernorC04DuplicateAndWarning()
+{
+    std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
+    SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, false, true, 0, 11);
+    SetGovernorSummaryEvent(events, 18, LE_PlayerFoundLostCity, false, true, 0, 99);
+    SetGovernorSummaryEvent(events, 17, LE_PlayerDefeatedMontalban, false, true, 0, 0);
+    SetGovernorSummaryEvent(events, 5, LE_PlayerDefeatedEvilCaptain, false, true, 0, 0);
+    SetGovernorSummaryEvent(events, 4, LE_PlayerDefeatedMontalban, false, true, 0, 0);
+    SetGovernorSummaryEvent(events, 0, LE_PlayerDefeatedEvilCaptain, false, true, 0, 0);
+    const GovernorOpeningRun run = RunGovernorEventSummaries(
+        LANGUAGE_ENGLISH_US, false, -1, events);
+    const std::string expected = LegacyGovernorOffendedExpected({19, 18}, true, false);
+    Require(FindGovernorSummaryBox(run, expected) < run.boxes.size(),
+            "C04 O26/O27/O28 output must match exact run-on punctuation and wrapped production text");
+    Require(run.summaryBoxCount == 1,
+            "C04 must emit exactly one warning box for two accepted offenses");
+    const std::size_t first = expected.find("you found a great lost treasure!");
+    Require(first != std::string::npos &&
+            expected.find("you found a great lost treasure!", first + 1) != std::string::npos &&
+            expected.find("vanquished the Marquis Montalban") == std::string::npos,
+            "C04 must keep duplicate offenses, cap at two, and append O28 only with offenses");
+}
+
+void TestGovernorSummaryFallback(int failurePoint)
+{
+    const bool pleasedChain = failurePoint == GOV_SUMMARY_C03_FIRST ||
+                              failurePoint == GOV_SUMMARY_C03_MIDDLE ||
+                              failurePoint == GOV_SUMMARY_C03_LAST;
+    std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
+    if (pleasedChain) {
+        SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, true, false, 0, 0);
+        SetGovernorSummaryEvent(events, 18, LE_PlayerDueledSuitor, true, false, 0, 0);
+    } else {
+        SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, false, true, 0, 0);
+        SetGovernorSummaryEvent(events, 18, LE_PlayerDueledSuitor, false, true, 0, 0);
+    }
+    const int standing = pleasedChain ? -6 : -1;
+    const GovernorOpeningRun success = RunGovernorEventSummaries(
+        LANGUAGE_RUSSIAN, false, standing, events);
+    const GovernorOpeningRun fallback = RunGovernorEventSummaries(
+        LANGUAGE_RUSSIAN, false, standing, events, failurePoint);
+    RequireSameGovernorOpeningEffects(success, fallback);
+    Require(success.fallbackDiagnostics == 0 && fallback.fallbackDiagnostics == 1,
+            "one injected fragment failure must replay exactly one complete event-summary chain");
+    const std::string expected = pleasedChain
+        ? LegacyGovernorPleasedExpected({19, 18}, standing, false)
+        : LegacyGovernorOffendedExpected({19, 18}, false, false);
+    Require(FindGovernorSummaryBox(fallback, expected) < fallback.boxes.size(),
+            "event-summary fallback must match the complete legacy formatter and WordWrap(52, 0) output");
+}
+
+void TestGovernorSummaryRussianUtf8AndLegacyLocales()
+{
+    std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
+    SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, true, false, 0, 0);
+    SetGovernorSummaryEvent(events, 18, LE_PlayerDueledSuitor, false, true, 0, 0);
+    const GovernorOpeningRun russian = RunGovernorEventSummaries(
+        LANGUAGE_RUSSIAN, false, -1, events);
+    Require(russian.summaryBoxCount == 2 && russian.fallbackDiagnostics == 0,
+            "valid Russian C03/C04 chains must publish without fallback");
+    Require(russian.boxes.size() >= 5,
+            "the real Russian production visit must capture greeting, diplomacy, both summaries and farewell");
+    for (std::size_t i = 2; i < 4; ++i) {
+        Utf8Text checked;
+        Require(Utf8Text::TryCreate(
+                    std::string_view(russian.boxes[i].text.data(), russian.boxes[i].text.size()), checked),
+                "Russian C03/C04 consumer text must be valid UTF-8");
+        Require(russian.boxes[i].x == g_hudWidth / 12 &&
+                russian.boxes[i].timeout == MESSAGE_BOX_NO_TIMEOUT &&
+                russian.boxes[i].flash == -0.5f,
+                "Russian C03/C04 must preserve the production message-box boundary");
+    }
+
+    const GovernorOpeningRun english = RunGovernorEventSummaries(
+        LANGUAGE_ENGLISH_US, false, -1, events);
+    Require(english.fallbackDiagnostics == 0 && english.summaryBoxCount == 2,
+            "non-Russian event summaries must retain the direct legacy formatter route");
+    Require(FindGovernorSummaryBox(english,
+                LegacyGovernorPleasedExpected({19}, -1, true)) < english.boxes.size() &&
+            FindGovernorSummaryBox(english,
+                LegacyGovernorOffendedExpected({18}, true, true)) < english.boxes.size(),
+            "non-Russian event summary text must match legacy formatter output");
+
+    const GovernorOpeningRun pirateDay = RunGovernorEventSummaries(
+        LANGUAGE_RUSSIAN, true, -1, events);
+    Require(pirateDay.fallbackDiagnostics == 0 && pirateDay.summaryBoxCount == 2,
+            "Pirate Day must retain the complete direct legacy formatter behavior");
+    Require(FindGovernorSummaryBox(pirateDay,
+                LegacyGovernorPleasedExpected({19}, -1, false)) < pirateDay.boxes.size() &&
+            FindGovernorSummaryBox(pirateDay,
+                LegacyGovernorOffendedExpected({18}, false, true)) < pirateDay.boxes.size(),
+            "Pirate Day messages must preserve original multiline text and wrapping");
+}
+
 } // namespace
+
+int main(int argc, char** argv)} // namespace
 
 int main(int argc, char** argv)
 {
@@ -3760,6 +4162,32 @@ int main(int argc, char** argv)
             TestGovernorOpeningLegacyPaths(LANGUAGE_RUSSIAN, true);
         } else if (scenario == "g3e_open_no_duplicate_effects") {
             TestGovernorOpeningNoDuplicateEffects();
+        } else if (scenario == "g3e_summary_selection") {
+            TestGovernorEventSummarySelection();
+        } else if (scenario == "g3e_c03_run_on_window") {
+            TestGovernorC03RunOnAndWindow();
+        } else if (scenario == "g3e_c03_rank_branches") {
+            TestGovernorC03RankBranches();
+        } else if (scenario == "g3e_c03_empty_and_c04_gate") {
+            TestGovernorC03EmptyAndC04StandingGate();
+        } else if (scenario == "g3e_c04_leadin_variants") {
+            TestGovernorC04LeadInVariants();
+        } else if (scenario == "g3e_c04_duplicate_warning") {
+            TestGovernorC04DuplicateAndWarning();
+        } else if (scenario == "g3e_c03_first_fallback") {
+            TestGovernorSummaryFallback(GOV_SUMMARY_C03_FIRST);
+        } else if (scenario == "g3e_c03_middle_fallback") {
+            TestGovernorSummaryFallback(GOV_SUMMARY_C03_MIDDLE);
+        } else if (scenario == "g3e_c03_last_fallback") {
+            TestGovernorSummaryFallback(GOV_SUMMARY_C03_LAST);
+        } else if (scenario == "g3e_c04_first_fallback") {
+            TestGovernorSummaryFallback(GOV_SUMMARY_C04_FIRST);
+        } else if (scenario == "g3e_c04_middle_fallback") {
+            TestGovernorSummaryFallback(GOV_SUMMARY_C04_MIDDLE);
+        } else if (scenario == "g3e_c04_last_fallback") {
+            TestGovernorSummaryFallback(GOV_SUMMARY_C04_LAST);
+        } else if (scenario == "g3e_summary_russian_and_legacy") {
+            TestGovernorSummaryRussianUtf8AndLegacyLocales();
         } else {
             throw std::runtime_error("unknown Governor formatter scenario: " + scenario);
         }
