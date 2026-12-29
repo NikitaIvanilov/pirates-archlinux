@@ -3254,6 +3254,7 @@ struct GovernorPledgeRun {
     int spanishFavor = 0;
     int townFavor = 0;
     std::string pledgeBuffer;
+    int pledgeBoxIndex = -1;
     int pledgeBoxCount = 0;
     int wrapCount = 0;
     int legacyReplayCalls = 0;
@@ -3322,6 +3323,16 @@ GovernorPledgeRun RunGovernorPledge(int language, bool pirateDay, int choice,
     run.spanishFavor = g_player.favorWithNations[NAT_Spanish];
     run.townFavor = g_cities[0].playerFavor;
     run.pledgeBuffer = GovernorTestPledgeBuffer();
+    if (!run.pledgeBuffer.empty()) {
+        for (std::size_t i = 0; i < run.boxes.size(); ++i) {
+            if (run.boxes[i].text == run.pledgeBuffer) {
+                run.pledgeBoxIndex = static_cast<int>(i);
+                break;
+            }
+        }
+        Require(run.pledgeBoxIndex >= 0,
+                "the pledge text must identify its captured message-box slot");
+    }
     run.pledgeBoxCount = GovernorTestPledgeBoxCount();
     run.wrapCount = GovernorTestPledgeWrapCount();
     run.legacyReplayCalls = GovernorTestPledgeLegacyReplayCalls();
@@ -3420,12 +3431,17 @@ void RequireSameGovernorPledgeEffects(const GovernorPledgeRun& left,
             "whole-message fallback must not duplicate or suppress gameplay and presentation effects");
     Require(left.boxes.size() == right.boxes.size(),
             "whole-message fallback must preserve the number of Governor message boxes");
+    Require(left.pledgeBoxIndex >= 0 && left.pledgeBoxIndex == right.pledgeBoxIndex,
+            "whole-message fallback must keep the pledge at the same message-box position");
     for (std::size_t i = 0; i < left.boxes.size(); ++i) {
         Require(left.boxes[i].x == right.boxes[i].x && left.boxes[i].y == right.boxes[i].y &&
                 left.boxes[i].timeout == right.boxes[i].timeout &&
-                left.boxes[i].text == right.boxes[i].text &&
                 left.boxes[i].flash == right.boxes[i].flash,
-                "whole-message fallback must preserve every captured message-box boundary");
+                "whole-message fallback must preserve every message-box boundary");
+        if (static_cast<int>(i) != left.pledgeBoxIndex) {
+            Require(left.boxes[i].text == right.boxes[i].text,
+                    "whole-message fallback must preserve non-pledge message-box text");
+        }
     }
 }
 
