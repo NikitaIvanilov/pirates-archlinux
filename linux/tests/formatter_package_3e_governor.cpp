@@ -4080,6 +4080,8 @@ void TestGovernorC03RussianEventLogFixedDescriptions()
             LANGUAGE_RUSSIAN, false, -6, events);
         const std::string expectedDescription =
             RussianCatalogueEntryByKey(fixture.translationKey);
+        const std::string normalizedDescription =
+            CollapseWrappedWhitespace(expectedDescription);
         Utf8Text checkedTranslation;
         Require(Utf8Text::TryCreate(std::string_view(expectedDescription), checkedTranslation),
                 "the fixed Russian catalogue translation must be valid UTF-8");
@@ -4091,7 +4093,8 @@ void TestGovernorC03RussianEventLogFixedDescriptions()
 
         std::size_t boxIndex = run.boxes.size();
         for (std::size_t i = 0; i < run.boxes.size(); ++i) {
-            if (run.boxes[i].text.find(expectedDescription) != std::string::npos) {
+            if (CollapseWrappedWhitespace(run.boxes[i].text).find(normalizedDescription) !=
+                std::string::npos) {
                 boxIndex = i;
                 break;
             }

@@ -104,8 +104,7 @@ The focused C03/C04 tests use the headless production-linked harness and the act
 
 The exact command for the two added runtime cases is:
 
-`ctest --test-dir build -R 'game.formatter_package_3e.governor.g3e_c03_(standing_rank_boundaries|russian_eventlog_fixed_descriptions)
- --output-on-failure`
+`ctest --test-dir build/linux -R 'game.formatter_package_3e.governor.g3e_c03_(standing_rank_boundaries|russian_eventlog_fixed_descriptions)$' --output-on-failure --timeout 30`
 
 The focused source contract is run by:
 

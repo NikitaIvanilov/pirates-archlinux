@@ -108,6 +108,8 @@ require("TestGovernorEventSummarySelection" in RUNTIME and
 require("Isolated selector-algorithm test only" in RUNTIME and
         "not a production-path scenario" in RUNTIME,
         "the maxAccepted=3 A-B-A probe must be identified as selector-only, not production path")
+require("CollapseWrappedWhitespace(run.boxes[i].text).find(normalizedDescription)" in RUNTIME,
+        "Russian translated phrase checks must tolerate WordWrap line breaks")
 require("LookupUtf8(keyHash, &translated)" in RUNTIME and
         "0xBD9DDCE1u" in RUNTIME and "0x16EC4580u" in RUNTIME and
         "0xFF0D462Au" in RUNTIME,
