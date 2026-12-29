@@ -3967,10 +3967,10 @@ void TestGovernorSummaryFallback(int failurePoint)
     std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
     if (pleasedChain) {
         SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, true, false, 0, 0);
-        SetGovernorSummaryEvent(events, 18, LE_PlayerDueledSuitor, true, false, 0, 0);
+        SetGovernorSummaryEvent(events, 18, LE_PlayerRescuedRelative, true, false, 0, 0);
     } else {
         SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, false, true, 0, 0);
-        SetGovernorSummaryEvent(events, 18, LE_PlayerDueledSuitor, false, true, 0, 0);
+        SetGovernorSummaryEvent(events, 18, LE_PlayerRescuedRelative, false, true, 0, 0);
     }
     const int standing = pleasedChain ? -6 : -1;
     const GovernorOpeningRun success = RunGovernorEventSummaries(
@@ -3991,7 +3991,7 @@ void TestGovernorSummaryRussianUtf8AndLegacyLocales()
 {
     std::vector<LogEntry> events = MakeGovernorSummaryEvents(20);
     SetGovernorSummaryEvent(events, 19, LE_PlayerFoundLostCity, true, false, 0, 0);
-    SetGovernorSummaryEvent(events, 18, LE_PlayerDueledSuitor, false, true, 0, 0);
+    SetGovernorSummaryEvent(events, 18, LE_PlayerRescuedRelative, false, true, 0, 0);
     const GovernorOpeningRun russian = RunGovernorEventSummaries(
         LANGUAGE_RUSSIAN, false, -1, events);
     Require(russian.summaryBoxCount == 2 && russian.fallbackDiagnostics == 0,
