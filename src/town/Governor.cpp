@@ -39,6 +39,16 @@
 #include "ui/MapScreen.h"
 #include "ui/MessageBox.h"
 
+static int SelectGovernorPleasedEventIndexes(int nation, int* selectedIndexes, int maxAccepted);
+static int SelectGovernorOffendedEventIndexes(int nation, int* selectedIndexes, int maxAccepted);
+static void SetGovernorEventSummaryLeadIn(TavernUtf8Chain* text, const char* format, int failurePoint);
+static void AppendGovernorEventSummaryText(TavernUtf8Chain* text, const char* format);
+static void AppendGovernorEventSummaryRank(TavernUtf8Chain* text, const char* format, int rankIndex);
+static void DescribeGovernorEventSummaryEvent(int eventIndex, TavernUtf8Chain* text,
+                                               int failurePoint, int selectedIndex);
+static void AppendGovernorEventSummaryRaw(TavernUtf8Chain* text, const char* literal);
+static void AppendGovernorEventSummarySuffix(TavernUtf8Chain* text, const char* format);
+
 // The governor's animations (PlayTownSceneAnimation), named after their sequences in the governor's .kfm.
 enum eGovernorAnimation {
     GOVERNOR_ANIM_GREETING = 1000,
@@ -2137,126 +2147,6 @@ bool GovernorTestRunNearestEnemyMap(int cityIndex, const int* distances,
 #endif
 
 
-static int SelectGovernorPleasedEventIndexes(int nation, int* selectedIndexes, int maxAccepted)
-{
-    int accepted = 0;
-    int told = -1;
-    for (int event = g_logEventCount - 1; event > g_logEventCount - s_governorPleasedEvents; --event) {
-        if (event <= 0 || accepted >= maxAccepted) {
-            break;
-        }
-        if ((g_eventLog[event].pleased & (1 << nation)) &&
-            (told == -1 || g_eventLog[event].type != g_eventLog[told].type ||
-             g_eventLog[event].arg1 != g_eventLog[told].arg1)) {
-            selectedIndexes[accepted++] = event;
-            told = event;
-        }
-    }
-    return accepted;
-}
-
-static int SelectGovernorOffendedEventIndexes(int nation, int* selectedIndexes, int maxAccepted)
-{
-    int accepted = 0;
-    for (int event = g_logEventCount - 1; event > g_logEventCount - s_governorOffendedEvents; --event) {
-        if (event <= 0 || accepted >= maxAccepted) {
-            break;
-        }
-        if (g_eventLog[event].offended & (1 << nation)) {
-            selectedIndexes[accepted++] = event;
-        }
-    }
-    return accepted;
-}
-
-#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-int GovernorTestSelectPleasedEventIndexes(int nation, int maxAccepted, int* selectedIndexes)
-{
-    return SelectGovernorPleasedEventIndexes(nation, selectedIndexes, maxAccepted);
-}
-
-int GovernorTestSelectOffendedEventIndexes(int nation, int maxAccepted, int* selectedIndexes)
-{
-    return SelectGovernorOffendedEventIndexes(nation, selectedIndexes, maxAccepted);
-}
-#endif
-
-static void SetGovernorEventSummaryLeadIn(TavernUtf8Chain* text, const char* format, int failurePoint)
-{
-    if (text != NULL) {
-        const char* staged = format;
-#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-        if (s_governorEventSummaryTestFailure == failurePoint) {
-            staged = "\xC0";
-        }
-#endif
-        text->SetLiteral(staged, format);
-    } else {
-        g_textFormatter.SetText(format);
-    }
-}
-
-static void AppendGovernorEventSummaryText(TavernUtf8Chain* text, const char* format)
-{
-    if (text != NULL) text->AppendText(format);
-    else g_textFormatter.AppendText(format);
-}
-
-static void AppendGovernorEventSummaryRank(TavernUtf8Chain* text, const char* format, int rankIndex)
-{
-    if (text != NULL) {
-#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-        const char savedTokenPrefix = g_textFormatter.m_tokenPrefix;
-        if (s_governorEventSummaryTestFailure == GOV_SUMMARY_C03_LAST) {
-            g_textFormatter.m_tokenPrefix = 'I';
-        }
-#endif
-        text->AppendText(format, rankIndex);
-#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-        g_textFormatter.m_tokenPrefix = savedTokenPrefix;
-#endif
-    } else {
-        g_textFormatter.AppendText(format, rankIndex);
-    }
-}
-
-static void DescribeGovernorEventSummaryEvent(int eventIndex, TavernUtf8Chain* text,
-                                               int failurePoint, int selectedIndex)
-{
-#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-    const char savedTokenPrefix = g_textFormatter.m_tokenPrefix;
-    if (text != NULL && selectedIndex == 1 &&
-        s_governorEventSummaryTestFailure == failurePoint) {
-        g_textFormatter.m_tokenPrefix = 'I';
-    }
-#endif
-    DescribeLogEvent(eventIndex, text);
-#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-    g_textFormatter.m_tokenPrefix = savedTokenPrefix;
-#endif
-}
-
-static void AppendGovernorEventSummaryRaw(TavernUtf8Chain* text, const char* literal)
-{
-    if (text != NULL) text->AppendRawLiteral(literal);
-    else strcat(g_strBuffer, literal);
-}
-
-static void AppendGovernorEventSummarySuffix(TavernUtf8Chain* text, const char* format)
-{
-    if (text != NULL) {
-        const char* staged = format;
-#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-        if (s_governorEventSummaryTestFailure == GOV_SUMMARY_C04_LAST) {
-            staged = "\xC0";
-        }
-#endif
-        text->AppendLiteral(staged, format);
-    } else {
-        g_textFormatter.AppendText(format);
-    }
-}
-
 void SpeakToLeader(int cityIndex)
 {
     ForgetSound2D(&g_governorSpeech);
@@ -3019,3 +2909,124 @@ sayFarewell:
         StopMansionSounds(false);
     }
 }
+
+static int SelectGovernorPleasedEventIndexes(int nation, int* selectedIndexes, int maxAccepted)
+{
+    int accepted = 0;
+    int told = -1;
+    for (int event = g_logEventCount - 1; event > g_logEventCount - s_governorPleasedEvents; --event) {
+        if (event <= 0 || accepted >= maxAccepted) {
+            break;
+        }
+        if ((g_eventLog[event].pleased & (1 << nation)) &&
+            (told == -1 || g_eventLog[event].type != g_eventLog[told].type ||
+             g_eventLog[event].arg1 != g_eventLog[told].arg1)) {
+            selectedIndexes[accepted++] = event;
+            told = event;
+        }
+    }
+    return accepted;
+}
+
+static int SelectGovernorOffendedEventIndexes(int nation, int* selectedIndexes, int maxAccepted)
+{
+    int accepted = 0;
+    for (int event = g_logEventCount - 1; event > g_logEventCount - s_governorOffendedEvents; --event) {
+        if (event <= 0 || accepted >= maxAccepted) {
+            break;
+        }
+        if (g_eventLog[event].offended & (1 << nation)) {
+            selectedIndexes[accepted++] = event;
+        }
+    }
+    return accepted;
+}
+
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+int GovernorTestSelectPleasedEventIndexes(int nation, int maxAccepted, int* selectedIndexes)
+{
+    return SelectGovernorPleasedEventIndexes(nation, selectedIndexes, maxAccepted);
+}
+
+int GovernorTestSelectOffendedEventIndexes(int nation, int maxAccepted, int* selectedIndexes)
+{
+    return SelectGovernorOffendedEventIndexes(nation, selectedIndexes, maxAccepted);
+}
+#endif
+
+static void SetGovernorEventSummaryLeadIn(TavernUtf8Chain* text, const char* format, int failurePoint)
+{
+    if (text != NULL) {
+        const char* staged = format;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        if (s_governorEventSummaryTestFailure == failurePoint) {
+            staged = "\xC0";
+        }
+#endif
+        text->SetLiteral(staged, format);
+    } else {
+        g_textFormatter.SetText(format);
+    }
+}
+
+static void AppendGovernorEventSummaryText(TavernUtf8Chain* text, const char* format)
+{
+    if (text != NULL) text->AppendText(format);
+    else g_textFormatter.AppendText(format);
+}
+
+static void AppendGovernorEventSummaryRank(TavernUtf8Chain* text, const char* format, int rankIndex)
+{
+    if (text != NULL) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        const char savedTokenPrefix = g_textFormatter.m_tokenPrefix;
+        if (s_governorEventSummaryTestFailure == GOV_SUMMARY_C03_LAST) {
+            g_textFormatter.m_tokenPrefix = 'I';
+        }
+#endif
+        text->AppendText(format, rankIndex);
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        g_textFormatter.m_tokenPrefix = savedTokenPrefix;
+#endif
+    } else {
+        g_textFormatter.AppendText(format, rankIndex);
+    }
+}
+
+static void DescribeGovernorEventSummaryEvent(int eventIndex, TavernUtf8Chain* text,
+                                               int failurePoint, int selectedIndex)
+{
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    const char savedTokenPrefix = g_textFormatter.m_tokenPrefix;
+    if (text != NULL && selectedIndex == 1 &&
+        s_governorEventSummaryTestFailure == failurePoint) {
+        g_textFormatter.m_tokenPrefix = 'I';
+    }
+#endif
+    DescribeLogEvent(eventIndex, text);
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    g_textFormatter.m_tokenPrefix = savedTokenPrefix;
+#endif
+}
+
+static void AppendGovernorEventSummaryRaw(TavernUtf8Chain* text, const char* literal)
+{
+    if (text != NULL) text->AppendRawLiteral(literal);
+    else strcat(g_strBuffer, literal);
+}
+
+static void AppendGovernorEventSummarySuffix(TavernUtf8Chain* text, const char* format)
+{
+    if (text != NULL) {
+        const char* staged = format;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        if (s_governorEventSummaryTestFailure == GOV_SUMMARY_C04_LAST) {
+            staged = "\xC0";
+        }
+#endif
+        text->AppendLiteral(staged, format);
+    } else {
+        g_textFormatter.AppendText(format);
+    }
+}
+
