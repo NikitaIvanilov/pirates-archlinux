@@ -44,6 +44,16 @@ public:
 #endif
     }
 
+    // Stage a plain literal and retain the original SetText as a text-only
+    // callback for atomic fallback.
+    void SetLiteral(const char* source, const char* legacySource) {
+#ifdef PIRATES_MODERN
+        m_chain.SetLiteral(source, [legacySource] { g_textFormatter.SetText(legacySource); });
+#else
+        g_textFormatter.SetText(legacySource);
+#endif
+    }
+
     template <class A1>
     void SetText(const char* format, const A1& a1) {
 #ifdef PIRATES_MODERN
@@ -114,6 +124,16 @@ public:
         m_chain.AppendLiteral(literal, [literal] { std::strcat(g_strBuffer, literal); });
 #else
         std::strcat(g_strBuffer, literal);
+#endif
+    }
+
+    // Stage formatter text that has no tokens, preserving the original
+    // AppendText call (not a raw strcat) for atomic fallback.
+    void AppendLiteral(const char* source, const char* legacySource) {
+#ifdef PIRATES_MODERN
+        m_chain.AppendLiteral(source, [legacySource] { g_textFormatter.AppendText(legacySource); });
+#else
+        g_textFormatter.AppendText(legacySource);
 #endif
     }
 

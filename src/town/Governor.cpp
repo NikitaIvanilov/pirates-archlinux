@@ -112,6 +112,16 @@ static const int s_governorDaughterTop = 8;
 static const int s_governorPleasedEvents = 15;
 static const int s_governorOffendedEvents = 16;
 static const int s_governorMaxEventsTold = 2;
+
+enum eGovernorEventSummaryTestFailure {
+    GOV_SUMMARY_FAIL_NONE = 0,
+    GOV_SUMMARY_C03_FIRST = 1,
+    GOV_SUMMARY_C03_MIDDLE = 2,
+    GOV_SUMMARY_C03_LAST = 3,
+    GOV_SUMMARY_C04_FIRST = 4,
+    GOV_SUMMARY_C04_MIDDLE = 5,
+    GOV_SUMMARY_C04_LAST = 6,
+};
 // A letter of marque costs 250 gold, doubled for each other nation's commission the player holds, less 250 for
 // each point of favor, at most 5000; with disfavor, 1000 for each point to be forgiven. Free on the easiest level.
 static const int s_governorLetterBaseCost = 250;
@@ -495,6 +505,11 @@ static int s_governorEstateLastLegacyMessage = 0;
 static bool s_governorBlockadeTraderTestCapture = false;
 static bool s_governorOpeningTestCapture = false;
 static bool s_governorOpeningTestStopAfterGreeting = false;
+static bool s_governorEventSummaryTestStopAfterSummaries = false;
+static bool s_governorEventSummaryTestCountingBoxes = false;
+static int s_governorEventSummaryTestBoxCount = 0;
+static int s_governorEventSummaryTestFailure = GOV_SUMMARY_FAIL_NONE;
+static char s_governorEventSummaryTestBuffer[sizeof(g_strBuffer)] = {};
 enum eGovernorOpeningTestFailure {
     GOV_OPEN_FAIL_NONE = 0,
     GOV_OPEN_FAIL_O01 = 1,
@@ -514,6 +529,9 @@ static __forceinline int ShowGovernorBox(int x, int y, unsigned int timeoutMs)
 {
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
     if (s_governorOpeningTestCapture) {
+        if (s_governorEventSummaryTestCountingBoxes) {
+            ++s_governorEventSummaryTestBoxCount;
+        }
         return GovernorPackage3ECaptureMessageBox(x, y, timeoutMs, g_strBuffer);
     }
     if (s_governorEstateTestCapture) {
@@ -1929,6 +1947,32 @@ bool GovernorTestRunSpeakToLeader(int cityIndex, int failOperation, bool stopAft
     return true;
 }
 
+bool GovernorTestRunSpeakToLeaderEventSummaries(int cityIndex, int failOperation)
+{
+    s_governorEventSummaryTestFailure = failOperation;
+    s_governorEventSummaryTestStopAfterSummaries = true;
+    s_governorEventSummaryTestCountingBoxes = false;
+    s_governorEventSummaryTestBoxCount = 0;
+    s_governorEventSummaryTestBuffer[0] = '\0';
+    s_governorOpeningTestCapture = true;
+    SpeakToLeader(cityIndex);
+    s_governorOpeningTestCapture = false;
+    s_governorEventSummaryTestCountingBoxes = false;
+    s_governorEventSummaryTestStopAfterSummaries = false;
+    s_governorEventSummaryTestFailure = GOV_SUMMARY_FAIL_NONE;
+    return true;
+}
+
+const char* GovernorTestEventSummaryBuffer()
+{
+    return s_governorEventSummaryTestBuffer;
+}
+
+int GovernorTestEventSummaryBoxCount()
+{
+    return s_governorEventSummaryTestBoxCount;
+}
+
 #endif
 
 
@@ -2092,7 +2136,128 @@ bool GovernorTestRunNearestEnemyMap(int cityIndex, const int* distances,
 #endif
 
 
+static int SelectGovernorPleasedEventIndexes(int nation, int* selectedIndexes, int maxAccepted)
+{
+    int accepted = 0;
+    int told = -1;
+    for (int event = g_logEventCount - 1; event > g_logEventCount - s_governorPleasedEvents; --event) {
+        if (event <= 0 || accepted >= maxAccepted) {
+            break;
+        }
+        if ((g_eventLog[event].pleased & (1 << nation)) &&
+            (told == -1 || g_eventLog[event].type != g_eventLog[told].type ||
+             g_eventLog[event].arg1 != g_eventLog[told].arg1)) {
+            selectedIndexes[accepted++] = event;
+            told = event;
+        }
+    }
+    return accepted;
+}
+
+static int SelectGovernorOffendedEventIndexes(int nation, int* selectedIndexes, int maxAccepted)
+{
+    int accepted = 0;
+    for (int event = g_logEventCount - 1; event > g_logEventCount - s_governorOffendedEvents; --event) {
+        if (event <= 0 || accepted >= maxAccepted) {
+            break;
+        }
+        if (g_eventLog[event].offended & (1 << nation)) {
+            selectedIndexes[accepted++] = event;
+        }
+    }
+    return accepted;
+}
+
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+int GovernorTestSelectPleasedEventIndexes(int nation, int maxAccepted, int* selectedIndexes)
+{
+    return SelectGovernorPleasedEventIndexes(nation, selectedIndexes, maxAccepted);
+}
+
+int GovernorTestSelectOffendedEventIndexes(int nation, int maxAccepted, int* selectedIndexes)
+{
+    return SelectGovernorOffendedEventIndexes(nation, selectedIndexes, maxAccepted);
+}
+#endif
+
+static void SetGovernorEventSummaryLeadIn(TavernUtf8Chain* text, const char* format, int failurePoint)
+{
+    if (text != NULL) {
+        const char* staged = format;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        if (s_governorEventSummaryTestFailure == failurePoint) {
+            staged = "\xC0";
+        }
+#endif
+        text->SetLiteral(staged, format);
+    } else {
+        g_textFormatter.SetText(format);
+    }
+}
+
+static void AppendGovernorEventSummaryText(TavernUtf8Chain* text, const char* format)
+{
+    if (text != NULL) text->AppendText(format);
+    else g_textFormatter.AppendText(format);
+}
+
+static void AppendGovernorEventSummaryRank(TavernUtf8Chain* text, const char* format, int rankIndex)
+{
+    if (text != NULL) {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        const char savedTokenPrefix = g_textFormatter.m_tokenPrefix;
+        if (s_governorEventSummaryTestFailure == GOV_SUMMARY_C03_LAST) {
+            g_textFormatter.m_tokenPrefix = 'I';
+        }
+#endif
+        text->AppendText(format, rankIndex);
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        g_textFormatter.m_tokenPrefix = savedTokenPrefix;
+#endif
+    } else {
+        g_textFormatter.AppendText(format, rankIndex);
+    }
+}
+
+static void DescribeGovernorEventSummaryEvent(int eventIndex, TavernUtf8Chain* text,
+                                               int failurePoint, int selectedIndex)
+{
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    const char savedTokenPrefix = g_textFormatter.m_tokenPrefix;
+    if (text != NULL && selectedIndex == 1 &&
+        s_governorEventSummaryTestFailure == failurePoint) {
+        g_textFormatter.m_tokenPrefix = 'I';
+    }
+#endif
+    DescribeLogEvent(eventIndex, text);
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    g_textFormatter.m_tokenPrefix = savedTokenPrefix;
+#endif
+}
+
+static void AppendGovernorEventSummaryRaw(TavernUtf8Chain* text, const char* literal)
+{
+    if (text != NULL) text->AppendRawLiteral(literal);
+    else strcat(g_strBuffer, literal);
+}
+
+static void AppendGovernorEventSummarySuffix(TavernUtf8Chain* text, const char* format)
+{
+    if (text != NULL) {
+        const char* staged = format;
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        if (s_governorEventSummaryTestFailure == GOV_SUMMARY_C04_LAST) {
+            staged = "\xC0";
+        }
+#endif
+        text->AppendLiteral(staged, format);
+    } else {
+        g_textFormatter.AppendText(format);
+    }
+}
+
 void SpeakToLeader(int cityIndex)
+{void SpeakToLeader(int cityIndex)
 {
     ForgetSound2D(&g_governorSpeech);
     CityStats& stats = g_cityStats[cityIndex];
@@ -2198,35 +2363,45 @@ void SpeakToLeader(int cityIndex)
 
     // What the player did lately that pleased the nation, and what offended it.
     {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        s_governorEventSummaryTestCountingBoxes = true;
+#endif
         rewarded = 0;
-        if (GovernorListsRunOn()) {
-            g_textFormatter.SetText("I understand that recently ");
-        } else {
-            g_textFormatter.SetText("I understand that recently:\n");
+        const bool listsRunOn = GovernorListsRunOn();
+        TavernUtf8Chain pleasedText;
+        TavernUtf8Chain* pleasedChain = NULL;
+#ifdef PIRATES_MODERN
+        if (g_textFormatter.m_language == LANGUAGE_RUSSIAN && !g_bTalkLikeAPirateDay) {
+            pleasedChain = &pleasedText;
         }
-        int told = -1;
-        for (int event = g_logEventCount - 1; event > g_logEventCount - s_governorPleasedEvents; --event) {
-            if (event <= 0 || rewarded >= s_governorMaxEventsTold) {
-                break;
+#endif
+
+        // O19/O20 overwrite the buffer even when no pleased event qualifies.
+        const char* pleasedLeadIn = listsRunOn
+            ? "I understand that recently "
+            : "I understand that recently:\n";
+        SetGovernorEventSummaryLeadIn(pleasedChain, pleasedLeadIn, GOV_SUMMARY_C03_FIRST);
+
+        // Select event indexes once. The chain stores text-only formatter operations;
+        // it must never replay selection or call DescribeLogEvent during fallback.
+        int pleasedEventIndexes[s_governorMaxEventsTold];
+        rewarded = SelectGovernorPleasedEventIndexes(
+            static_cast<int>(stats.nation), pleasedEventIndexes, s_governorMaxEventsTold);
+        for (int selected = 0; selected < rewarded; ++selected) {
+            if (listsRunOn && selected != 0) {
+                AppendGovernorEventSummaryText(pleasedChain, " and ");
             }
-            if ((g_eventLog[event].pleased & (1 << stats.nation)) &&
-                (told == -1 || g_eventLog[event].type != g_eventLog[told].type ||
-                 g_eventLog[event].arg1 != g_eventLog[told].arg1)) {
-                if (GovernorListsRunOn() && rewarded != 0) {
-                    g_textFormatter.AppendText(" and ");
-                }
-                DescribeLogEvent(event);
-                rewarded++;
-                told = event;
-            }
+            DescribeGovernorEventSummaryEvent(
+                pleasedEventIndexes[selected], pleasedChain, GOV_SUMMARY_C03_MIDDLE, selected);
         }
-        if (rewarded != 0 && GovernorListsRunOn()) {
-            strcat(g_strBuffer, ". ");
+        if (rewarded != 0 && listsRunOn) {
+            AppendGovernorEventSummaryRaw(pleasedChain, ". ");
         }
+
         unsigned char rank = RankWith(stats.nation);
 #ifdef PIRATES_MODERN
         // PromotionDifficulty: the requirement (the Duke's included) multiplied; NoGovernorDiscount: the town's own
-        // favour left out.
+        // favour left out. These calculations are deliberately outside formatter fallback callbacks.
         int required = (rank + 1) * (rank + 1) / 2 + g_player.promotions[stats.nation];
         if (g_player.promotions[stats.nation] == R_Duke) {
             required -= R_Duke;
@@ -2248,27 +2423,35 @@ void SpeakToLeader(int cityIndex)
             standing = 0;
         }
         if (rewarded != 0) {
-            g_textFormatter.AppendText("Excellent! The King will be pleased.");
+            AppendGovernorEventSummaryText(pleasedChain, "Excellent! The King will be pleased.");
             rank = RankWith(stats.nation);
             if (rank < R_Duke && standing < 0) {
                 if (standing < s_promotionSomedayBelow) {
-                    g_textFormatter.AppendText(" Someday you might be promoted to @RANK.", rank + 1);
+                    AppendGovernorEventSummaryRank(
+                        pleasedChain, " Someday you might be promoted to @RANK.", rank + 1);
                 } else if (standing < s_promotionWellOnWayBelow) {
-                    g_textFormatter.AppendText(" You're well on your way to the rank of @RANK.", rank + 1);
+                    AppendGovernorEventSummaryRank(
+                        pleasedChain, " You're well on your way to the rank of @RANK.", rank + 1);
                 } else {
-                    g_textFormatter.AppendText(" Soon you will be promoted to @RANK.", rank + 1);
+                    AppendGovernorEventSummaryRank(
+                        pleasedChain, " Soon you will be promoted to @RANK.", rank + 1);
                 }
             }
-            strcat(g_strBuffer, "\n");
+            AppendGovernorEventSummaryRaw(pleasedChain, "\n");
             PlayTownSceneAnimation(GOVERNOR_ANIM_CONGRATS);
-            WordWrap(52, 0);
+            if (pleasedChain != NULL) pleasedChain->Wrap(52, 0);
+            else WordWrap(52, 0);
             g_pendingScreenFlash = s_governorBoxAnchor;
             ShowGovernorBox(g_hudWidth / 12, g_hudHeight / 16, MESSAGE_BOX_NO_TIMEOUT);
             StopTownDialogSounds();
+        } else if (pleasedChain != NULL) {
+            // Publish O19/O20 even for an empty list; do not wrap or show a box.
+            pleasedChain->PublishAndReset();
         }
+
         if (standing <= 0) {
             const char* format;
-            if (GovernorListsRunOn()) {
+            if (listsRunOn) {
                 if (rewarded != 0) {
                     format = "However, it has also come to my attention that ";
                 } else {
@@ -2279,32 +2462,52 @@ void SpeakToLeader(int cityIndex)
             } else {
                 format = "I am troubled to hear that recently:\n";
             }
-            g_textFormatter.SetText(format);
-            int offences = 0;
-            for (int event = g_logEventCount - 1; event > g_logEventCount - s_governorOffendedEvents; --event) {
-                if (event <= 0 || offences >= s_governorMaxEventsTold) {
-                    break;
+
+            TavernUtf8Chain offendedText;
+            TavernUtf8Chain* offendedChain = NULL;
+#ifdef PIRATES_MODERN
+            if (g_textFormatter.m_language == LANGUAGE_RUSSIAN && !g_bTalkLikeAPirateDay) {
+                offendedChain = &offendedText;
+            }
+#endif
+            SetGovernorEventSummaryLeadIn(offendedChain, format, GOV_SUMMARY_C04_FIRST);
+
+            int offendedEventIndexes[s_governorMaxEventsTold];
+            const int offences = SelectGovernorOffendedEventIndexes(
+                static_cast<int>(stats.nation), offendedEventIndexes, s_governorMaxEventsTold);
+            for (int selected = 0; selected < offences; ++selected) {
+                if (listsRunOn && selected != 0) {
+                    AppendGovernorEventSummaryText(offendedChain, " and ");
                 }
-                if (g_eventLog[event].offended & (1 << stats.nation)) {
-                    if (GovernorListsRunOn() && offences != 0) {
-                        g_textFormatter.AppendText(" and ");
-                    }
-                    DescribeLogEvent(event);
-                    offences++;
-                }
+                DescribeGovernorEventSummaryEvent(
+                    offendedEventIndexes[selected], offendedChain, GOV_SUMMARY_C04_MIDDLE, selected);
             }
             if (offences != 0) {
-                if (GovernorListsRunOn()) {
-                    strcat(g_strBuffer, ". ");
+                if (listsRunOn) {
+                    AppendGovernorEventSummaryRaw(offendedChain, ". ");
                 }
-                g_textFormatter.AppendText(" Such offenses will not go unpunished!\n");
-                WordWrap(52, 0);
+                AppendGovernorEventSummarySuffix(
+                    offendedChain, " Such offenses will not go unpunished!\n");
+                if (offendedChain != NULL) offendedChain->Wrap(52, 0);
+                else WordWrap(52, 0);
                 g_pendingScreenFlash = s_governorBoxAnchor;
                 ShowGovernorBox(g_hudWidth / 12, g_hudHeight / 16, MESSAGE_BOX_NO_TIMEOUT);
                 StopTownDialogSounds();
+            } else if (offendedChain != NULL) {
+                // O26 is an observable buffer overwrite even without an offense; no box is shown.
+                offendedChain->PublishAndReset();
             }
         }
     }
+
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    if (s_governorEventSummaryTestStopAfterSummaries) {
+        memcpy(s_governorEventSummaryTestBuffer, g_strBuffer, sizeof(g_strBuffer));
+        s_governorEventSummaryTestCountingBoxes = false;
+        farewell = GOVERNOR_FAREWELL_ALONE;
+        goto sayFarewell;
+    }
+#endif
 
     // A letter of marque, or a promotion and an estate.
     if (g_player.promotions[stats.nation] >= R_Duke) {
