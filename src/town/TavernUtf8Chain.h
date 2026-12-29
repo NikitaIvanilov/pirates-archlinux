@@ -202,6 +202,16 @@ public:
 #endif
     }
 
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    const char* RawTextForTesting() const {
+#ifdef PIRATES_MODERN
+        return m_chain.RawTextForTesting();
+#else
+        return NULL;
+#endif
+    }
+#endif
+
     void WrapToThreeLines(int width) {
 #ifdef PIRATES_MODERN
         m_chain.WrapToThreeLines(width);

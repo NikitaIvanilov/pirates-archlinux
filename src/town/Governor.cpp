@@ -522,6 +522,24 @@ static int s_governorEventSummaryTestBoxCount = 0;
 static int s_governorEventSummaryTestWrapCount = 0;
 static int s_governorEventSummaryTestFailure = GOV_SUMMARY_FAIL_NONE;
 static char s_governorEventSummaryTestBuffer[sizeof(g_strBuffer)] = {};
+static char s_governorEventSummaryRawBuffer[sizeof(g_strBuffer)] = {};
+
+static void CaptureGovernorEventSummaryRawBufferForTesting(const TavernUtf8Chain* text)
+{
+    if (text == NULL) return;
+    const char* raw = text->RawTextForTesting();
+    if (raw == NULL) return;
+    size_t length = 0;
+    while (length < sizeof(s_governorEventSummaryRawBuffer) && raw[length] != '\0') {
+        ++length;
+    }
+    if (length == sizeof(s_governorEventSummaryRawBuffer)) {
+        s_governorEventSummaryRawBuffer[0] = '\0';
+        return;
+    }
+    memcpy(s_governorEventSummaryRawBuffer, raw, length + 1);
+}
+
 enum eGovernorOpeningTestFailure {
     GOV_OPEN_FAIL_NONE = 0,
     GOV_OPEN_FAIL_O01 = 1,
@@ -1967,6 +1985,7 @@ bool GovernorTestRunSpeakToLeaderEventSummaries(int cityIndex, int failOperation
     s_governorEventSummaryTestBoxCount = 0;
     s_governorEventSummaryTestWrapCount = 0;
     s_governorEventSummaryTestBuffer[0] = '\0';
+    s_governorEventSummaryRawBuffer[0] = '\0';
     s_governorOpeningTestCapture = true;
     SpeakToLeader(cityIndex);
     s_governorOpeningTestCapture = false;
@@ -1979,6 +1998,11 @@ bool GovernorTestRunSpeakToLeaderEventSummaries(int cityIndex, int failOperation
 const char* GovernorTestEventSummaryBuffer()
 {
     return s_governorEventSummaryTestBuffer;
+}
+
+const char* GovernorTestEventSummaryRawBuffer()
+{
+    return s_governorEventSummaryRawBuffer;
 }
 
 int GovernorTestEventSummaryBoxCount()
@@ -2338,6 +2362,7 @@ void SpeakToLeader(int cityIndex)
             PlayTownSceneAnimation(GOVERNOR_ANIM_CONGRATS);
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
             ++s_governorEventSummaryTestWrapCount;
+            CaptureGovernorEventSummaryRawBufferForTesting(pleasedChain);
 #endif
             if (pleasedChain != NULL) pleasedChain->Wrap(52, 0);
             else WordWrap(52, 0);
@@ -2390,6 +2415,7 @@ void SpeakToLeader(int cityIndex)
                     offendedChain, " Such offenses will not go unpunished!\n");
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
                 ++s_governorEventSummaryTestWrapCount;
+                CaptureGovernorEventSummaryRawBufferForTesting(offendedChain);
 #endif
                 if (offendedChain != NULL) offendedChain->Wrap(52, 0);
                 else WordWrap(52, 0);

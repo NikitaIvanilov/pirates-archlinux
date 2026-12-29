@@ -76,7 +76,25 @@ The CTest scenarios cover:
 - C04 all four O26 lead-ins, the 16-boundary/15-candidate window, index-zero exclusion, two-event cap, duplicate offenses, O27 placement, O28 only with offenses, and the positive-standing guard.
 - Empty-list buffer overwrites with no new summary message box; successful Russian/non-Pirate-Day typed C03 and C04 publication with exact translated lead-ins; no summary wrap, box, animation, flash, or sound-cleanup effects.
 - First/middle/last failure points in both chains, complete fallback text parity against the legacy formatter and wrap path, and unchanged gameplay/presentation snapshots.
-- Russian UTF-8 output validity, non-Russian legacy behavior, and Pirate-Day legacy behavior.
+
+### Task 3 oracle closure
+
+- Added fixed Russian `LE_PlayerCapturedVillain` (type 39) fixtures for `arg1=40/41/42` with `arg2=0`, `arg3=0`. Expected text is read from the active validated Russian `StringTable` by the verified keys `BD9DDCE1`, `16EC4580`, and `FF0D462A`; the test does not copy EventLog descriptions or duplicate the EventLog switch.
+- Added exact C03 standing/rank boundary cases: standing `-5` selects O24, `-2` selects O25, `0` omits all three rank suffixes, and `R_Duke` with negative standing also omits O23/O24/O25. The earlier representative `-6/-3/-1` branch coverage remains.
+- The A-B-A `maxAccepted=3` case is explicitly an isolated selector-algorithm probe. It does not model production `SpeakToLeader`, whose fixed accepted-event limit remains two.
+
+The two new exact CTest names are:
+
+- `game.formatter_package_3e.governor.g3e_c03_standing_rank_boundaries`
+- `game.formatter_package_3e.governor.g3e_c03_russian_eventlog_fixed_descriptions`
+
+The second scenario invokes the real `SpeakToLeader` path, which selects the event and calls the production `DescribeLogEvent(int, TavernUtf8Chain*)` overload. It asserts the raw staged Russian text and the actual UTF-8 message-box consumer output for all three fixed payloads.
+
+### Raw and wrapped buffer evidence
+
+The harness can capture raw text without changing production behavior. A read-only accessor and snapshot copy are compiled only under `PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING`; the copy is taken from the successful staged UTF-8 chain immediately before `Wrap(52, 0)`. The consumer text is captured independently at the existing Governor message-box seam and is asserted equal to `WordWrap(52, 0)` applied to the raw snapshot. These accessors and the extra copy are absent from ordinary production builds.
+
+This raw snapshot applies to successfully staged Russian chains that reach the wrap boundary. Empty-list `PublishAndReset`, non-Russian/Pirate-Day legacy paths, and failed-chain fallback do not expose a successful staged pre-wrap value; their existing published-buffer/legacy-parity assertions remain the oracle.
 
 The Python source contract is supplementary. It does not replace the production-linked C++ scenarios.
 
@@ -84,6 +102,15 @@ The Python source contract is supplementary. It does not replace the production-
 
 The focused C03/C04 tests use the headless production-linked harness and the actual Governor message-box consumer seam. The checks exercise text, buffer, formatter fallback, wrap, box parameters, animations, flash, and sound-cleanup ordering exposed by that harness.
 
-No complete interactive in-game visual parity or visual sign-off is claimed. No source scope beyond O19–O28, localization/resource changes, save/P64X changes, global String/WideString redesign, Windows work, or gameplay-rule changes is included.
+The exact command for the two added runtime cases is:
 
-Final PR-head CI evidence is recorded in the PR and can be appended here after the workflow completes; skipped jobs or steps are not described as passed.
+`ctest --test-dir build -R 'game.formatter_package_3e.governor.g3e_c03_(standing_rank_boundaries|russian_eventlog_fixed_descriptions)
+ --output-on-failure`
+
+The focused source contract is run by:
+
+`python3 tests/test_formatter_package_3e_governor_event_summaries.py`
+
+No complete interactive in-game visual parity or visual sign-off is claimed. The fixed Russian fixtures cover the three requested `LE_PlayerCapturedVillain` branches, not every EventLog event type. Engine/UI/audio service boundaries remain headless stubs. No source scope beyond O19–O28, localization/resource changes, save/P64X changes, global String/WideString redesign, Windows work, or gameplay-rule changes is included.
+
+Final PR-head CI evidence should be appended after the new head's workflow completes; skipped jobs or steps are not described as passed.

@@ -184,6 +184,13 @@ public:
         m_staging[0] = '\0';
     }
 
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+    // Read-only observation of the logical UTF-8 text before the next Wrap.
+    const char* RawTextForTesting() const {
+        return CanStage() ? m_staging : nullptr;
+    }
+#endif
+
 private:
     void Fail(const char* source) {
         m_failed = true;

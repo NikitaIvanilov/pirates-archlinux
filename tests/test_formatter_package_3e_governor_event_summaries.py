@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GOVERNOR = (ROOT / "src/town/Governor.cpp").read_text(encoding="utf-8")
 ADAPTER = (ROOT / "src/town/TavernUtf8Chain.h").read_text(encoding="utf-8")
 EVENT_LOG = (ROOT / "src/game/EventLog.cpp").read_text(encoding="utf-8")
+TOWN_CHAIN = (ROOT / "src/town/TownUtf8Chain.h").read_text(encoding="utf-8")
 RUNTIME = (ROOT / "linux/tests/formatter_package_3e_governor.cpp").read_text(encoding="utf-8")
 
 
@@ -36,6 +37,8 @@ require("event > g_logEventCount - s_governorPleasedEvents" in SELECTORS,
         "C03 must keep the original 15-entry strict lower boundary")
 require("event > g_logEventCount - s_governorOffendedEvents" in SELECTORS,
         "C04 must keep the original 16-entry/15-candidate strict lower boundary")
+require("static const int s_governorMaxEventsTold = 2;" in GOVERNOR,
+        "the production C03/C04 event limit must remain exactly two")
 require(SELECTORS.count("event <= 0 || accepted >= maxAccepted") == 2,
         "both selectors must stop before index zero and after the accepted-event limit")
 require("(g_eventLog[event].pleased & (1 << nation))" in SELECTORS,
@@ -97,8 +100,21 @@ require("GovernorTestRunSpeakToLeaderEventSummaries(0, failOperation)" in RUNTIM
         "production-linked scenarios must invoke the actual SpeakToLeader entry point")
 require("TestGovernorEventSummarySelection" in RUNTIME and
         "TestGovernorC03RunOnAndWindow" in RUNTIME and
+        "TestGovernorC03StandingRankBoundaries" in RUNTIME and
+        "TestGovernorC03RussianEventLogFixedDescriptions" in RUNTIME and
         "TestGovernorC04DuplicateAndWarning" in RUNTIME and
         "TestGovernorSummaryFallback" in RUNTIME,
-        "runtime suite must cover selectors, real C03/C04 output and fallback parity")
+        "runtime suite must cover selectors, exact standing boundaries, Russian EventLog fixtures and fallback parity")
+require("Isolated selector-algorithm test only" in RUNTIME and
+        "not a production-path scenario" in RUNTIME,
+        "the maxAccepted=3 A-B-A probe must be identified as selector-only, not production path")
+require("LookupUtf8(keyHash, &translated)" in RUNTIME and
+        "0xBD9DDCE1u" in RUNTIME and "0x16EC4580u" in RUNTIME and
+        "0xFF0D462Au" in RUNTIME,
+        "Russian EventLog fixtures must use the verified catalogue keys, not test-side descriptions")
+require("RawTextForTesting" in ADAPTER and "RawTextForTesting" in TOWN_CHAIN and
+        "CaptureGovernorEventSummaryRawBufferForTesting(pleasedChain)" in C03_C04 and
+        "GovernorTestEventSummaryRawBuffer" in RUNTIME,
+        "test-only instrumentation must capture the UTF-8 chain before WordWrap without changing the production path")
 
 print("Governor C03/C04 O19-O28 source contract passed")

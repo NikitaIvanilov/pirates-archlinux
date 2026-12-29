@@ -784,6 +784,8 @@ foreach(case_name IN ITEMS
     g3e_summary_selection
     g3e_c03_run_on_window
     g3e_c03_rank_branches
+    g3e_c03_standing_rank_boundaries
+    g3e_c03_russian_eventlog_fixed_descriptions
     g3e_c03_empty_and_c04_gate
     g3e_c04_leadin_variants
     g3e_c04_duplicate_warning
