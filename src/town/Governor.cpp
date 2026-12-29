@@ -2983,7 +2983,7 @@ static void AppendGovernorEventSummaryRank(TavernUtf8Chain* text, const char* fo
         if (s_governorEventSummaryTestFailure == GOV_SUMMARY_C03_LAST) {
             // Fail after the last real C03 formatter fragment. The no-op legacy
             // callback proves that fallback replays only formatting, not rank work.
-            text->AppendLiteral("\\xC0", "");
+            text->AppendLiteral("\xC0", "");
         }
 #endif
     } else {
@@ -3003,7 +3003,7 @@ static void DescribeGovernorEventSummaryEvent(int eventIndex, TavernUtf8Chain* t
         // Force a middle-fragment UTF-8 failure after the second description.
         // Its fallback callback is intentionally a no-op; the event helper is
         // never called again when the chain replays its captured text operations.
-        text->AppendLiteral("\\xC0", "");
+        text->AppendLiteral("\xC0", "");
     }
 #else
     (void)failurePoint;
