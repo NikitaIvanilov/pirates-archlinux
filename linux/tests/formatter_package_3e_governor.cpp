@@ -3495,18 +3495,18 @@ void TestGovernorO36HigherRankIneligible()
         LANGUAGE_RUSSIAN, false, 0, true, 0,
         R_Captain, 1, R_Duke, 0, NAT_Dutch);
     TestGovernorO36Ineligible(run, NAT_Dutch);
-    Require(run.spanishRank == R_Captain && run.redressCalls == 0,
-            "the other crown's strictly higher rank must reject O36 without changing the player's Spanish rank");
+    Require(run.spanishRank == R_Major && run.redressCalls == 1,
+            "the original pre-pledge promotion and redress must finish before the other crown's higher rank rejects O36");
 }
 
 void TestGovernorO36HigherFavorIneligible()
 {
     const GovernorPledgeRun run = RunGovernorPledge(
         LANGUAGE_RUSSIAN, false, 0, true, 0,
-        R_Captain, 1, R_Captain, 2, NAT_Dutch);
+        R_Captain, 1, R_Major, 2, NAT_Dutch);
     TestGovernorO36Ineligible(run, NAT_Dutch);
-    Require(run.spanishRank == R_Captain && run.redressCalls == 0,
-            "greater favor with an equal-rank crown must reject O36 without changing the player's Spanish rank");
+    Require(run.spanishRank == R_Major && run.redressCalls == 1,
+            "after the original pre-pledge promotion, greater favor on an equal-rank crown must reject O36");
 }
 
 void TestGovernorO36WholeMessageFallback()

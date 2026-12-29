@@ -37,8 +37,8 @@ The extended formatter_package_3e_governor_check target calls the real SpeakToLe
 | Fix disabled | No O36 text, wrap, box or peace animation |
 | Current allegiance already matches | Rejected by the production condition |
 | No rank | Rejected by the production condition |
-| Another crown has a higher rank | A strictly higher rank on another crown rejects O36 |
-| Another crown has greater favor | Greater favor on an equal-rank crown rejects O36 |
+| Another crown has a higher rank | The pre-pledge promotion completes, then another crown's higher rank rejects O36 |
+| Another crown has greater favor | The pre-pledge promotion completes, then greater favor on an equal-rank crown rejects O36 |
 | Typed RANK failure | One complete legacy SetText + WordWrap replay; acceptance and all scene/game state match success |
 
 The test harness also checks O36 geometry, timeout, flash, peace-animation placement, redress/cleanup order, and that fallback does not duplicate side effects. These are production-linked native tests, not in-game visual verification.
