@@ -2504,6 +2504,154 @@ bool GovernorTestRunWeddingPronouncement(int failure)
 
 
 
+// Governor diplomatic delivery offer, C12/C13 (O77-O82). Gameplay selection and
+// SpawnDeliveryMission stay in SpeakToLeader; this helper owns text formatting only.
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+static int s_governorDiplomaticMissionTestFailure = 0;
+static int s_governorDiplomaticMissionTestLegacyReplayCalls = 0;
+#endif
+
+static void BuildGovernorDiplomaticMissionText(Mission& mission, int recipient, int target,
+                                                int shipIndex, bool peaceProposal)
+{
+    // SpawnDeliveryMission has already called GetShipName exactly once. Snapshot
+    // its result and every other formatter input before staging any text.
+    const int recipientSnapshot = recipient;
+    const int shipTypeSnapshot = static_cast<int>(g_ships[shipIndex].type);
+    const NameRecord shipNameSnapshot = g_sTmpShipName;
+    const NameRecord cityNameSnapshot = g_cityNames[target];
+    const char* prefix = peaceProposal
+        ? "The King has ordered me to dispatch an offer of peace to the @NATIONALITY city of @CITYNAME."
+        : "The King has ordered me to dispatch an ultimatum to the @NATIONALITY city of @CITYNAME which will surely lead to war with @NATION.";
+    const char* shipFragment = peaceProposal
+        ? " The offer will be carried by the @SHIPTYPE '@SHIPNAME'."
+        : " The ultimatum will be carried by the @SHIPTYPE '@SHIPNAME'.";
+
+#ifdef PIRATES_MODERN
+    if (g_textFormatter.m_language == LANGUAGE_RUSSIAN && !g_bTalkLikeAPirateDay) {
+        TownUtf8Chain text;
+        TownUtf8Chain::Argument nationalityArgument =
+            TownUtf8Chain::Argument::ListIndex(static_cast<std::size_t>(recipientSnapshot));
+        TownUtf8Chain::Argument cityArgument = TownUtf8Chain::Argument::Name(cityNameSnapshot);
+        TownUtf8Chain::Argument nationArgument =
+            TownUtf8Chain::Argument::ListIndex(static_cast<std::size_t>(recipientSnapshot));
+        TownUtf8Chain::Argument shipTypeArgument =
+            TownUtf8Chain::Argument::ListIndex(static_cast<std::size_t>(shipTypeSnapshot));
+        TownUtf8Chain::Argument shipNameArgument = TownUtf8Chain::Argument::Name(shipNameSnapshot);
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+        if (s_governorDiplomaticMissionTestFailure == 1) {
+            nationalityArgument = TownUtf8Chain::Argument::Number(recipientSnapshot);
+        } else if (s_governorDiplomaticMissionTestFailure == 2) {
+            shipNameArgument = TownUtf8Chain::Argument::Number(shipTypeSnapshot);
+        }
+        const char* prefixSource = s_governorDiplomaticMissionTestFailure == 1 ? "\xC0" : prefix;
+        const char* shipSource = s_governorDiplomaticMissionTestFailure == 2 ? "\xC0" : shipFragment;
+        const char* arrivalSource = s_governorDiplomaticMissionTestFailure == 3 ? "\xC0"
+            : " Please insure that this vessel arrives safely at it's destination.\n";
+        const char* choicesSource = s_governorDiplomaticMissionTestFailure == 4 ? "\xC0"
+            : " I will escort it personally.\n I doubt an escort is necessary.\n";
+#else
+        const char* prefixSource = prefix;
+        const char* shipSource = shipFragment;
+        const char* arrivalSource = " Please insure that this vessel arrives safely at it's destination.\n";
+        const char* choicesSource = " I will escort it personally.\n I doubt an escort is necessary.\n";
+#endif
+        if (peaceProposal) {
+            text.SetTokens(prefixSource, {nationalityArgument, cityArgument},
+                           [recipientSnapshot, cityNameSnapshot] {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                               ++s_governorDiplomaticMissionTestLegacyReplayCalls;
+#endif
+                               g_textFormatter.SetText(
+                                   "The King has ordered me to dispatch an offer of peace to the @NATIONALITY city of @CITYNAME.",
+                                   recipientSnapshot, cityNameSnapshot);
+                           });
+        } else {
+            text.SetTokens(prefixSource, {nationalityArgument, cityArgument, nationArgument},
+                           [recipientSnapshot, cityNameSnapshot] {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                               ++s_governorDiplomaticMissionTestLegacyReplayCalls;
+#endif
+                               g_textFormatter.SetText(
+                                   "The King has ordered me to dispatch an ultimatum to the @NATIONALITY city of @CITYNAME which will surely lead to war with @NATION.",
+                                   recipientSnapshot, cityNameSnapshot, recipientSnapshot);
+                           });
+        }
+        text.AppendTokens(shipSource, {shipTypeArgument, shipNameArgument},
+                          [shipTypeSnapshot, shipNameSnapshot, peaceProposal] {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+                              ++s_governorDiplomaticMissionTestLegacyReplayCalls;
+#endif
+                              if (peaceProposal) {
+                                  g_textFormatter.AppendText(
+                                      " The offer will be carried by the @SHIPTYPE '@SHIPNAME'.",
+                                      shipTypeSnapshot, shipNameSnapshot);
+                              } else {
+                                  g_textFormatter.AppendText(
+                                      " The ultimatum will be carried by the @SHIPTYPE '@SHIPNAME'.",
+                                      shipTypeSnapshot, shipNameSnapshot);
+                              }
+                          });
+
+        // Keep the mission-type mutation at its original point between O78/O80 and O81.
+        mission.detailedType = peaceProposal ? MT_DeliverPeaceProposal : MT_DeliverUltimatum;
+
+        text.AppendLiteral(arrivalSource, [] {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            ++s_governorDiplomaticMissionTestLegacyReplayCalls;
+#endif
+            g_textFormatter.AppendText(" Please insure that this vessel arrives safely at it's destination.\n");
+        });
+        text.AppendLiteral(choicesSource, [] {
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+            ++s_governorDiplomaticMissionTestLegacyReplayCalls;
+#endif
+            g_textFormatter.AppendText(" I will escort it personally.\n I doubt an escort is necessary.\n");
+        });
+        text.Wrap(58, 0);
+        text.Publish();
+        return;
+    }
+#endif
+
+    if (peaceProposal) {
+        g_textFormatter.SetText(
+            "The King has ordered me to dispatch an offer of peace to the @NATIONALITY city of @CITYNAME.",
+            recipientSnapshot, cityNameSnapshot);
+        g_textFormatter.AppendText(
+            " The offer will be carried by the @SHIPTYPE '@SHIPNAME'.",
+            shipTypeSnapshot, shipNameSnapshot);
+    } else {
+        g_textFormatter.SetText(
+            "The King has ordered me to dispatch an ultimatum to the @NATIONALITY city of @CITYNAME which will surely lead to war with @NATION.",
+            recipientSnapshot, cityNameSnapshot, recipientSnapshot);
+        g_textFormatter.AppendText(
+            " The ultimatum will be carried by the @SHIPTYPE '@SHIPNAME'.",
+            shipTypeSnapshot, shipNameSnapshot);
+    }
+    mission.detailedType = peaceProposal ? MT_DeliverPeaceProposal : MT_DeliverUltimatum;
+    g_textFormatter.AppendText(" Please insure that this vessel arrives safely at it's destination.\n");
+    g_textFormatter.AppendText(" I will escort it personally.\n I doubt an escort is necessary.\n");
+    WordWrap(58, 0);
+}
+
+#ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
+void GovernorTestBuildDiplomaticMissionText(int peaceProposal, int failure)
+{
+    Mission mission = {};
+    const int shipIndex = FLEET_SIZE;
+    const int target = 1;
+    s_governorDiplomaticMissionTestFailure = failure;
+    s_governorDiplomaticMissionTestLegacyReplayCalls = 0;
+    BuildGovernorDiplomaticMissionText(mission, NAT_English, target, shipIndex, peaceProposal != 0);
+    s_governorDiplomaticMissionTestFailure = 0;
+}
+int GovernorTestDiplomaticMissionLegacyReplayCalls()
+{
+    return s_governorDiplomaticMissionTestLegacyReplayCalls;
+}
+#endif
+
 void SpeakToLeader(int cityIndex)
 {
     ForgetSound2D(&g_governorSpeech);
@@ -3263,25 +3411,10 @@ governorBusiness:
                                                (eNation)hunter, MT_Any);
             town.escortOrAttackMission = mission;
             int shipIndex = g_missions[mission].ship;
-            GetShipName(shipIndex);
-            if (RelationOf(stats.nation, g_cityStats[target].nation) == WP_War) {
-                g_textFormatter.SetText("The King has ordered me to dispatch an offer of peace to the @NATIONALITY city of "
-                                  "@CITYNAME.",
-                                  recipient, g_cityNames[target]);
-                g_textFormatter.AppendText(" The offer will be carried by the @SHIPTYPE '@SHIPNAME'.",
-                                     (int)g_ships[shipIndex].type, g_sTmpShipName);
-                g_missions[mission].detailedType = MT_DeliverPeaceProposal;
-            } else {
-                g_textFormatter.SetText("The King has ordered me to dispatch an ultimatum to the @NATIONALITY city of "
-                                  "@CITYNAME which will surely lead to war with @NATION.",
-                                  recipient, g_cityNames[target], recipient);
-                g_textFormatter.AppendText(" The ultimatum will be carried by the @SHIPTYPE '@SHIPNAME'.",
-                                     (int)g_ships[shipIndex].type, g_sTmpShipName);
-                g_missions[mission].detailedType = MT_DeliverUltimatum;
-            }
-            g_textFormatter.AppendText(" Please insure that this vessel arrives safely at it's destination.\n");
-            g_textFormatter.AppendText(" I will escort it personally.\n I doubt an escort is necessary.\n");
-            WordWrap(58, 0);
+            // SpawnDeliveryMission already populated g_sTmpShipName with its one
+            // GetShipName call; the formatter helper snapshots it without rerolling.
+            const bool peaceProposal = RelationOf(stats.nation, g_cityStats[target].nation) == WP_War;
+            BuildGovernorDiplomaticMissionText(g_missions[mission], recipient, target, shipIndex, peaceProposal);
             g_pendingScreenFlash = s_governorBoxAnchor;
             if (ShowGovernorBox(g_hudWidth / 5, s_governorDaughterTop, MESSAGE_BOX_NO_TIMEOUT) == ESCORT_CHOICE_ESCORT) {
                 g_ships[shipIndex].flags = (eShipFlags)(g_ships[shipIndex].flags | SF_FollowingPlayer);
