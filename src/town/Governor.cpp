@@ -2636,7 +2636,7 @@ static void BuildGovernorDiplomaticMissionText(Mission& mission, int recipient, 
 }
 
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
-void GovernorTestBuildDiplomaticMissionText(int peaceProposal, int failure)
+int GovernorTestBuildDiplomaticMissionText(int peaceProposal, int failure)
 {
     Mission mission = {};
     const int shipIndex = FLEET_SIZE;
@@ -2645,6 +2645,7 @@ void GovernorTestBuildDiplomaticMissionText(int peaceProposal, int failure)
     s_governorDiplomaticMissionTestLegacyReplayCalls = 0;
     BuildGovernorDiplomaticMissionText(mission, NAT_English, target, shipIndex, peaceProposal != 0);
     s_governorDiplomaticMissionTestFailure = 0;
+    return mission.detailedType;
 }
 int GovernorTestDiplomaticMissionLegacyReplayCalls()
 {
