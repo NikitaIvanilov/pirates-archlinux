@@ -2509,6 +2509,7 @@ bool GovernorTestRunWeddingPronouncement(int failure)
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
 static int s_governorDiplomaticMissionTestFailure = 0;
 static int s_governorDiplomaticMissionTestLegacyReplayCalls = 0;
+static int s_governorDiplomaticMissionTestGetShipNameCalls = 0;
 #endif
 
 static void BuildGovernorDiplomaticMissionText(Mission& mission, int recipient, int target,
@@ -2643,6 +2644,9 @@ int GovernorTestBuildDiplomaticMissionText(int peaceProposal, int failure)
     const int target = 1;
     s_governorDiplomaticMissionTestFailure = failure;
     s_governorDiplomaticMissionTestLegacyReplayCalls = 0;
+    s_governorDiplomaticMissionTestGetShipNameCalls = 0;
+    ++s_governorDiplomaticMissionTestGetShipNameCalls;
+    GetShipName(shipIndex);
     BuildGovernorDiplomaticMissionText(mission, NAT_English, target, shipIndex, peaceProposal != 0);
     s_governorDiplomaticMissionTestFailure = 0;
     return mission.detailedType;
@@ -2650,6 +2654,10 @@ int GovernorTestBuildDiplomaticMissionText(int peaceProposal, int failure)
 int GovernorTestDiplomaticMissionLegacyReplayCalls()
 {
     return s_governorDiplomaticMissionTestLegacyReplayCalls;
+}
+int GovernorTestDiplomaticMissionGetShipNameCalls()
+{
+    return s_governorDiplomaticMissionTestGetShipNameCalls;
 }
 #endif
 
