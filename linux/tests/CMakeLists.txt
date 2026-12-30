@@ -824,6 +824,38 @@ set_tests_properties(game.formatter_package_3e.governor.g3e15_source_contract PR
   TIMEOUT 60)
 
 
+# G3E Task 3: production-linked O77-O82 diplomatic mission text chains.
+# The production Governor formatter helper, typed NameRecord bridge, Russian
+# catalogue and WordWrap remain real; failure points cover both alternatives.
+foreach(case_name IN ITEMS
+    g3e_o77_o82_c12_russian
+    g3e_o77_o82_c13_russian
+    g3e_o77_o82_c12_non_russian_legacy
+    g3e_o77_o82_c13_non_russian_legacy
+    g3e_o77_o82_c12_pirate_day_legacy
+    g3e_o77_o82_c13_pirate_day_legacy
+    g3e_o77_o82_c12_first_fallback
+    g3e_o77_o82_c12_middle_fallback
+    g3e_o77_o82_c12_arrival_fallback
+    g3e_o77_o82_c12_choices_fallback
+    g3e_o77_o82_c13_first_fallback
+    g3e_o77_o82_c13_middle_fallback
+    g3e_o77_o82_c13_arrival_fallback
+    g3e_o77_o82_c13_choices_fallback)
+  add_test(NAME game.formatter_package_3e.governor.\${case_name}
+    COMMAND formatter_package_3e_governor_check \${case_name})
+  set_tests_properties(game.formatter_package_3e.governor.\${case_name} PROPERTIES
+    LABELS "linux;unit;utf8;formatter;package3e;governor;production"
+    TIMEOUT 60)
+endforeach()
+
+add_test(NAME game.formatter_package_3e.governor.g3e_o77_o82_source_contract
+  COMMAND \${Python3_EXECUTABLE} \${ROOT}/tests/test_formatter_package_3e_governor_o77_o82.py)
+set_tests_properties(game.formatter_package_3e.governor.g3e_o77_o82_source_contract PROPERTIES
+  LABELS "linux;unit;utf8;formatter;package3e;governor;source"
+  TIMEOUT 60)
+
+
 # G3E-Opening: production-linked O01-O06 coverage. The existing Governor target
 # executes the real opening helpers, formatter/StringTable, WordWrap and the
 # ShowGovernorBox consumer seam; Python source contract protects branch ordering.
