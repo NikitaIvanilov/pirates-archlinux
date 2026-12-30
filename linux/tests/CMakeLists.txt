@@ -842,15 +842,15 @@ foreach(case_name IN ITEMS
     g3e_o77_o82_c13_middle_fallback
     g3e_o77_o82_c13_arrival_fallback
     g3e_o77_o82_c13_choices_fallback)
-  add_test(NAME game.formatter_package_3e.governor.\${case_name}
-    COMMAND formatter_package_3e_governor_check \${case_name})
-  set_tests_properties(game.formatter_package_3e.governor.\${case_name} PROPERTIES
+  add_test(NAME game.formatter_package_3e.governor.${case_name}
+    COMMAND formatter_package_3e_governor_check ${case_name})
+  set_tests_properties(game.formatter_package_3e.governor.${case_name} PROPERTIES
     LABELS "linux;unit;utf8;formatter;package3e;governor;production"
     TIMEOUT 60)
 endforeach()
 
 add_test(NAME game.formatter_package_3e.governor.g3e_o77_o82_source_contract
-  COMMAND \${Python3_EXECUTABLE} \${ROOT}/tests/test_formatter_package_3e_governor_o77_o82.py)
+  COMMAND ${Python3_EXECUTABLE} ${ROOT}/tests/test_formatter_package_3e_governor_o77_o82.py)
 set_tests_properties(game.formatter_package_3e.governor.g3e_o77_o82_source_contract PROPERTIES
   LABELS "linux;unit;utf8;formatter;package3e;governor;source"
   TIMEOUT 60)
