@@ -66,7 +66,7 @@ The existing `formatter_package_3e_governor_check` target was extended with O77�
 | Common arrival fragment | O81 | O81 |
 | Common choice fragment / last | O82 | O82 |
 
-Each failure path is expected to replay the complete original legacy chain: prefix SetText, ship AppendText, O81 AppendText, O82 AppendText, followed by the original wrap. The test seam observes exactly one real `GetShipName()` call before formatting and verifies fallback does not repeat it.
+Each failure path is expected to replay the complete original legacy chain: prefix SetText, ship AppendText, O81 AppendText, O82 AppendText, followed by the original wrap. The focused harness now links the real `DeliveryMissions.cpp` and `Missions.cpp`; its production-linked seam calls the real `SpawnDeliveryMission()` once, then passes the actual created mission and carrier into the production text helper. This executes ship creation, mission allocation, carrier initialization and its real `GetShipName()` call before the O77–O82 formatter path. The source contract separately verifies that `SpeakToLeader()` does not duplicate the carrier-name lookup.
 
 Registered scenarios cover:
 
@@ -77,19 +77,21 @@ Registered scenarios cover:
 - Expected typed output built independently from the real formatter and Russian catalogue.
 - Exact legacy output and wrapping for legacy/fallback paths.
 - Correct detailedType for both alternatives.
-- One GetShipName call, zero replay calls on success, and four text-only replay callbacks on fallback.
+- One real SpawnDeliveryMission call per scenario; the production spawn owns the carrier's single GetShipName call.
+- Zero replay calls on success and four text-only replay callbacks on fallback.
 
 A separate Python source-contract is registered in CTest after G3E-15 and before G3E-Opening. It protects original mission-selection ordering, the spawn/helper call order, the absence of a second Governor-side GetShipName call, typed argument order, detailedType placement, common-fragment ownership, and CTest registration.
 
-**Coverage limitation:** the native scenarios call the production text helper and real `GetShipName()`, while the Python source-contract checks the production `SpeakToLeader()` recipient/hunter/target/spawn owner. The existing focused Governor harness does not currently link the real `SpawnDeliveryMission()` implementation, so these scenarios do not execute the complete mission-spawn pipeline end-to-end. That remains a gap against the strongest interpretation of the requested “real mission creation” production-linked coverage and should be closed before treating the test suite as full end-to-end coverage.
+**Production-spawn coverage:** the focused Governor harness links the real `SpawnDeliveryMission()` implementation and the real mission allocator. Each O77–O82 runtime scenario creates an actual carrier and mission through that path before formatting the created mission. The source-contract test additionally protects the complete production `SpeakToLeader()` selection order and confirms that the Governor does not repeat the spawn owner's `GetShipName()` call.
 
 ## 5. Validation status
 
 - The fork `main` was fast-forwarded to the specified baseline before the task branch was created.
 - Source-level contract checks were inspected against the branch contents; the production owner retains one SpawnDeliveryMission call and one formatter-helper call.
 - Fourteen native CTest scenarios and one Python source-contract test are registered.
-- No source-contract or native CTest executable was run in this environment.
-- No full Linux/Arch build, full CTest suite, localization suite, or package build was run.
+- The initial PR CI Python/localization checks passed; Linux build was still in progress at the time of the last check.
+- The harness was then strengthened to link real `SpawnDeliveryMission()`; the updated commit has a new CI run pending.
+- Native CTest execution, full Linux/Arch build, full CTest suite, and package build remain unverified until that updated CI run completes.
 - No merge was performed.
 
 ## 6. Baseline evidence
