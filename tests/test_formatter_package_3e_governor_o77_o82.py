@@ -155,10 +155,10 @@ def test_snapshots_and_mission_type_order():
         "the formatter helper must consume the SpawnDeliveryMission name snapshot without rerolling",
     )
     require(
-        TEST_HOOK.count("GetShipName(shipIndex);") == 1
-        and "GovernorTestDiplomaticMissionGetShipNameCalls" in SOURCE
-        and "GovernorTestDiplomaticMissionGetShipNameCalls() == 1" in HARNESS,
-        "the production-linked test seam must observe one real GetShipName call and no fallback reroll",
+        TEST_HOOK.count("SpawnDeliveryMission(") == 1
+        and "GovernorTestDiplomaticMissionSpawnCalls" in SOURCE
+        and "GovernorTestDiplomaticMissionSpawnCalls() == 1" in HARNESS,
+        "the production-linked test seam must execute exactly one real delivery spawn before formatting",
     )
 
 
@@ -240,6 +240,14 @@ def test_production_linked_scenarios_and_ctest_placement():
     for case in CASES:
         require(case in HARNESS, f"missing production-linked harness scenario {case}")
         require(case in CMAKE, f"missing CTest registration {case}")
+    target_start = CMAKE.index("add_executable(formatter_package_3e_governor_check")
+    target_end = CMAKE.index("target_include_directories(formatter_package_3e_governor_check", target_start)
+    target = CMAKE[target_start:target_end]
+    require("${ROOT}/src/quest/DeliveryMissions.cpp" in target
+            and "${ROOT}/src/quest/Missions.cpp" in target,
+            "the focused Governor harness must link the real delivery spawn and mission allocator")
+    require("int SpawnDeliveryMission(" not in HARNESS,
+            "the focused Governor harness must not replace the production spawn with a stub")
     require(
         "GovernorTestBuildDiplomaticMissionText" in HARNESS
         and "ExpectedGovernorDiplomaticMissionUtf8" in HARNESS
