@@ -64,7 +64,7 @@ bool GovernorTestRunSpeakToLeaderPledge(int cityIndex, int choice, int failure);
 bool GovernorTestRunSpeakToLeaderProposal(int cityIndex, int choice, int failure);
 int GovernorTestBuildDiplomaticMissionText(int peaceProposal, int failure);
 int GovernorTestDiplomaticMissionLegacyReplayCalls();
-int GovernorTestDiplomaticMissionGetShipNameCalls();
+int GovernorTestDiplomaticMissionSpawnCalls();
 const char* GovernorTestProposalPromptBuffer();
 const char* GovernorTestProposalReplyBuffer();
 int GovernorTestProposalPromptBoxCount();
@@ -2982,7 +2982,7 @@ void TestGovernorDiplomaticMissionRussian(bool peaceProposal)
     Require(Utf8Text::IsValid(g_strBuffer),
             "O77-O82 Russian Modern publication must remain valid UTF-8");
     Require(GovernorTestDiplomaticMissionLegacyReplayCalls() == 0 &&
-            GovernorTestDiplomaticMissionGetShipNameCalls() == 1 && s_fallbackDiagnostics == 0,
+            GovernorTestDiplomaticMissionSpawnCalls() == 1 && s_fallbackDiagnostics == 0,
             "O77-O82 Russian Modern success must use one ship-name lookup without legacy replay");
 }
 
@@ -2997,7 +2997,7 @@ void TestGovernorDiplomaticMissionLegacy(bool peaceProposal, bool pirateDay)
     Require(std::string(g_strBuffer) == ExpectedGovernorDiplomaticMissionLegacy(peaceProposal),
             "O77-O82 non-Russian/Pirate Day must preserve the exact legacy fragment order and wrap");
     Require(GovernorTestDiplomaticMissionLegacyReplayCalls() == 0 &&
-            GovernorTestDiplomaticMissionGetShipNameCalls() == 1 && s_fallbackDiagnostics == 0,
+            GovernorTestDiplomaticMissionSpawnCalls() == 1 && s_fallbackDiagnostics == 0,
             "O77-O82 non-Russian/Pirate Day must use direct legacy formatting and one ship-name lookup");
 }
 
@@ -3011,7 +3011,7 @@ void TestGovernorDiplomaticMissionFallback(bool peaceProposal, int failure)
     Require(std::string(g_strBuffer) == ExpectedGovernorDiplomaticMissionLegacy(peaceProposal),
             "O77-O82 failure must replay the complete original legacy chain without partial UTF-8");
     Require(GovernorTestDiplomaticMissionLegacyReplayCalls() == 4 &&
-            GovernorTestDiplomaticMissionGetShipNameCalls() == 1 && s_fallbackDiagnostics == 1,
+            GovernorTestDiplomaticMissionSpawnCalls() == 1 && s_fallbackDiagnostics == 1,
             "O77-O82 failure must replay four text-only operations without repeating ship-name lookup");
 }
 
