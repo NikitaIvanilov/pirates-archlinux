@@ -198,6 +198,8 @@ add_executable(utf8_name_lifecycle_check
   ${ROOT}/src/game/NameTables.cpp
   ${ROOT}/src/game/SaveGame.cpp
   ${ROOT}/src/game/ShipSpawn.cpp
+  ${ROOT}/src/quest/DeliveryMissions.cpp
+  ${ROOT}/src/quest/Missions.cpp
   ${ROOT}/src/game/CityEconomy.cpp
   ${ROOT}/src/sailing/ShipNavigation.cpp)
 target_include_directories(utf8_name_lifecycle_check PRIVATE
