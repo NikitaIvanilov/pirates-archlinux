@@ -2639,17 +2639,21 @@ static void BuildGovernorDiplomaticMissionText(Mission& mission, int recipient, 
 #ifdef PIRATES_FORMATTER_PACKAGE_3E_GOVERNOR_TESTING
 int GovernorTestBuildDiplomaticMissionText(int peaceProposal, int failure)
 {
-    Mission mission = {};
-    const int shipIndex = FLEET_SIZE;
     const int target = 1;
+    const eMissionType missionType = peaceProposal ? MT_DeliverPeaceProposal : MT_DeliverUltimatum;
     s_governorDiplomaticMissionTestFailure = failure;
     s_governorDiplomaticMissionTestLegacyReplayCalls = 0;
     s_governorDiplomaticMissionTestGetShipNameCalls = 0;
-    ++s_governorDiplomaticMissionTestGetShipNameCalls;
-    GetShipName(shipIndex);
-    BuildGovernorDiplomaticMissionText(mission, NAT_English, target, shipIndex, peaceProposal != 0);
+    const int missionIndex = SpawnDeliveryMission(0, target, ST_MailRunner, NAT_None, missionType);
+    if (missionIndex == -1) {
+        s_governorDiplomaticMissionTestFailure = 0;
+        return -1;
+    }
+    ++s_governorDiplomaticMissionTestGetShipNameCalls; // SpawnDeliveryMission performs the single carrier-name lookup.
+    BuildGovernorDiplomaticMissionText(g_missions[missionIndex], NAT_English,
+                                       target, g_missions[missionIndex].ship, peaceProposal != 0);
     s_governorDiplomaticMissionTestFailure = 0;
-    return mission.detailedType;
+    return g_missions[missionIndex].detailedType;
 }
 int GovernorTestDiplomaticMissionLegacyReplayCalls()
 {
