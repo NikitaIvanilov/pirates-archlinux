@@ -250,8 +250,8 @@ def test_production_linked_scenarios_and_ctest_placement():
     registered = tuple(re.findall(r"(?m)^\s+(g3e_o77_o82_[a-z0-9_]+)\s*$", block))
     require(registered == CASES, f"O77-O82 CTest scenario list mismatch: {registered!r}")
     require(
-        "tests/test_formatter_package_3e_governor_o77_o82.py" in CMAKE
-        and "g3e_o77_o82_source_contract" not in block,
+        "add_test(NAME game.formatter_package_3e.governor.g3e_o77_o82_source_contract" in block
+        and "tests/test_formatter_package_3e_governor_o77_o82.py" in block,
         "the O77-O82 source contract must have its own CTest registration",
     )
 
