@@ -101,6 +101,10 @@ void GovernorTestSetResetFavorOnPromotion(bool enabled);
 int GovernorTestEstateLegacySetCalls();
 int GovernorTestEstateLastLegacyMessage();
 
+// The production delivery spawn's hunter-only branch is not entered by these NAT_None
+// carrier scenarios; keep its city-query dependency deterministic in this focused harness.
+int GetClosestCityEx(int, int, int, int, int, int) { return -1; }
+
 // Globals referenced by the retained SpeakToLeader function. The integration
 // scenarios never enter the promotion, ballroom, map-routing or wedding branches.
 int g_promotionDifficulty = 1;
@@ -2966,6 +2970,11 @@ void InitializeGovernorDiplomaticMissionFixture(int language, bool pirateDay)
 {
     InitializeGovernorOpening(true, 0, false, language, pirateDay);
     g_cityNames[1] = g_playerName;
+    g_shipTypes[ST_MailRunner].size = 50;
+    g_shipTypes[ST_MailRunner].type = SR_Merchant;
+    g_shipTypes[ST_MailRunner].maxCrew = 80;
+    g_shipTypes[ST_MailRunner].maxCannons = 20;
+    g_shipTypes[ST_MailRunner].maxCargo = 200;
     g_strBuffer[0] = '\0';
 }
 
