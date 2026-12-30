@@ -62,6 +62,8 @@ bool GovernorTestRunSpeakToLeader(int cityIndex, int failOperation, bool stopAft
 bool GovernorTestRunSpeakToLeaderEventSummaries(int cityIndex, int failOperation);
 bool GovernorTestRunSpeakToLeaderPledge(int cityIndex, int choice, int failure);
 bool GovernorTestRunSpeakToLeaderProposal(int cityIndex, int choice, int failure);
+int GovernorTestBuildDiplomaticMissionText(int peaceProposal, int failure);
+int GovernorTestDiplomaticMissionLegacyReplayCalls();
 const char* GovernorTestProposalPromptBuffer();
 const char* GovernorTestProposalReplyBuffer();
 int GovernorTestProposalPromptBoxCount();
@@ -2903,6 +2905,116 @@ void TestG3E15LegacyPaths(bool pirateDay)
     RunLegacyOfferAndCompare(false, language, pirateDay);
 }
 
+const char kGovernorPeaceMissionPrefix[] =
+    "The King has ordered me to dispatch an offer of peace to the @NATIONALITY city of @CITYNAME.";
+const char kGovernorUltimatumPrefix[] =
+    "The King has ordered me to dispatch an ultimatum to the @NATIONALITY city of @CITYNAME which will surely lead to war with @NATION.";
+const char kGovernorPeaceMissionShip[] =
+    " The offer will be carried by the @SHIPTYPE '@SHIPNAME'.";
+const char kGovernorUltimatumShip[] =
+    " The ultimatum will be carried by the @SHIPTYPE '@SHIPNAME'.";
+const char kGovernorMissionArrival[] =
+    " Please insure that this vessel arrives safely at it's destination.\n";
+const char kGovernorMissionChoices[] =
+    " I will escort it personally.\n I doubt an escort is necessary.\n";
+
+std::string ExpectedGovernorDiplomaticMissionUtf8(bool peaceProposal)
+{
+    const auto cityName = Utf8FormatName::TryCreate(g_cityNames[1]);
+    const auto shipName = Utf8FormatName::TryCreate(g_sTmpShipName);
+    Require(cityName.has_value() && shipName.has_value(),
+            "O77-O82 fixture names must pass Utf8FormatName::TryCreate");
+    std::string expected;
+    if (peaceProposal) {
+        AppendExpectedUtf8(expected, kGovernorPeaceMissionPrefix,
+                           {Utf8FormatArgument::ListIndex(NAT_English), *cityName});
+        AppendExpectedUtf8(expected, kGovernorPeaceMissionShip,
+                           {Utf8FormatArgument::ListIndex(ST_MailRunner), *shipName});
+    } else {
+        AppendExpectedUtf8(expected, kGovernorUltimatumPrefix,
+                           {Utf8FormatArgument::ListIndex(NAT_English), *cityName,
+                            Utf8FormatArgument::ListIndex(NAT_English)});
+        AppendExpectedUtf8(expected, kGovernorUltimatumShip,
+                           {Utf8FormatArgument::ListIndex(ST_MailRunner), *shipName});
+    }
+    AppendExpectedUtf8(expected, kGovernorMissionArrival, {});
+    AppendExpectedUtf8(expected, kGovernorMissionChoices, {});
+    return WrappedExpectedAtWidth(expected, 58);
+}
+
+std::string ExpectedGovernorDiplomaticMissionLegacy(bool peaceProposal)
+{
+    char saved[sizeof(g_strBuffer)];
+    std::memcpy(saved, g_strBuffer, sizeof(saved));
+    if (peaceProposal) {
+        g_textFormatter.SetText(kGovernorPeaceMissionPrefix, NAT_English, g_cityNames[1]);
+        g_textFormatter.AppendText(kGovernorPeaceMissionShip, ST_MailRunner, g_sTmpShipName);
+    } else {
+        g_textFormatter.SetText(kGovernorUltimatumPrefix, NAT_English, g_cityNames[1], NAT_English);
+        g_textFormatter.AppendText(kGovernorUltimatumShip, ST_MailRunner, g_sTmpShipName);
+    }
+    g_textFormatter.AppendText(kGovernorMissionArrival);
+    g_textFormatter.AppendText(kGovernorMissionChoices);
+    WordWrap(58, 0);
+    const std::string expected(g_strBuffer);
+    std::memcpy(g_strBuffer, saved, sizeof(saved));
+    return expected;
+}
+
+void InitializeGovernorDiplomaticMissionFixture(int language, bool pirateDay)
+{
+    InitializeGovernorOpening(true, 0, false, language, pirateDay);
+    g_cityNames[1] = g_playerName;
+    g_sTmpShipName = g_playerName;
+    g_ships[FLEET_SIZE].type = ST_MailRunner;
+    g_ships[FLEET_SIZE].nation = NAT_Spanish;
+    g_ships[FLEET_SIZE].nameIndex = 0;
+    g_strBuffer[0] = '\0';
+}
+
+void TestGovernorDiplomaticMissionRussian(bool peaceProposal)
+{
+    InitializeGovernorDiplomaticMissionFixture(LANGUAGE_RUSSIAN, false);
+    const int detailedType = GovernorTestBuildDiplomaticMissionText(peaceProposal ? 1 : 0, 0);
+    const int expectedType = peaceProposal ? MT_DeliverPeaceProposal : MT_DeliverUltimatum;
+    const std::string expected = ExpectedGovernorDiplomaticMissionUtf8(peaceProposal);
+    Require(detailedType == expectedType,
+            "O77-O82 must assign the selected diplomatic detailedType exactly once");
+    Require(std::string(g_strBuffer) == expected,
+            "O77-O82 Russian Modern output must match the independently formatted typed fragments");
+    Require(Utf8Text::IsValid(g_strBuffer),
+            "O77-O82 Russian Modern publication must remain valid UTF-8");
+    Require(GovernorTestDiplomaticMissionLegacyReplayCalls() == 0 && s_fallbackDiagnostics == 0,
+            "O77-O82 Russian Modern success must not replay legacy text or emit fallback diagnostics");
+}
+
+void TestGovernorDiplomaticMissionLegacy(bool peaceProposal, bool pirateDay)
+{
+    InitializeGovernorDiplomaticMissionFixture(
+        pirateDay ? LANGUAGE_RUSSIAN : LANGUAGE_ENGLISH_US, pirateDay);
+    const int detailedType = GovernorTestBuildDiplomaticMissionText(peaceProposal ? 1 : 0, 0);
+    const int expectedType = peaceProposal ? MT_DeliverPeaceProposal : MT_DeliverUltimatum;
+    Require(detailedType == expectedType,
+            "O77-O82 legacy mode must preserve the selected mission detailedType");
+    Require(std::string(g_strBuffer) == ExpectedGovernorDiplomaticMissionLegacy(peaceProposal),
+            "O77-O82 non-Russian/Pirate Day must preserve the exact legacy fragment order and wrap");
+    Require(GovernorTestDiplomaticMissionLegacyReplayCalls() == 0 && s_fallbackDiagnostics == 0,
+            "O77-O82 non-Russian/Pirate Day must use direct legacy formatting without fallback");
+}
+
+void TestGovernorDiplomaticMissionFallback(bool peaceProposal, int failure)
+{
+    InitializeGovernorDiplomaticMissionFixture(LANGUAGE_RUSSIAN, false);
+    const int detailedType = GovernorTestBuildDiplomaticMissionText(peaceProposal ? 1 : 0, failure);
+    const int expectedType = peaceProposal ? MT_DeliverPeaceProposal : MT_DeliverUltimatum;
+    Require(detailedType == expectedType,
+            "O77-O82 formatter fallback must not change the selected mission type");
+    Require(std::string(g_strBuffer) == ExpectedGovernorDiplomaticMissionLegacy(peaceProposal),
+            "O77-O82 failure must replay the complete original legacy chain without partial UTF-8");
+    Require(GovernorTestDiplomaticMissionLegacyReplayCalls() == 4 && s_fallbackDiagnostics == 1,
+            "O77-O82 failure must replay exactly four text-only operations and emit one diagnostic");
+}
+
 std::string DescribeBlockadeTraderDifference(const BlockadeTraderSnapshot& a,
                                                const BlockadeTraderSnapshot& b)
 {
@@ -5250,6 +5362,34 @@ int main(int argc, char** argv)
             TestNearestEnemyNoticeFallback(30, false);
         } else if (scenario == "g3e14_route_label_fallback") {
             TestNearestEnemyRouteLabelFallback();
+        } else if (scenario == "g3e_o77_o82_c12_russian") {
+            TestGovernorDiplomaticMissionRussian(true);
+        } else if (scenario == "g3e_o77_o82_c13_russian") {
+            TestGovernorDiplomaticMissionRussian(false);
+        } else if (scenario == "g3e_o77_o82_c12_non_russian_legacy") {
+            TestGovernorDiplomaticMissionLegacy(true, false);
+        } else if (scenario == "g3e_o77_o82_c13_non_russian_legacy") {
+            TestGovernorDiplomaticMissionLegacy(false, false);
+        } else if (scenario == "g3e_o77_o82_c12_pirate_day_legacy") {
+            TestGovernorDiplomaticMissionLegacy(true, true);
+        } else if (scenario == "g3e_o77_o82_c13_pirate_day_legacy") {
+            TestGovernorDiplomaticMissionLegacy(false, true);
+        } else if (scenario == "g3e_o77_o82_c12_first_fallback") {
+            TestGovernorDiplomaticMissionFallback(true, 1);
+        } else if (scenario == "g3e_o77_o82_c12_middle_fallback") {
+            TestGovernorDiplomaticMissionFallback(true, 2);
+        } else if (scenario == "g3e_o77_o82_c12_arrival_fallback") {
+            TestGovernorDiplomaticMissionFallback(true, 3);
+        } else if (scenario == "g3e_o77_o82_c12_choices_fallback") {
+            TestGovernorDiplomaticMissionFallback(true, 4);
+        } else if (scenario == "g3e_o77_o82_c13_first_fallback") {
+            TestGovernorDiplomaticMissionFallback(false, 1);
+        } else if (scenario == "g3e_o77_o82_c13_middle_fallback") {
+            TestGovernorDiplomaticMissionFallback(false, 2);
+        } else if (scenario == "g3e_o77_o82_c13_arrival_fallback") {
+            TestGovernorDiplomaticMissionFallback(false, 3);
+        } else if (scenario == "g3e_o77_o82_c13_choices_fallback") {
+            TestGovernorDiplomaticMissionFallback(false, 4);
         } else if (scenario == "g3e15_russian_text") {
             TestG3E15RussianText();
         } else if (scenario == "g3e15_difficulty_boundaries") {
