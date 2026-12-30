@@ -154,6 +154,12 @@ def test_snapshots_and_mission_type_order():
         and "GetShipName(" not in HELPER,
         "the formatter helper must consume the SpawnDeliveryMission name snapshot without rerolling",
     )
+    require(
+        TEST_HOOK.count("GetShipName(shipIndex);") == 1
+        and "GovernorTestDiplomaticMissionGetShipNameCalls" in SOURCE
+        and "GovernorTestDiplomaticMissionGetShipNameCalls() == 1" in HARNESS,
+        "the production-linked test seam must observe one real GetShipName call and no fallback reroll",
+    )
 
 
 def test_fallback_is_atomic_and_text_only():
