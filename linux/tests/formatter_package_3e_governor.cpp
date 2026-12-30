@@ -2966,9 +2966,6 @@ void InitializeGovernorDiplomaticMissionFixture(int language, bool pirateDay)
 {
     InitializeGovernorOpening(true, 0, false, language, pirateDay);
     g_cityNames[1] = g_playerName;
-    g_ships[FLEET_SIZE].type = ST_MailRunner;
-    g_ships[FLEET_SIZE].nation = NAT_Spanish;
-    g_ships[FLEET_SIZE].nameIndex = 0;
     g_strBuffer[0] = '\0';
 }
 
@@ -3400,10 +3397,6 @@ int ReceiveGiftFromDaughter(int, int) {
 
 void ShowShipRouteOnMap(const char*, int, int) {
     ++s_governorOpeningUnexpectedExternalCalls;
-}
-int SpawnDeliveryMission(int, int, eShipType, eNation, eMissionType) {
-    ++s_governorOpeningUnexpectedExternalCalls;
-    return -1;
 }
 int CreateMendozaQuest(int) {
     ++s_governorOpeningUnexpectedExternalCalls;
