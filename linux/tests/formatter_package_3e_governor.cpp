@@ -2966,6 +2966,9 @@ std::string ExpectedGovernorDiplomaticMissionLegacy(bool peaceProposal)
     return expected;
 }
 
+void InitializeGovernorOpening(bool ordinary, int lostCityCount, bool married,
+                               int language, bool pirateDay);
+
 void InitializeGovernorDiplomaticMissionFixture(int language, bool pirateDay)
 {
     InitializeGovernorOpening(true, 0, false, language, pirateDay);
