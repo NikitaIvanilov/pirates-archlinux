@@ -113,16 +113,16 @@ The exact O76 source template is:
 I trust you will tend to the @SHIPTYPE '@SHIPNAME' which is delivering a peace treaty to @CITYNAME.\n
 ```
 
-The legacy formatter hashes the expanded source bytes using `hash = hash * 33 + byte` before looking up the string-table entry (`TextFormat.cpp:1006–1014`). For these templates, the `SHIPTYPE` list value is expanded, while the two `__PER` name arguments become gendered name placeholders. The following are the exact candidate hash keys for the only two ship types the Governor producer creates. They were checked against `localization/ru/strings.tsv`; **none of these keys is present**.
+The legacy formatter hashes the expanded source bytes using `hash = hash * 33 + signed-byte-value` before looking up the string-table entry (`TextFormat.cpp:1006–1014`). For these templates, the `SHIPTYPE` list value is expanded, while the two `__PER` name arguments become gendered name placeholders. The following are the exact candidate hash keys for the only two ship types the Governor producer creates. They were checked against `localization/ru/strings.tsv`; **none of these keys is present**.
 
 | Operation | Ship type | Ship-name gender / city-name gender → hash keys |
 |---|---|---|
-| O75 | 18 / MailRunner | M/M `35DFEAD5`; M/F `F4C1A900`; M/N `C1791158`; F/M `17AF88C0`; F/F `88F06DAB`; F/N `944F5B03`; N/M `FA9DFD18`; N/F `E14D5803`; N/N `BDF36D5B` |
-| O75 | 19 / RoyalSloop | M/M `F73EFA0F`; M/F `8A216EBA`; M/N `BAF3BD12`; F/M `AD0F4E7A`; F/F `F55889E5`; F/N `D723DD3D`; N/M `F418A8D2`; N/F `2421DA3D`; N/N `3C2E5595` |
-| O76 | 18 / MailRunner | M/M `3175ADBC`; M/F `2CD3C1A7`; M/N `728C72FF`; F/M `C5A47267`; F/F `87C65D12`; F/N `541BD36A`; N/M `1E015CBF`; N/F `6B073D6A`; N/N `770DDBC2` |
-| O76 | 19 / RoyalSloop | M/M `C6D57376`; M/F `993BDDE1`; M/N `B560F539`; F/M `320C8EA1`; F/F `AEA66FCC`; F/N `9E19CC24`; N/M `60D5DEF9`; N/F `B5053624`; N/N `6FA3BA7C` |
+| O75 | 18 / MailRunner | M/M `CB26FBD5`; M/F `F810FA00`; M/N `B7076258`; F/M `1AFED9C0`; F/F `9D57FEAB`; F/N `26B5EC03`; N/M `F02C4E18`; N/F `73B3E903`; N/N `3F58FE5B` |
+| O75 | 19 / RoyalSloop | M/M `4AD1AB0F`; M/F `0D245FBA`; M/N `0695AE12`; F/M `30123F7A`; F/F `44DBBAE5`; F/N `93060E3D`; N/M `3FBA99D2`; N/F `E0040B3D`; N/N `756F8695` |
+| O76 | 18 / MailRunner | M/M `34C4FEBC`; M/F `413B52A7`; M/N `04F303FF`; F/M `DA0C0367`; F/F `54562E12`; F/N `1A6AA46A`; N/M `B067EDBF`; N/F `31560E6A`; N/N `E81BACC2` |
+| O76 | 19 / RoyalSloop | M/M `49D86476`; M/F `E8BF0EE1`; M/N `71432639`; F/M `818FBFA1`; F/F `EBB9E0CC`; F/N `DB4C3D24`; N/M `1CB80FF9`; N/F `F237A724`; N/N `FDF52B7C` |
 
-Gender abbreviations: M = male, F = female, N = neuter. The exact hash check uses the legacy CP1251 bytes of the `SHIPTYPE` list values and the expanded name placeholders, matching the formatter's lookup contract. A successful Modern Russian formatter call is therefore expected to be a **catalogue miss** for these exact sentence templates, not a failed formatter operation.
+Gender abbreviations: M = male, F = female, N = neuter. The exact hash check uses the legacy CP1251 bytes of the `SHIPTYPE` list values and the expanded name placeholders, with the signed-byte contribution used by the legacy C++ hash (and mirrored by the catalogue importer), matching the formatter's lookup contract. A successful Modern Russian formatter call is therefore expected to be a **catalogue miss** for these exact sentence templates, not a failed formatter operation.
 
 The catalogue does contain related but different delivery-message entries, for example:
 
